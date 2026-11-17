@@ -12,9 +12,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-if(TLE_BUILD_GAME)
-    set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "Do not update already-fetched pinned dependencies" FORCE)
+if(NOT DEFINED FETCHCONTENT_UPDATES_DISCONNECTED)
+    set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
+endif()
 
+if(TLE_BUILD_GAME)
     # SDL3 is built from an immutable upstream release commit.
     set(SDL_SHARED ON CACHE BOOL "Build SDL3 as a shared library" FORCE)
     set(SDL_STATIC OFF CACHE BOOL "Do not build the unused SDL3 static library" FORCE)

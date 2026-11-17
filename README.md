@@ -106,7 +106,7 @@ Run these commands from PowerShell at the repository root:
 
 The application opens a resizable SDL window and draws one colored rectangle. Close the window normally to exit. This is a runtime smoke-test only, not a gameplay scene.
 
-For the full Windows environment setup and troubleshooting, see docs/engine/BUILDING.md.
+For build instructions, see docs/engine/BUILDING.md. Coding, formatting and contribution conventions are defined in docs/engine/CONVENTIONS.md.
 
 ## Tests
 

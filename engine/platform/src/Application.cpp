@@ -51,11 +51,11 @@ int Application::Run() noexcept {
         return 1;
     }
 
+    [[maybe_unused]] const SdlLifetime sdlLifetime{};
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::cerr << "SDL initialization failed: " << SDL_GetError() << '\n';
         return 1;
     }
-    [[maybe_unused]] const SdlLifetime sdlLifetime{};
 
     WindowPtr window{
         SDL_CreateWindow(

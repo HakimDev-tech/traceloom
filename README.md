@@ -57,11 +57,20 @@ See docs/architecture/FOUNDATION.md and docs/decisions/.
 
 ### Linux (CI and developer convenience)
 
+- Ubuntu 24.04 or a compatible Linux distribution
 - CMake 3.25+
 - GCC or Clang with C++20 support
 - Ninja
 - Git
-- SDL build dependencies are detected by SDL's CMake configuration; missing optional system development packages may disable corresponding SDL backends.
+- X11 development headers/libraries required by SDL3's Linux window backend
+
+For Ubuntu/Debian, the CI installs the SDL3 X11 build dependencies with:
+
+    sudo apt-get install --yes --no-install-recommends \
+      libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+      libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
+
+SDL detects optional audio and graphics development libraries itself. Their absence can disable optional backends without affecting the core TLE tests.
 
 ## Build and run
 
@@ -116,10 +125,10 @@ Tests run through CTest and do not initialize SDL or require a display:
 
 The .github/workflows/ci.yml workflow runs on pull requests and pushes to main. It builds and tests:
 
-- Windows hosted runner with Visual Studio 2022 / MSVC;
-- Ubuntu hosted runner with Ninja / GCC.
+- Windows Server 2022 hosted runner with Visual Studio 2022 / MSVC;
+- Ubuntu 24.04 hosted runner with Ninja / GCC.
 
-The workflow has read-only repository contents permission and pins actions/checkout to a full commit SHA. The graphical application is compiled but not launched in CI because hosted runners do not guarantee an interactive desktop session.
+The Linux job installs SDL3's X11 development prerequisites before configuring SDL. The workflow has read-only repository contents permission and pins actions/checkout to a full commit SHA. The graphical application is compiled but not launched in CI because hosted runners do not guarantee an interactive desktop session.
 
 ## Dependency and license notes
 
@@ -128,7 +137,7 @@ The workflow has read-only repository contents permission and pins actions/check
 | SDL | 3.4.20 | libsdl-org/SDL | zlib |
 | GoogleTest | 1.17.0 | google/googletest | BSD-3-Clause |
 | CMake | 3.25+ | cmake.org | BSD-3-Clause |
-| GitHub Actions checkout | v4.2.2, commit-pinned | actions/checkout | MIT |
+| GitHub Actions checkout | v6.0.3, commit-pinned | actions/checkout | MIT |
 
 TRACELOOM itself is distributed under the repository's MIT license (LICENSE). Each dependency retains its own license; upstream license texts are present in the fetched dependency source trees under build/_deps/.
 

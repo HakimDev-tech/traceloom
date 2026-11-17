@@ -30,7 +30,14 @@ The Visual Studio generator is multi-configuration, so the configuration name (D
 
 ## Linux (GCC / Ninja)
 
-With CMake, Ninja, a C/C++ compiler and Git installed:
+With CMake 3.25+, Ninja, a C/C++ compiler and Git installed, also install the SDL3 X11 build prerequisites on Ubuntu/Debian:
+
+    sudo apt-get update
+    sudo apt-get install --yes --no-install-recommends \
+      libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+      libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
+
+Then configure and build:
 
     cmake --preset debug
     cmake --build --preset debug --parallel
@@ -53,5 +60,6 @@ The current tests validate tle_core only. They do not initialize SDL, create a w
 - **MSVC is not found:** install the Visual Studio 2022 C++ desktop workload and use a Developer PowerShell or Developer Command Prompt.
 - **FetchContent cannot download a dependency:** verify HTTPS access to GitHub and retry the configure command.
 - **Ninja is not found on Linux:** install Ninja or use a local CMake generator override.
+- **SDL3 cannot find X11 or Wayland:** install the Linux development packages listed above, then remove the build directory and configure again.
 - **SDL3 DLL is missing on Windows:** rebuild with the Windows preset; the post-build step copies runtime DLLs reported by CMake.
 - **No graphical desktop is available:** run CTest independently; launching the SDL window requires a functioning graphical session.

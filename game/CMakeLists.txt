@@ -1,10 +1,11 @@
-add_executable(traceloom_game
+add_executable(traceloom_game WIN32
     src/main.cpp
 )
 
 target_link_libraries(traceloom_game
     PRIVATE
         tle_platform
+        SDL3::SDL3
 )
 
 target_compile_features(traceloom_game PRIVATE cxx_std_20)

@@ -1,2 +1,150 @@
-# traceloom
-TRACELOOM — A deterministic 2D puzzle game powered by a custom C++ engine built with SDL3.
+# TRACELOOM
+
+**TRACELOOM** is a 2D puzzle game built on TLE (TRACELOOM Engine), a lightweight C++ engine using SDL3.
+
+> **Development status:** Foundation & Build System (Chantier 1). The repository currently contains the C++20 build foundation, a minimal SDL3 window/render loop, and headless unit tests. No gameplay, echo recording, deterministic simulation, levels, or Android application has been implemented yet.
+
+## Technology
+
+- C++20 (standard required, compiler extensions disabled)
+- SDL 3.4.20 — windowing, events and 2D rendering
+- CMake 3.25+ and CMake Presets
+- GoogleTest 1.17.0 and CTest
+- GitHub Actions — Windows/MSVC and Ubuntu/GCC build-and-test jobs
+
+Dependencies are fetched from upstream Git repositories using full commit hashes. No paid software, package manager, or system-wide SDL installation is required. The first configure requires an Internet connection.
+
+## Architecture
+
+    engine/
+      core/       Platform-independent C++ types and utilities
+      platform/   SDL3 lifecycle, window, events and demonstration rendering
+    game/
+      src/        TRACELOOM executable entry point
+    tests/
+      unit/       Headless GoogleTest unit tests
+    cmake/        Shared CMake compiler-warning policy
+    docs/
+      architecture/
+      decisions/
+      engine/
+    platform/     Reserved for future platform-specific integration
+    tools/         Reserved for development tools
+    third_party/   Reserved for dependencies only if vendoring becomes necessary
+    .github/workflows/ CI configuration
+
+The current build graph is intentionally small:
+
+    traceloom_game -> tle_platform -> tle_core
+                             |
+                            SDL3
+
+    tle_tests -> tle_core + GoogleTest
+
+The engine never depends on game-specific code. Public platform headers do not expose SDL types. A separate renderer library is intentionally deferred until it has an independent responsibility.
+
+See docs/architecture/FOUNDATION.md and docs/decisions/.
+
+## Prerequisites
+
+### Windows (primary target)
+
+- Windows 10/11 x64
+- Visual Studio 2022 or Build Tools 2022 with **Desktop development with C++**
+- CMake 3.25+
+- Git
+- Internet access on the first configure
+
+### Linux (CI and developer convenience)
+
+- CMake 3.25+
+- GCC or Clang with C++20 support
+- Ninja
+- Git
+- SDL build dependencies are detected by SDL's CMake configuration; missing optional system development packages may disable corresponding SDL backends.
+
+## Build and run
+
+### Windows — Debug
+
+Run these commands from PowerShell at the repository root:
+
+    cmake --preset windows-debug
+    cmake --build --preset windows-debug --parallel
+    ctest --preset windows-debug
+    & "build/windows-debug/game/Debug/traceloom_game.exe"
+
+### Windows — Release
+
+    cmake --preset windows-release
+    cmake --build --preset windows-release --parallel
+    ctest --preset windows-release
+    & "build/windows-release/game/Release/traceloom_game.exe"
+
+### Linux — Debug
+
+    cmake --preset debug
+    cmake --build --preset debug --parallel
+    ctest --preset debug
+    ./build/debug/game/traceloom_game
+
+### Linux — Release
+
+    cmake --preset release
+    cmake --build --preset release --parallel
+    ctest --preset release
+    ./build/release/game/traceloom_game
+
+The application opens a resizable SDL window and draws one colored rectangle. Close the window normally to exit. This is a runtime smoke-test only, not a gameplay scene.
+
+For the full Windows environment setup and troubleshooting, see docs/engine/BUILDING.md.
+
+## Tests
+
+The GoogleTest suite currently validates tle::core::Extent2D:
+
+- zero/default dimensions are rejected;
+- positive dimensions are accepted;
+- area is computed correctly;
+- the area calculation safely covers the full uint32_t dimension range.
+
+Tests run through CTest and do not initialize SDL or require a display:
+
+    ctest --preset debug
+
+## Continuous integration
+
+The .github/workflows/ci.yml workflow runs on pull requests and pushes to main. It builds and tests:
+
+- Windows hosted runner with Visual Studio 2022 / MSVC;
+- Ubuntu hosted runner with Ninja / GCC.
+
+The workflow has read-only repository contents permission and pins actions/checkout to a full commit SHA. The graphical application is compiled but not launched in CI because hosted runners do not guarantee an interactive desktop session.
+
+## Dependency and license notes
+
+| Dependency | Version | Upstream | License |
+| --- | --- | --- | --- |
+| SDL | 3.4.20 | libsdl-org/SDL | zlib |
+| GoogleTest | 1.17.0 | google/googletest | BSD-3-Clause |
+| CMake | 3.25+ | cmake.org | BSD-3-Clause |
+| GitHub Actions checkout | v4.2.2, commit-pinned | actions/checkout | MIT |
+
+TRACELOOM itself is distributed under the repository's MIT license (LICENSE). Each dependency retains its own license; upstream license texts are present in the fetched dependency source trees under build/_deps/.
+
+## Current scope and next work
+
+**Implemented in this foundation:**
+- C++20 and CMake build structure;
+- pinned SDL3 and GoogleTest source dependencies;
+- SDL initialization, RAII resource lifetime, event handling and basic 2D drawing;
+- platform-independent core utility and headless tests;
+- Windows/Linux CI build and test workflow.
+
+**Explicitly out of scope:**
+- deterministic simulation and tick scheduling;
+- command recording and echo playback;
+- entities, collisions, puzzle mechanics and levels;
+- persistence, editor tooling and Android packaging.
+
+Android is a future target, not a currently supported build configuration.

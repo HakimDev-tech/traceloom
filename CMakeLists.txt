@@ -12,24 +12,26 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "Do not update already-fetched pinned dependencies" FORCE)
+if(TLE_BUILD_GAME)
+    set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "Do not update already-fetched pinned dependencies" FORCE)
 
-# SDL3 is built from an immutable upstream release commit.
-set(SDL_SHARED ON CACHE BOOL "Build SDL3 as a shared library" FORCE)
-set(SDL_STATIC OFF CACHE BOOL "Do not build the unused SDL3 static library" FORCE)
-set(SDL_TEST_LIBRARY OFF CACHE BOOL "Do not build SDL3's test helper library" FORCE)
-set(SDL_TESTS OFF CACHE BOOL "Do not build SDL3's own test programs" FORCE)
-set(SDL_EXAMPLES OFF CACHE BOOL "Do not build SDL3 examples" FORCE)
-set(SDL_INSTALL OFF CACHE BOOL "Do not install the fetched SDL3 dependency" FORCE)
-set(SDL_INSTALL_TESTS OFF CACHE BOOL "Do not install SDL3 test programs" FORCE)
+    # SDL3 is built from an immutable upstream release commit.
+    set(SDL_SHARED ON CACHE BOOL "Build SDL3 as a shared library" FORCE)
+    set(SDL_STATIC OFF CACHE BOOL "Do not build the unused SDL3 static library" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "Do not build SDL3's test helper library" FORCE)
+    set(SDL_TESTS OFF CACHE BOOL "Do not build SDL3's own test programs" FORCE)
+    set(SDL_EXAMPLES OFF CACHE BOOL "Do not build SDL3 examples" FORCE)
+    set(SDL_INSTALL OFF CACHE BOOL "Do not install the fetched SDL3 dependency" FORCE)
+    set(SDL_INSTALL_TESTS OFF CACHE BOOL "Do not install SDL3 test programs" FORCE)
 
-FetchContent_Declare(
-    SDL3
-    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-    GIT_TAG f00dc919ca35b9756316e86c4777392de442f9b2
-    GIT_SHALLOW FALSE
-)
-FetchContent_MakeAvailable(SDL3)
+    FetchContent_Declare(
+        SDL3
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+        GIT_TAG f00dc919ca35b9756316e86c4777392de442f9b2
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(SDL3)
+endif()
 
 add_subdirectory(engine)
 

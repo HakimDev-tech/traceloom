@@ -36,12 +36,12 @@ Dependencies are fetched from upstream Git repositories using full commit hashes
 The current build graph is intentionally small:
 
     traceloom_game -> tle_platform -> tle_core
-                             |
-                            SDL3
+          |                |
+          +-------------- SDL3
 
     tle_tests -> tle_core + GoogleTest
 
-The engine never depends on game-specific code. Public platform headers do not expose SDL types. A separate renderer library is intentionally deferred until it has an independent responsibility.
+The engine never depends on game-specific code. Public platform headers do not expose SDL types. The executable links SDL3 for its native entry-point bootstrap; the runtime windowing, events and drawing remain encapsulated in tle_platform. A separate renderer library is intentionally deferred until it has an independent responsibility.
 
 See docs/architecture/FOUNDATION.md and docs/decisions/.
 
@@ -62,7 +62,7 @@ See docs/architecture/FOUNDATION.md and docs/decisions/.
 - GCC or Clang with C++20 support
 - Ninja
 - Git
-- X11 development headers/libraries required by SDL3's Linux window backend
+- X11 development headers/libraries required by SDL3's Linux window backend for the full application build
 
 For Ubuntu/Debian, the CI installs the SDL3 X11 build dependencies with:
 
@@ -117,9 +117,13 @@ The GoogleTest suite currently validates tle::core::Extent2D:
 - area is computed correctly;
 - the area calculation safely covers the full uint32_t dimension range.
 
-Tests run through CTest and do not initialize SDL or require a display:
+The tests do not initialize SDL or require a display. For a core-only build that does not even fetch or configure SDL3:
 
-    ctest --preset debug
+    cmake --preset core-tests
+    cmake --build --preset core-tests --parallel
+    ctest --preset core-tests
+
+The regular Debug/Release presets also run the tests alongside the application build.
 
 ## Continuous integration
 

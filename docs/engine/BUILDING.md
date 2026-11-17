@@ -46,9 +46,19 @@ Then configure and build:
 
 Use the release preset for an optimized build.
 
+## Core-only headless tests
+
+This preset deliberately omits the SDL3 dependency and graphical application:
+
+    cmake --preset core-tests
+    cmake --build --preset core-tests --parallel
+    ctest --preset core-tests
+
+GoogleTest is still retrieved from its pinned upstream commit. The tests require no display server or SDL development packages.
+
 ## Dependency retrieval
 
-The first configure downloads dependencies using full, immutable Git commit hashes. It requires HTTPS access to GitHub. Subsequent configures do not automatically update already-fetched dependencies.
+The first application configure downloads dependencies using full, immutable Git commit hashes. It requires HTTPS access to GitHub. Subsequent configures do not automatically update already-fetched dependencies.
 
 ## Headless tests
 

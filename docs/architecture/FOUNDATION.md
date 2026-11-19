@@ -9,9 +9,10 @@ TLE est un runtime C++ léger dédié à TRACELOOM. Le chantier 1 fournit unique
 | Target | Responsabilité | Dépendances |
 | --- | --- | --- |
 | tle_core | Types et utilitaires C++ indépendants de toute plateforme | Bibliothèque standard |
+| tle_simulation | Tick logique, état, commandes et transitions déterministes | tle_core |
 | tle_platform | Cycle de vie SDL3, fenêtre, événements et rendu de démonstration | tle_core, SDL3 |
-| traceloom_game | Point d'entrée et composition de l'application | tle_platform, SDL3 (bootstrap d'entrée) |
-| tle_tests | Tests unitaires du noyau | tle_core, GoogleTest |
+| traceloom_game | Point d'entrée et composition de l'application | tle_platform, tle_simulation, SDL3 (bootstrap d'entrée) |
+| tle_tests | Tests unitaires headless du noyau et simulation | tle_core, tle_simulation, GoogleTest |
 
 Le graphe est orienté vers le bas : le moteur ne dépend jamais de game/. Les headers publics de tle_platform ne révèlent aucun type SDL. Le seul contact SDL du fichier main du jeu est SDL_main.h, inclus une seule fois pour que SDL fournisse l'entrée native Windows (WinMain) et les adaptations de plateforme. Le runtime et les appels SDL restent encapsulés dans tle_platform.
 
@@ -24,6 +25,10 @@ Une target renderer séparée n'est pas créée : à ce stade, elle n'aurait auc
 - cmake/CompilerWarnings.cmake centralise les avertissements appliqués uniquement au code TLE.
 - CMakePresets.json fournit des configurations Debug et Release.
 - BUILD_TESTING contrôle l'intégration CTest ; TLE_BUILD_TESTS permet de désactiver les tests du projet.
+
+## Simulation
+
+`tle_simulation` est indépendant de SDL, du temps réel, des FPS et des périphériques d'entrée. Le tick compte les transitions logiques terminées. Chaque `Advance()` traite les commandes ciblant le tick suivant selon un ordre explicite et commit l'état atomiquement. Le système utilise des entiers contrôlés et n'implémente aucun gameplay. Voir [SIMULATION.md](../engine/SIMULATION.md).
 
 ## Cycle de vie
 

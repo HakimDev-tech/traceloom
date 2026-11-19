@@ -28,9 +28,11 @@ jobs:
             preset: debug
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
+
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
       - name: Install SDL3 Linux window-system build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -38,16 +40,20 @@ jobs:
           sudo apt-get install --yes --no-install-recommends \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
             libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
+
       - name: Show toolchain versions
         shell: bash
         run: |
           cmake --version
           c++ --version || true
           if command -v cl >/dev/null 2>&1; then cl; fi
+
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
+
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }} --parallel 2
+
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 

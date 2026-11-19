@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Install SDL3 Linux window-system build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -51,6 +53,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Install SDL3 Linux window-system build dependencies
         run: |
           sudo apt-get update
@@ -69,6 +73,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Configure
         run: cmake --preset windows-release
       - name: Build
@@ -83,6 +89,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Configure
         run: cmake -S . -B build/analyzer -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=OFF -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS=-fanalyzer
       - name: Build with GCC analyzer
@@ -95,6 +103,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Configure
         run: CC=clang CXX=clang++ cmake --preset core-sanitizers
       - name: Build
@@ -109,6 +119,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Configure fuzz targets
         run: CC=clang CXX=clang++ cmake -S . -B build/fuzz -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=OFF -DTLE_BUILD_FUZZERS=ON -DTLE_ENABLE_SANITIZERS=ON
       - name: Build fuzz targets
@@ -130,6 +142,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Install gcovr
         run: sudo apt-get update && sudo apt-get install --yes gcovr
       - name: Configure coverage build
@@ -148,6 +162,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Configure headless targets (no SDL3)
         run: cmake --preset core-tests
       - name: Build all headless engine modules

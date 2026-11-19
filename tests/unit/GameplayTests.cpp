@@ -23,6 +23,47 @@ TEST(SystemSchedule, StablePhaseAndRegistrationOrder){World w{2,2};std::vector<i
 TEST(World, RejectsSnapshotWithOverlappingSolidColliders){World w{3,3};auto a=w.Spawn(Solid({1,1}));ASSERT_TRUE(a.id.IsValid());auto b=w.Spawn(Solid({2,1}));ASSERT_TRUE(b.id.IsValid());auto snapshot=w.Snapshot();snapshot.slots[1].entity.position={1,1};World target{2,2};EXPECT_EQ(target.Restore(snapshot),WorldError::InvalidSnapshot);}
 TEST(World, SpawnRejectsIncompatibleMechanismLink){World w{3,1};auto actor=w.Spawn(Player({0,0}));ASSERT_TRUE(actor.id.IsValid());EntityDescriptor sw{};sw.position={1,0};sw.mechanism=MechanismKind::Switch;sw.linkedEntity=actor.id;EXPECT_EQ(w.Spawn(sw).error,WorldError::InvalidMechanism);}
 TEST(World, RestoreRejectsIncompatibleMechanismLink){World w{3,1};auto actor=w.Spawn(Player({0,0}));EntityDescriptor sw{};sw.position={1,0};sw.mechanism=MechanismKind::Switch;auto switchId=w.Spawn(sw);ASSERT_TRUE(actor.id.IsValid());ASSERT_TRUE(switchId.id.IsValid());w.Get(switchId.id)->linkedEntity=actor.id;World target{1,1};EXPECT_EQ(target.Restore(w.Snapshot()),WorldError::InvalidSnapshot);}
+TEST(World, ResetAndRestoreAreRejectedDuringSystemTickWithoutTickRewind){
+    World w{2,2};auto actor=w.Spawn(Player({0,0}));ASSERT_TRUE(actor.id.IsValid());
+    WorldSnapshot replacement=w.Snapshot();replacement.tick=0;
+    WorldError restoreError=WorldError::None;
+    ASSERT_EQ(w.RegisterSystem({SystemPhase::AfterCommands,"lifecycle-guard",[&](World& current){
+        current.Reset();
+        restoreError=current.Restore(replacement);
+        return WorldError::None;
+    }}),WorldError::None);
+    const auto step=w.Advance();ASSERT_TRUE(step.Succeeded());EXPECT_EQ(w.Tick(),1U);
+    EXPECT_EQ(restoreError,WorldError::InvalidLifecycle);EXPECT_NE(w.Get(actor.id),nullptr);
+}
+TEST(World, SystemRegisteredDuringTickRunsOnNextTick){
+    World w{2,2};std::vector<int>calls;bool registered=false;
+    ASSERT_EQ(w.RegisterSystem({SystemPhase::AfterCommands,"register",[&](World& current){
+        calls.push_back(1);
+        if(!registered){registered=true;return current.RegisterSystem({SystemPhase::AfterCommands,"later",[&](World&){calls.push_back(2);return WorldError::None;}});}
+        return WorldError::None;
+    }}),WorldError::None);
+    ASSERT_TRUE(w.Advance().Succeeded());EXPECT_EQ(calls,(std::vector<int>{1}));
+    ASSERT_TRUE(w.Advance().Succeeded());EXPECT_EQ(calls,(std::vector<int>{1,1,2}));
+}
+TEST(World, RejectsMovementFromOutOfBoundsMutableEntityState){
+    World w{2,2};auto actor=w.Spawn(Player({0,0}));ASSERT_TRUE(actor.id.IsValid());
+    w.Get(actor.id)->position={std::numeric_limits<std::int32_t>::max(),0};
+    ASSERT_EQ(w.Queue({1,1,CommandKind::Move,actor.id,{},Direction::East}),WorldError::None);
+    const auto step=w.Advance();ASSERT_TRUE(step.Succeeded());EXPECT_EQ(step.rejectedCommands,1U);
+    EXPECT_EQ(w.Get(actor.id)->position,(Cell{std::numeric_limits<std::int32_t>::max(),0}));
+}
+TEST(Mechanism, LinkedSwitchSourcesResolveOrAfterAllCommands){
+    World w{3,2};auto actor=w.Spawn(Player({0,0}));
+    EntityDescriptor door=Solid({1,0});door.mechanism=MechanismKind::Door;door.open=true;auto d=w.Spawn(door);
+    EntityDescriptor first{};first.position={0,1};first.mechanism=MechanismKind::Switch;first.active=true;first.linkedEntity=d.id;auto a=w.Spawn(first);
+    EntityDescriptor second{};second.position={2,1};second.mechanism=MechanismKind::Switch;second.active=true;second.linkedEntity=d.id;auto b=w.Spawn(second);
+    ASSERT_TRUE(actor.id.IsValid());ASSERT_TRUE(d.id.IsValid());ASSERT_TRUE(a.id.IsValid());ASSERT_TRUE(b.id.IsValid());
+    ASSERT_EQ(w.Queue({1,1,CommandKind::Interact,actor.id,a.id,{}}),WorldError::None);
+    ASSERT_EQ(w.Queue({1,2,CommandKind::Move,actor.id,{},Direction::East}),WorldError::None);
+    const auto step=w.Advance();ASSERT_TRUE(step.Succeeded());EXPECT_EQ(step.executedCommands,2U);
+    EXPECT_FALSE(w.Get(a.id)->active);EXPECT_TRUE(w.Get(b.id)->active);EXPECT_TRUE(w.Get(d.id)->open);
+    EXPECT_EQ(w.Get(actor.id)->position,(Cell{1,0}));
+}
 TEST(World, TickOverflowDoesNotMutateSnapshot){World w{2,2};auto snap=w.Snapshot();snap.tick=std::numeric_limits<std::uint64_t>::max();ASSERT_EQ(w.Restore(snap),WorldError::None);const auto before=w.Snapshot();const auto step=w.Advance();EXPECT_EQ(step.error,WorldError::TickOverflow);EXPECT_EQ(w.Snapshot(),before);}
 TEST(World, SystemFailureRollsBackWorldMutations){World w{2,2};auto p=w.Spawn(Player({0,0}));ASSERT_TRUE(p.id.IsValid());ASSERT_EQ(w.RegisterSystem({SystemPhase::AfterCommands,"fail",[](World& world){auto* actor=world.Get({0,1});if(actor)actor->position={1,1};return WorldError::SystemFailure;}}),WorldError::None);const auto before=w.Snapshot();EXPECT_EQ(w.Advance().error,WorldError::SystemFailure);EXPECT_EQ(w.Snapshot(),before);}
 TEST(World, SnapshotRestorePreservesTickHandlesAndQueue){World w{4,4};auto actor=w.Spawn(Player({0,0}));ASSERT_EQ(w.Queue({2,7,CommandKind::Move,actor.id,{},Direction::East}),WorldError::None);ASSERT_TRUE(w.Advance().Succeeded());const auto snap=w.Snapshot();World restored{1,1};ASSERT_EQ(restored.Restore(snap),WorldError::None);EXPECT_EQ(restored.Snapshot(),snap);ASSERT_TRUE(restored.Advance().Succeeded());EXPECT_EQ(restored.Get(actor.id)->position,(Cell{1,0}));}

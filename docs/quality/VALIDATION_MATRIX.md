@@ -1,12 +1,7 @@
 # Validation Matrix
 
-## Recorded validation
-
-Code/test commit: `8e8c602d3a5a854a5dc492b6906cd62f613943b0`
-
-PR CI run: [44589018107](https://github.com/HakimDev-tech/traceloom/actions/runs/44589018107)
-
-All nine jobs on that commit completed successfully.
+## Baseline evidence
+Chantier 5 baseline PR run [44589018107](https://github.com/HakimDev-tech/traceloom/actions/runs/44589018107) passed all nine jobs on commit `8e8c602d3a5a854a5dc492b6906cd62f613943b0`.
 
 | Validation | Status | Result |
 |---|---|---|
@@ -21,22 +16,26 @@ All nine jobs on that commit completed successfully.
 | TLER libFuzzer smoke | PASS | 1,500 runs |
 | TLES libFuzzer smoke | PASS | 1,500 runs |
 
-Coverage applies to engine modules and excludes `engine/platform`; no threshold is configured.
+Coverage excludes `engine/platform`; no threshold is configured.
 
-## New automated controls (not yet evidenced by a run on this branch)
-- Weekly/manual extended fuzz: 100,000 runs each for TLER and TLES, timeout bounds, ASan/UBSan, artifact retention 30 days.
-- Dependabot weekly GitHub Actions dependency update PRs.
-- Main CI is configured for `push` to `main`, so merges should trigger post-merge validation. Record that run separately after merge.
+## New executable quality checks
+The following are configured in the quality follow-up workflow and must be marked PASS only after its run is complete.
 
-## Open validation work
+| Validation | Executable criterion |
+|---|---|
+| Simulation benchmark | Release benchmark builds, completes five repetitions, final state is correct; output artifact retained |
+| Cross-platform determinism | Linux and Windows independently match canonical golden; artifact compare passes byte-for-byte |
+| SDL platform smoke | Hidden SDL window + synthetic focus events + keyboard adapter poll passes on Linux and Windows |
+| SPDX / OSV | Inventory script produces SPDX 2.3; scanner completes; report and SBOM artifact uploaded |
 
-| Validation | Status | Evidence / closure criterion |
-|---|---|---|
-| SDL event/focus integration | OPEN | Run tests with virtual display or dedicated interactive runner |
-| Extended fuzz | CONFIGURED / NOT RUN | Successful scheduled or manual workflow run for both parsers |
-| Performance | OPEN | Repeatable benchmark, baseline, and regression threshold |
-| Cross-platform replay comparison | OPEN | Canonical fixtures compared byte-for-byte across Linux and Windows |
-| ThreadSanitizer | NOT IN SCOPE | Core currently single-threaded |
-| SBOM and dependency vulnerability scan | OPEN | Generate SBOM, scan pinned dependencies, review findings |
+## CI controls
+- Main CI: Windows/MSVC and Ubuntu/GCC Debug and Release, headless, ASan/UBSan, GCC analyzer, coverage, 1,500-run fuzz smoke.
+- Extended fuzz: weekly/manual, 100,000 runs per decoder, ASan/UBSan and artifact retention.
+- Dependabot: weekly Actions dependency update PRs.
 
-This document distinguishes previous evidence from newly configured controls. No scheduled campaign or post-merge run is claimed successful until the Actions result is recorded.
+## Open caveats
+- Performance report is not an end-to-end game profile; no regression threshold.
+- SDL smoke uses synthetic events; no physical keyboard coverage.
+- SPDX inventory is limited to pinned Git sources and workflow Actions; it is not a complete final binary/transitive runtime SBOM.
+- ThreadSanitizer is not in scope for current single-threaded core.
+- CRC32 is not authentication and directory durability remains filesystem-dependent.

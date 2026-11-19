@@ -6,8 +6,10 @@
 namespace tle::gameplay {
 namespace {
 std::uint64_t ManhattanDistance(Cell a, Cell b) noexcept {
-    const auto dx = static_cast<std::uint64_t>(a.x >= b.x ? a.x - b.x : b.x - a.x);
-    const auto dy = static_cast<std::uint64_t>(a.y >= b.y ? a.y - b.y : b.y - a.y);
+    const auto x = static_cast<std::int64_t>(a.x) - static_cast<std::int64_t>(b.x);
+    const auto y = static_cast<std::int64_t>(a.y) - static_cast<std::int64_t>(b.y);
+    const auto dx = static_cast<std::uint64_t>(x < 0 ? -x : x);
+    const auto dy = static_cast<std::uint64_t>(y < 0 ? -y : y);
     return dx + dy;
 }
 Cell Step(Cell cell, Direction direction) noexcept {
@@ -185,13 +187,14 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
     const auto* actor = Get(actorId);
     if (!actor || !actor->enabled || actor->actor == ActorKind::None || !actor->canInteract)
         return WorldError::InteractionRejected;
+    if (!InBounds(actor->position)) return WorldError::InvalidSnapshot;
     Entity* target = Get(targetId);
     if (!targetId.IsValid()) {
         std::vector<EntityId> candidates;
         for (const auto id : Entities()) {
             const auto* entity = Get(id);
             if (entity && entity->enabled && entity->mechanism != MechanismKind::None &&
-                entity->mechanism != MechanismKind::PressurePlate &&
+                entity->mechanism != MechanismKind::PressurePlate && InBounds(entity->position) &&
                 ManhattanDistance(actor->position, entity->position) <= actor->interactionRange)
                 candidates.push_back(id);
         }
@@ -206,15 +209,14 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
         targetId = candidates.front();
         target = Get(targetId);
     }
-    if (!target || !target->enabled || ManhattanDistance(actor->position, target->position) > actor->interactionRange ||
+    if (!target || !target->enabled || !InBounds(target->position) ||
+        ManhattanDistance(actor->position, target->position) > actor->interactionRange ||
         target->mechanism == MechanismKind::PressurePlate) return WorldError::InteractionRejected;
     switch (target->mechanism) {
         case MechanismKind::Switch:
             target->active = !target->active;
-            if (target->linkedEntity.IsValid()) {
-                auto* linked = Get(target->linkedEntity);
-                if (linked && linked->mechanism == MechanismKind::Door) linked->open = target->active;
-            }
+            // Door state is resolved once in UpdateMechanisms after all commands.
+            // This avoids transient, order-dependent changes with multiple sources.
             break;
         case MechanismKind::Door: target->open = !target->open; break;
         case MechanismKind::Trigger: target->active = true; break;
@@ -226,6 +228,9 @@ WorldError World::Execute(const GameplayCommand& command) {
     auto* actor = Get(command.actor);
     if (!actor || actor->actor == ActorKind::None || !actor->enabled) return WorldError::InvalidEntity;
     if (command.kind == CommandKind::Move) {
+        if (!InBounds(actor->position)) return WorldError::InvalidSnapshot;
+        if (static_cast<std::uint8_t>(command.direction) > static_cast<std::uint8_t>(Direction::West))
+            return WorldError::InvalidCommand;
         const Cell destination = Step(actor->position, command.direction);
         if (!CanOccupy(destination, command.actor)) return WorldError::Collision;
         actor->position = destination;
@@ -330,6 +335,7 @@ WorldSnapshot World::Snapshot() const {
     return snapshot;
 }
 WorldError World::Restore(const WorldSnapshot& snapshot) {
+    if (advancing_) return WorldError::InvalidLifecycle;
     if (snapshot.width == 0 || snapshot.height == 0 || snapshot.width > kMaxWorldDimension ||
         snapshot.height > kMaxWorldDimension || snapshot.slots.size() > kMaxEntities ||
         snapshot.blockedCells.size() > static_cast<std::size_t>(snapshot.width) * snapshot.height ||
@@ -397,6 +403,8 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
     return WorldError::None;
 }
 void World::Reset() {
+    // Resetting from a system callback would rewind an in-flight tick.
+    if (advancing_) return;
     tick_ = 0;
     blockedCells_.clear();
     commands_.clear();

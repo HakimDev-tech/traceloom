@@ -55,6 +55,12 @@ if(TLE_BUILD_FUZZERS)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR TLE_BUILD_GAME)
         message(FATAL_ERROR "TLE_BUILD_FUZZERS requires Clang and TLE_BUILD_GAME=OFF")
     endif()
+
+    # Instrument parser dependencies for libFuzzer coverage feedback. The
+    # harnesses link the full fuzzer runtime; libraries use fuzzer-no-link.
+    foreach(target tle_core tle_simulation tle_recording tle_gameplay)
+        target_compile_options(${target} PRIVATE -fsanitize=fuzzer-no-link)
+    endforeach()
     add_subdirectory(tests/fuzz)
 endif()
 

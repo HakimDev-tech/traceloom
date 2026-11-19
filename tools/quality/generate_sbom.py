@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a deterministic SPDX 2.3 inventory of pinned FetchContent and GitHub Actions refs."""
+"""Generate an SPDX 2.3 inventory of pinned FetchContent and GitHub Actions refs."""
 from __future__ import annotations
 import hashlib
 import json
@@ -43,6 +43,9 @@ for name, version, download, purl in sorted(set(deps)):
             "referenceLocator": purl
         }]
     })
+if not packages:
+    raise SystemExit("No pinned dependencies/actions were extracted; refusing to emit an empty SBOM")
+
 document = {
     "spdxVersion": "SPDX-2.3",
     "dataLicense": "CC0-1.0",

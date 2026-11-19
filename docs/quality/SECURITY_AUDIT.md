@@ -20,7 +20,10 @@ Temporary files use restrictive POSIX mode 0600 and are cleaned up after failed 
 - Gameplay World: bounded dimensions, entity slots, queued commands and systems.
 
 ## CI supply chain
-GitHub Actions has repository contents read-only permissions. Checkout is pinned to a reviewed immutable action commit. SDL and GoogleTest are fetched at pinned commits. Workflow commands use fixed project paths and do not interpolate untrusted PR text.
+GitHub Actions has repository contents read-only permissions. Checkout is pinned to an immutable action commit and configured not to persist the token in the local Git configuration. SDL and GoogleTest are fetched at pinned commits. Workflow commands use fixed project paths and do not interpolate untrusted PR text.
+
+## Static-analysis note
+GCC 13.3 `-fanalyzer` completed without TRACELOOM source diagnostics after a nullable interaction-ordering path was removed. It still emits 93 warnings in libstdc++ vector allocator internals (`-Wanalyzer-use-of-uninitialized-value`); this known diagnostic noise is not suppressed.
 
 ## Residual risks
 - Save files and recordings are not authenticated; treat them as untrusted.

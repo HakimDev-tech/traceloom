@@ -101,14 +101,14 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version: '1.27.3'
-          cache: false
       - name: Generate SPDX SBOM
         run: python tools/quality/generate_sbom.py .
-      - name: Install pinned OSV-Scanner
-        run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+      - name: Install pinned OSV-Scanner binary and verify SHA-256
+        run: |
+          curl --fail --location --retry 3 --output osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  osv-scanner" | sha256sum --check
+          chmod +x osv-scanner
+          sudo install -m 0755 osv-scanner /usr/local/bin/osv-scanner
       - name: Scan generated SBOM against OSV
         run: osv-scanner scan source --sbom=traceloom.spdx.json --format=json --output-file=osv-report.json
       - name: Upload SBOM and scan report

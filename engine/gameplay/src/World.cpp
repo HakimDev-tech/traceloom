@@ -190,23 +190,20 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
     if (!InBounds(actor->position)) return WorldError::InvalidSnapshot;
     Entity* target = Get(targetId);
     if (!targetId.IsValid()) {
-        std::vector<EntityId> candidates;
+        std::vector<std::pair<EntityId, std::uint64_t>> candidates;
         for (const auto id : Entities()) {
             const auto* entity = Get(id);
             if (entity && entity->enabled && entity->mechanism != MechanismKind::None &&
-                entity->mechanism != MechanismKind::PressurePlate && InBounds(entity->position) &&
-                ManhattanDistance(actor->position, entity->position) <= actor->interactionRange)
-                candidates.push_back(id);
+                entity->mechanism != MechanismKind::PressurePlate && InBounds(entity->position)) {
+                const auto distance = ManhattanDistance(actor->position, entity->position);
+                if (distance <= actor->interactionRange) candidates.emplace_back(id, distance);
+            }
         }
-        std::sort(candidates.begin(), candidates.end(), [this, actor](EntityId a, EntityId b) {
-            const auto* ea = Get(a);
-            const auto* eb = Get(b);
-            const auto da = ManhattanDistance(actor->position, ea->position);
-            const auto db = ManhattanDistance(actor->position, eb->position);
-            return da != db ? da < db : a < b;
+        std::sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
+            return a.second != b.second ? a.second < b.second : a.first < b.first;
         });
         if (candidates.empty()) return WorldError::InteractionRejected;
-        targetId = candidates.front();
+        targetId = candidates.front().first;
         target = Get(targetId);
     }
     if (!target || !target->enabled || !InBounds(target->position) ||

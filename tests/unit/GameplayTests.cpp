@@ -17,6 +17,13 @@ TEST(World, QueueEnforcesHardCommandLimit){World w{2,2};auto actor=w.Spawn(Playe
 TEST(Entity, EnforcesEntitySlotCap){World w{1,1};EntityDescriptor d{};for(std::uint32_t i=0;i<kMaxEntities;++i)ASSERT_TRUE(w.Spawn(d).id.IsValid());EXPECT_EQ(w.Spawn(d).error,WorldError::EntityLimit);}
 TEST(World, MovementRespectsBoundsAndSolidCollision){World w{3,2};auto p=w.Spawn(Player({0,0}));ASSERT_TRUE(p.id.IsValid());ASSERT_TRUE(w.Spawn(Solid({1,0})).id.IsValid());ASSERT_EQ(w.Queue({1,1,CommandKind::Move,p.id,{},Direction::East}),WorldError::None);auto r=w.Advance();ASSERT_TRUE(r.Succeeded());EXPECT_EQ(r.rejectedCommands,1U);EXPECT_EQ(w.Get(p.id)->position,(Cell{0,0}));ASSERT_EQ(w.Queue({2,1,CommandKind::Move,p.id,{},Direction::South}),WorldError::None);ASSERT_TRUE(w.Advance().Succeeded());EXPECT_EQ(w.Get(p.id)->position,(Cell{0,1}));}
 TEST(Collision, QueriesReturnStableIdOrderAndTriggerFlags){World w{4,4};(void)w.Spawn(Solid({1,1}));EntityDescriptor t{};t.position={1,1};t.collider={true,false,true,2,0xffffffffU};(void)w.Spawn(t);auto hits=w.QueryCollisions({1,1});ASSERT_EQ(hits.size(),2U);EXPECT_LT(hits[0].entity,hits[1].entity);EXPECT_FALSE(hits[0].trigger);EXPECT_TRUE(hits[1].trigger);EXPECT_EQ(w.SetBlocked({3,3},true),WorldError::None);EXPECT_FALSE(w.CanOccupy({3,3}));}
+TEST(Interaction, AutoTargetUsesNearestThenStableEntityId){
+    World w{4,4};auto actor=w.Spawn(Player({0,0}));EntityDescriptor sw{};sw.mechanism=MechanismKind::Switch;
+    sw.position={1,0};auto first=w.Spawn(sw);sw.position={0,1};auto second=w.Spawn(sw);
+    ASSERT_TRUE(actor.id.IsValid());ASSERT_TRUE(first.id.IsValid());ASSERT_TRUE(second.id.IsValid());
+    ASSERT_EQ(w.Queue({1,1,CommandKind::Interact,actor.id,{},Direction::North}),WorldError::None);
+    ASSERT_TRUE(w.Advance().Succeeded());EXPECT_TRUE(w.Get(first.id)->active);EXPECT_FALSE(w.Get(second.id)->active);
+}
 TEST(Mechanism, SwitchOpensLinkedDoor){World w{5,2};auto actor=w.Spawn(Player({0,0}));EntityDescriptor sw{};sw.position={1,0};sw.mechanism=MechanismKind::Switch;auto switchId=w.Spawn(sw);EntityDescriptor door=Solid({2,0});door.mechanism=MechanismKind::Door;auto doorId=w.Spawn(door);ASSERT_TRUE(actor.id.IsValid());ASSERT_TRUE(switchId.id.IsValid());ASSERT_TRUE(doorId.id.IsValid());w.Get(switchId.id)->linkedEntity=doorId.id;ASSERT_EQ(w.Queue({1,1,CommandKind::Interact,actor.id,switchId.id,{}}),WorldError::None);ASSERT_TRUE(w.Advance().Succeeded());EXPECT_TRUE(w.Get(switchId.id)->active);EXPECT_TRUE(w.Get(doorId.id)->open);EXPECT_TRUE(w.CanOccupy({2,0},actor.id));}
 TEST(Mechanism, ControlledDoorRejectsDirectToggle){
     World w{3,2};auto actor=w.Spawn(Player({0,0}));

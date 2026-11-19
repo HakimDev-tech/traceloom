@@ -112,10 +112,15 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             (entity.mechanism == MechanismKind::Door &&
              (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger)))
             return SaveError::InvalidSnapshot;
-        if (entity.linkedEntity.IsValid() &&
-            (entity.linkedEntity.index >= world.slots.size() || !world.slots[entity.linkedEntity.index].alive ||
-             world.slots[entity.linkedEntity.index].generation != entity.linkedEntity.generation))
-            return SaveError::InvalidSnapshot;
+        if (entity.linkedEntity.IsValid()) {
+            if (entity.linkedEntity.index >= world.slots.size() ||
+                !world.slots[entity.linkedEntity.index].alive ||
+                world.slots[entity.linkedEntity.index].generation != entity.linkedEntity.generation ||
+                (entity.mechanism != MechanismKind::Switch &&
+                 entity.mechanism != MechanismKind::PressurePlate) ||
+                world.slots[entity.linkedEntity.index].entity.mechanism != MechanismKind::Door)
+                return SaveError::InvalidSnapshot;
+        }
     }
     for (const auto& slot : world.slots) {
         if (!slot.alive || !IsSolid(slot.entity)) continue;

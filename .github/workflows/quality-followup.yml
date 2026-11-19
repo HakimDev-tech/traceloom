@@ -103,12 +103,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: '1.26.4'
+          go-version: '1.27.3'
           cache: false
-      - name: Install pinned OSV-Scanner
-        run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
       - name: Generate SPDX SBOM
         run: python tools/quality/generate_sbom.py .
+      - name: Install pinned OSV-Scanner
+        run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
       - name: Scan generated SBOM against OSV
         run: osv-scanner scan --sbom=traceloom.spdx.json --format=json --output-file=osv-report.json
       - name: Upload SBOM and scan report

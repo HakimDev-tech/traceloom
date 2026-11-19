@@ -356,6 +356,9 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         const auto& saved = snapshot.slots[i];
         const auto& entity = saved.entity;
         if (saved.generation == 0) return WorldError::InvalidSnapshot;
+        if (!saved.alive && entity != Entity{}) return WorldError::InvalidSnapshot;
+        if (saved.alive && (!entity.linkedEntity.IsValid() && entity.linkedEntity.index != 0))
+            return WorldError::InvalidSnapshot;
         if (saved.alive && (entity.id.index != i || entity.id.generation != saved.generation ||
             !candidate.InBounds(entity.position) || entity.interactionRange > kMaxWorldDimension ||
             static_cast<std::uint8_t>(entity.actor) > static_cast<std::uint8_t>(ActorKind::Neutral) ||
@@ -394,6 +397,7 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
     for (const auto& command : snapshot.queuedCommands) {
         const auto* actor = candidate.Get(command.actor);
         if (command.targetTick <= candidate.tick_ || !actor || actor->actor == ActorKind::None || !actor->enabled ||
+            (!command.target.IsValid() && command.target.index != 0) ||
             (command.kind == CommandKind::Interact && !actor->canInteract) ||
             static_cast<std::uint8_t>(command.kind) > static_cast<std::uint8_t>(CommandKind::Interact) ||
             static_cast<std::uint8_t>(command.direction) > static_cast<std::uint8_t>(Direction::West) ||

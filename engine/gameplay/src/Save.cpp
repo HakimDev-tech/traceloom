@@ -100,7 +100,10 @@ SaveError ValidateSave(const SaveData& save) noexcept {
     for (std::size_t i = 0; i < world.slots.size(); ++i) {
         const auto& slot = world.slots[i];
         if (slot.generation == 0) return SaveError::InvalidSnapshot;
-        if (!slot.alive) continue;
+        if (!slot.alive) {
+            if (slot.entity != Entity{}) return SaveError::InvalidSnapshot;
+            continue;
+        }
         const auto& entity = slot.entity;
         if (entity.id.index != i || entity.id.generation != slot.generation ||
             entity.interactionRange > kMaxWorldDimension || entity.position.x < 0 || entity.position.y < 0 ||
@@ -110,7 +113,8 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::Trigger) ||
             (entity.collider.enabled && (entity.collider.category == 0 || entity.collider.mask == 0)) ||
             (entity.mechanism == MechanismKind::Door &&
-             (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger)))
+             (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger)) ||
+            (!entity.linkedEntity.IsValid() && entity.linkedEntity.index != 0))
             return SaveError::InvalidSnapshot;
         if (entity.linkedEntity.IsValid()) {
             if (entity.linkedEntity.index >= world.slots.size() ||
@@ -142,6 +146,7 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             (command.kind == CommandKind::Interact && !world.slots[command.actor.index].entity.canInteract) ||
             static_cast<std::uint8_t>(command.kind) > static_cast<std::uint8_t>(CommandKind::Interact) ||
             static_cast<std::uint8_t>(command.direction) > static_cast<std::uint8_t>(Direction::West) ||
+            (!command.target.IsValid() && command.target.index != 0) ||
             (command.target.IsValid() && (command.target.index >= world.slots.size() ||
              !world.slots[command.target.index].alive ||
              world.slots[command.target.index].generation != command.target.generation)))

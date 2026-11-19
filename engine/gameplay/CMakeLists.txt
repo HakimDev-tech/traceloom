@@ -1,0 +1,7 @@
+add_library(tle_gameplay STATIC src/World.cpp src/Level.cpp src/Echo.cpp src/Save.cpp)
+target_include_directories(tle_gameplay PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_link_libraries(tle_gameplay PUBLIC tle_recording)
+target_compile_features(tle_gameplay PUBLIC cxx_std_20)
+set_target_properties(tle_gameplay PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
+tle_enable_warnings(tle_gameplay)

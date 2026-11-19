@@ -1,7 +1,8 @@
 add_subdirectory(core)
 add_subdirectory(simulation)
 add_subdirectory(recording)
-
+add_subdirectory(gameplay)
+add_subdirectory(input)
 if(TLE_BUILD_GAME)
     add_subdirectory(platform)
 endif()

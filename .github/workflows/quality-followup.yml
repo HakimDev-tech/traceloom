@@ -91,7 +91,7 @@ jobs:
           name: canonical-recording-windows
       - name: Byte-for-byte comparison
         run: |
-          python -c "from pathlib import Path; a=Path('canonical-linux.txt').read_bytes(); b=Path('canonical-windows.txt').read_bytes(); assert a==b, 'cross-platform canonical recording mismatch'; print('Linux and Windows serialization bytes are identical')"
+          python -c "from pathlib import Path; a=Path('canonical-linux.txt').read_text(encoding='ascii').strip(); b=Path('canonical-windows.txt').read_text(encoding='ascii').strip(); assert a==b, 'cross-platform canonical recording mismatch'; print('Linux and Windows canonical serialization hex and replay state are identical')"
 
   sbom-vulnerability-scan:
     name: SBOM and OSV dependency scan

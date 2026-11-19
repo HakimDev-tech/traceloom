@@ -4,42 +4,397 @@
 #include <fstream>
 #include <limits>
 #include <utility>
-namespace tle::gameplay{
-namespace{
-constexpr std::uint8_t kMagic[]={'T','L','E','S'};constexpr std::uint16_t kVersion=1;constexpr std::size_t kHeader=40,kFooter=4;
-void Put(std::vector<std::uint8_t>&b,std::uint64_t v,unsigned n){for(unsigned i=0;i<n;++i)b.push_back(static_cast<std::uint8_t>((v>>(8U*i))&0xffU));}
-bool Get(std::span<const std::uint8_t>b,std::size_t&p,unsigned n,std::uint64_t&v){if(p>b.size()||n>b.size()-p)return false;v=0;for(unsigned i=0;i<n;++i)v|=static_cast<std::uint64_t>(b[p++])<<(8U*i);return true;}
-std::uint32_t Crc(std::span<const std::uint8_t>b){std::uint32_t c=0xffffffffU;for(auto x:b){c^=x;for(unsigned i=0;i<8;++i)c=(c>>1U)^(0xedb88320U&(0U-(c&1U)));}return~c;}
-bool GetI32(std::span<const std::uint8_t>b,std::size_t&p,std::int32_t&v){std::uint64_t x{};if(!Get(b,p,4,x))return false;v=std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(x));return true;}
-void PutCell(std::vector<std::uint8_t>&b,Cell c){Put(b,std::bit_cast<std::uint32_t>(c.x),4);Put(b,std::bit_cast<std::uint32_t>(c.y),4);}
-bool GetCell(std::span<const std::uint8_t>b,std::size_t&p,Cell&c){return GetI32(b,p,c.x)&&GetI32(b,p,c.y);}
-void PutId(std::vector<std::uint8_t>&b,EntityId id){Put(b,id.index,4);Put(b,id.generation,4);}
-bool GetId(std::span<const std::uint8_t>b,std::size_t&p,EntityId&id){std::uint64_t x{},y{};if(!Get(b,p,4,x)||!Get(b,p,4,y))return false;id={static_cast<std::uint32_t>(x),static_cast<std::uint32_t>(y)};return true;}
-void PutCmd(std::vector<std::uint8_t>&b,const GameplayCommand&c){Put(b,c.targetTick,8);Put(b,c.order,8);Put(b,static_cast<std::uint8_t>(c.kind),1);PutId(b,c.actor);PutId(b,c.target);Put(b,static_cast<std::uint8_t>(c.direction),1);}
-bool GetCmd(std::span<const std::uint8_t>b,std::size_t&p,GameplayCommand&c){std::uint64_t v{};if(!Get(b,p,8,c.targetTick)||!Get(b,p,8,c.order)||!Get(b,p,1,v))return false;c.kind=static_cast<CommandKind>(v);if(!GetId(b,p,c.actor)||!GetId(b,p,c.target)||!Get(b,p,1,v))return false;c.direction=static_cast<Direction>(v);return true;}
+
+namespace tle::gameplay {
+namespace {
+constexpr std::uint8_t kMagic[] = {'T','L','E','S'};
+constexpr std::uint16_t kVersion = 1;
+constexpr std::size_t kHeaderSize = 40;
+constexpr std::size_t kFooterSize = 4;
+
+void Put(std::vector<std::uint8_t>& bytes, std::uint64_t value, unsigned count) {
+    for (unsigned i = 0; i < count; ++i)
+        bytes.push_back(static_cast<std::uint8_t>((value >> (8U * i)) & 0xffU));
 }
-SaveError ValidateSave(const SaveData&s)noexcept{
- const auto&w=s.world;if(!w.width||!w.height||w.width>kMaxWorldDimension||w.height>kMaxWorldDimension||w.slots.size()>kMaxEntities||w.blockedCells.size()>static_cast<std::size_t>(w.width)*w.height||w.queuedCommands.size()>kMaxQueuedCommands||s.echoes.size()>kMaxEchoes)return SaveError::InvalidSnapshot;
- if(!std::is_sorted(w.blockedCells.begin(),w.blockedCells.end())||std::adjacent_find(w.blockedCells.begin(),w.blockedCells.end())!=w.blockedCells.end())return SaveError::InvalidSnapshot;
- for(Cell c:w.blockedCells)if(c.x<0||c.y<0||static_cast<std::uint32_t>(c.x)>=w.width||static_cast<std::uint32_t>(c.y)>=w.height)return SaveError::InvalidSnapshot;
- for(std::size_t i=0;i<w.slots.size();++i){const auto&sl=w.slots[i];if(!sl.generation)return SaveError::InvalidSnapshot;if(sl.alive){const auto&e=sl.entity;if(e.id.index!=i||e.id.generation!=sl.generation||e.interactionRange>kMaxWorldDimension||e.position.x<0||e.position.y<0||static_cast<std::uint32_t>(e.position.x)>=w.width||static_cast<std::uint32_t>(e.position.y)>=w.height||static_cast<std::uint8_t>(e.actor)>3||static_cast<std::uint8_t>(e.mechanism)>4||(e.collider.enabled&&(!e.collider.category||!e.collider.mask)))return SaveError::InvalidSnapshot;if(e.linkedEntity.IsValid()&&(e.linkedEntity.index>=w.slots.size()||!w.slots[e.linkedEntity.index].alive||w.slots[e.linkedEntity.index].generation!=e.linkedEntity.generation))return SaveError::InvalidSnapshot;}}
- for(const auto&sl:w.slots)if(sl.alive&&sl.entity.collider.enabled&&sl.entity.collider.solid&&!sl.entity.collider.trigger&&!(sl.entity.mechanism==MechanismKind::Door&&sl.entity.open)){if(std::binary_search(w.blockedCells.begin(),w.blockedCells.end(),sl.entity.position))return SaveError::InvalidSnapshot;for(std::size_t i=0;i<w.slots.size();++i){if(!w.slots[i].alive||w.slots[i].entity.id==sl.entity.id)continue;const auto&other=w.slots[i].entity;if(!other.collider.enabled||!other.collider.solid||other.collider.trigger||(other.mechanism==MechanismKind::Door&&other.open)||other.position!=sl.entity.position)continue;if((sl.entity.collider.mask&other.collider.category)&&(other.collider.mask&sl.entity.collider.category))return SaveError::InvalidSnapshot;}}
- for(std::size_t i=0;i<w.queuedCommands.size();++i){const auto&c=w.queuedCommands[i];if(c.targetTick<=w.tick||c.actor.index>=w.slots.size()||!w.slots[c.actor.index].alive||w.slots[c.actor.index].generation!=c.actor.generation||w.slots[c.actor.index].entity.actor==ActorKind::None||!w.slots[c.actor.index].entity.enabled||(c.kind==CommandKind::Interact&&!w.slots[c.actor.index].entity.canInteract)||static_cast<std::uint8_t>(c.kind)>1||static_cast<std::uint8_t>(c.direction)>3||(c.target.IsValid()&&(c.target.index>=w.slots.size()||!w.slots[c.target.index].alive||w.slots[c.target.index].generation!=c.target.generation)))return SaveError::InvalidSnapshot;for(std::size_t j=0;j<i;++j)if(w.queuedCommands[j].targetTick==c.targetTick&&w.queuedCommands[j].order==c.order)return SaveError::InvalidSnapshot;}
- for(std::size_t i=0;i<s.echoes.size();++i){const auto&e=s.echoes[i];if(e.actor.index>=w.slots.size()||!w.slots[e.actor.index].alive||w.slots[e.actor.index].generation!=e.actor.generation||w.slots[e.actor.index].entity.actor!=ActorKind::Echo||e.spawnCell.x<0||e.spawnCell.y<0||static_cast<std::uint32_t>(e.spawnCell.x)>=w.width||static_cast<std::uint32_t>(e.spawnCell.y)>=w.height||recording::Validate(e.tape)!=recording::RecordingError::None||e.replayTick<e.tape.initialState.GetTick()||e.replayTick>e.tape.finalTick||e.commandCursor>e.tape.commands.size()||static_cast<std::uint8_t>(e.state)>static_cast<std::uint8_t>(EchoState::Failed))return SaveError::InvalidSnapshot;const auto cursor=static_cast<std::size_t>(std::count_if(e.tape.commands.begin(),e.tape.commands.end(),[&e](const auto&c){return c.command.targetTick<=e.replayTick;}));if(cursor!=e.commandCursor||(e.state==EchoState::Running&&e.replayTick!=w.tick)||(e.state==EchoState::Completed&&e.replayTick!=e.tape.finalTick))return SaveError::InvalidSnapshot;for(const auto&c:e.tape.commands)if(c.command.delta<1||c.command.delta>5)return SaveError::InvalidSnapshot;for(std::size_t j=0;j<i;++j)if(s.echoes[j].actor==e.actor)return SaveError::InvalidSnapshot;}
- return SaveError::None;
+bool Get(std::span<const std::uint8_t> bytes, std::size_t& position, unsigned count, std::uint64_t& value) {
+    if (position > bytes.size() || count > bytes.size() - position) return false;
+    value = 0;
+    for (unsigned i = 0; i < count; ++i)
+        value |= static_cast<std::uint64_t>(bytes[position++]) << (8U * i);
+    return true;
 }
-SaveError SerializeSave(const SaveData&s,std::vector<std::uint8_t>&out){if(ValidateSave(s)!=SaveError::None)return SaveError::InvalidSnapshot;std::vector<std::uint8_t>b;b.reserve(1024);b.insert(b.end(),std::begin(kMagic),std::end(kMagic));Put(b,kVersion,2);Put(b,0,2);const auto&w=s.world;Put(b,w.width,4);Put(b,w.height,4);Put(b,w.tick,8);Put(b,w.slots.size(),4);Put(b,w.blockedCells.size(),4);Put(b,w.queuedCommands.size(),4);Put(b,s.echoes.size(),4);
- for(const auto&sl:w.slots){Put(b,sl.generation,4);Put(b,sl.alive?1:0,1);if(!sl.alive)continue;const auto&e=sl.entity;PutCell(b,e.position);Put(b,static_cast<std::uint8_t>(e.actor),1);Put(b,e.canInteract?1:0,1);Put(b,e.interactionRange,4);Put(b,e.collider.enabled?1:0,1);Put(b,e.collider.solid?1:0,1);Put(b,e.collider.trigger?1:0,1);Put(b,e.collider.category,4);Put(b,e.collider.mask,4);Put(b,static_cast<std::uint8_t>(e.mechanism),1);Put(b,e.active?1:0,1);Put(b,e.open?1:0,1);Put(b,e.enabled?1:0,1);PutId(b,e.linkedEntity);}
- for(Cell c:w.blockedCells) { PutCell(b,c); }\nauto commands=w.queuedCommands;std::sort(commands.begin(),commands.end(),[](const auto&a,const auto&c){return a.targetTick!=c.targetTick?a.targetTick<c.targetTick:a.order<c.order;});for(const auto&c:commands)PutCmd(b,c);
- auto echoes=s.echoes;std::sort(echoes.begin(),echoes.end(),[](const auto&a,const auto&c){return a.actor<c.actor;});for(const auto&e:echoes){PutId(b,e.actor);PutCell(b,e.spawnCell);Put(b,e.replayTick,8);Put(b,e.commandCursor,8);Put(b,static_cast<std::uint8_t>(e.state),1);std::vector<std::uint8_t>tape;const auto er=recording::Serialize(e.tape,tape);if(er!=recording::RecordingError::None)return SaveError::SerializationFailure;if(tape.size()>kMaxSaveSize||b.size()>kMaxSaveSize-kFooter-4-tape.size())return SaveError::ResourceLimit;Put(b,tape.size(),4);b.insert(b.end(),tape.begin(),tape.end());}
- if(b.size()>kMaxSaveSize-kFooter)return SaveError::ResourceLimit;\nPut(b,Crc(b),4);out.swap(b);return SaveError::None;}
-SaveError DeserializeSave(std::span<const std::uint8_t>b,SaveData&out){if(b.size()>kMaxSaveSize)return SaveError::ResourceLimit;if(b.size()<kHeader+kFooter)return SaveError::Truncated;if(!std::equal(std::begin(kMagic),std::end(kMagic),b.begin()))return SaveError::InvalidFile;const auto crcPos=b.size()-kFooter;const auto crcStored=static_cast<std::uint32_t>(b[crcPos])|(static_cast<std::uint32_t>(b[crcPos+1])<<8U)|(static_cast<std::uint32_t>(b[crcPos+2])<<16U)|(static_cast<std::uint32_t>(b[crcPos+3])<<24U);if(Crc(b.first(crcPos))!=crcStored)return SaveError::IntegrityFailure;
- std::size_t p=4;std::uint64_t v{};if(!Get(b,p,2,v))return SaveError::Truncated;if(v!=kVersion)return SaveError::UnsupportedVersion;if(!Get(b,p,2,v)||v!=0)return SaveError::InvalidFile;SaveData d{};auto&w=d.world;if(!Get(b,p,4,v))return SaveError::Truncated;w.width=static_cast<std::uint32_t>(v);if(!Get(b,p,4,v))return SaveError::Truncated;w.height=static_cast<std::uint32_t>(v);if(!Get(b,p,8,w.tick))return SaveError::Truncated;std::uint64_t ns,nw,nc,ne;if(!Get(b,p,4,ns)||!Get(b,p,4,nw)||!Get(b,p,4,nc)||!Get(b,p,4,ne))return SaveError::Truncated;if(!w.width||!w.height||w.width>kMaxWorldDimension||w.height>kMaxWorldDimension||ns>kMaxEntities||nw>static_cast<std::uint64_t>(w.width)*w.height||nc>kMaxQueuedCommands||ne>kMaxEchoes)return SaveError::ResourceLimit;
- w.slots.reserve(static_cast<std::size_t>(ns));for(std::uint64_t i=0;i<ns;++i){SlotSnapshot sl{};if(!Get(b,p,4,v))return SaveError::Truncated;sl.generation=static_cast<std::uint32_t>(v);if(!Get(b,p,1,v)||v>1)return SaveError::InvalidFile;sl.alive=v!=0;if(sl.alive){auto&e=sl.entity;e.id={static_cast<std::uint32_t>(i),sl.generation};if(!GetCell(b,p,e.position)||!Get(b,p,1,v))return SaveError::Truncated;e.actor=static_cast<ActorKind>(v);if(!Get(b,p,1,v)||v>1)return SaveError::InvalidFile;e.canInteract=v!=0;if(!Get(b,p,4,v))return SaveError::Truncated;e.interactionRange=static_cast<std::uint32_t>(v);if(!Get(b,p,1,v)||v>1)return SaveError::InvalidFile;e.collider.enabled=v!=0;if(!Get(b,p,1,v)||v>1)return SaveError::InvalidFile;e.collider.solid=v!=0;if(!Get(b,p,1,v)||v>1)return SaveError::InvalidFile;e.collider.trigger=v!=0;if(!Get(b,p,4,v))return SaveError::Truncated;e.collider.category=static_cast<std::uint32_t>(v);if(!Get(b,p,4,v))return SaveError::Truncated;e.collider.mask=static_cast<std::uint32_t>(v);if(!Get(b,p,1,v))return SaveError::Truncated;e.mechanism=static_cast<MechanismKind>(v);if(!Get(b,p,1,v)||v>1)return SaveError::InvalidFile;e.active=v!=0;if(!Get(b,p,1,v)||v>1)return SaveError::InvalidFile;e.open=v!=0;if(!Get(b,p,1,v)||v>1)return SaveError::InvalidFile;e.enabled=v!=0;if(!GetId(b,p,e.linkedEntity))return SaveError::Truncated;}w.slots.push_back(sl);}
- w.blockedCells.reserve(static_cast<std::size_t>(nw));for(std::uint64_t i=0;i<nw;++i){Cell c{};if(!GetCell(b,p,c))return SaveError::Truncated;w.blockedCells.push_back(c);}w.queuedCommands.reserve(static_cast<std::size_t>(nc));for(std::uint64_t i=0;i<nc;++i){GameplayCommand c{};if(!GetCmd(b,p,c))return SaveError::Truncated;w.queuedCommands.push_back(c);}
- d.echoes.reserve(static_cast<std::size_t>(ne));for(std::uint64_t i=0;i<ne;++i){EchoSnapshot e{};if(!GetId(b,p,e.actor)||!GetCell(b,p,e.spawnCell)||!Get(b,p,8,e.replayTick)||!Get(b,p,8,v))return SaveError::Truncated;if(v>std::numeric_limits<std::size_t>::max())return SaveError::ResourceLimit;e.commandCursor=static_cast<std::size_t>(v);if(!Get(b,p,1,v)||v>static_cast<std::uint8_t>(EchoState::Failed))return SaveError::InvalidFile;e.state=static_cast<EchoState>(v);if(p>crcPos||!Get(b,p,4,v))return SaveError::Truncated;const auto len=static_cast<std::size_t>(v);if(len>crcPos-p)return SaveError::Truncated;recording::RecordingData tape{};if(recording::Deserialize(b.subspan(p,len),tape)!=recording::RecordingError::None)return SaveError::InvalidFile;p+=len;e.tape=std::move(tape);d.echoes.push_back(std::move(e));}
- if(p!=crcPos)return SaveError::InvalidFile;\nif(ValidateSave(d)!=SaveError::None)return SaveError::InvalidSnapshot;\nout=std::move(d);return SaveError::None;}
-SaveError SaveFile(const SaveData&s,const std::filesystem::path&path){std::vector<std::uint8_t>b;auto e=SerializeSave(s,b);if(e!=SaveError::None)return e;auto temp=path;temp+=".tmp";{std::ofstream f(temp,std::ios::binary|std::ios::trunc);if(!f)return SaveError::FileIo;f.write(reinterpret_cast<const char*>(b.data()),static_cast<std::streamsize>(b.size()));f.flush();if(!f){f.close();std::error_code ec;std::filesystem::remove(temp,ec);return SaveError::FileIo;}}std::error_code ec;std::filesystem::rename(temp,path,ec);if(ec){std::filesystem::remove(path,ec);ec.clear();std::filesystem::rename(temp,path,ec);}if(ec){std::filesystem::remove(temp,ec);return SaveError::FileIo;}return SaveError::None;}
-SaveError LoadFile(const std::filesystem::path&path,SaveData&out){std::error_code ec;const auto n=std::filesystem::file_size(path,ec);if(ec)return SaveError::FileIo;if(n>kMaxSaveSize)return SaveError::ResourceLimit;std::vector<std::uint8_t>b(static_cast<std::size_t>(n));std::ifstream f(path,std::ios::binary);if(!f)return SaveError::FileIo;if(n&&!f.read(reinterpret_cast<char*>(b.data()),static_cast<std::streamsize>(n)))return SaveError::Truncated;return DeserializeSave(b,out);}
-SaveError RestoreSave(World&w,EchoSystem&e,const SaveData&s){if(ValidateSave(s)!=SaveError::None)return SaveError::InvalidSnapshot;World candidate=w;if(candidate.Restore(s.world)!=WorldError::None)return SaveError::InvalidSnapshot;EchoSystem ec;if(ec.Restore(candidate,s.echoes)!=EchoError::None)return SaveError::InvalidSnapshot;w=std::move(candidate);e=std::move(ec);return SaveError::None;}
+std::uint32_t Crc32(std::span<const std::uint8_t> bytes) {
+    std::uint32_t crc = 0xffffffffU;
+    for (const auto byte : bytes) {
+        crc ^= byte;
+        for (unsigned bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1U) ^ (0xedb88320U & (0U - (crc & 1U)));
+    }
+    return ~crc;
 }
+bool GetI32(std::span<const std::uint8_t> bytes, std::size_t& position, std::int32_t& value) {
+    std::uint64_t raw{};
+    if (!Get(bytes, position, 4, raw)) return false;
+    value = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(raw));
+    return true;
+}
+void PutCell(std::vector<std::uint8_t>& bytes, Cell cell) {
+    Put(bytes, std::bit_cast<std::uint32_t>(cell.x), 4);
+    Put(bytes, std::bit_cast<std::uint32_t>(cell.y), 4);
+}
+bool GetCell(std::span<const std::uint8_t> bytes, std::size_t& position, Cell& cell) {
+    return GetI32(bytes, position, cell.x) && GetI32(bytes, position, cell.y);
+}
+void PutId(std::vector<std::uint8_t>& bytes, EntityId id) {
+    Put(bytes, id.index, 4);
+    Put(bytes, id.generation, 4);
+}
+bool GetId(std::span<const std::uint8_t> bytes, std::size_t& position, EntityId& id) {
+    std::uint64_t index{}, generation{};
+    if (!Get(bytes, position, 4, index) || !Get(bytes, position, 4, generation)) return false;
+    id = {static_cast<std::uint32_t>(index), static_cast<std::uint32_t>(generation)};
+    return true;
+}
+void PutCommand(std::vector<std::uint8_t>& bytes, const GameplayCommand& command) {
+    Put(bytes, command.targetTick, 8);
+    Put(bytes, command.order, 8);
+    Put(bytes, static_cast<std::uint8_t>(command.kind), 1);
+    PutId(bytes, command.actor);
+    PutId(bytes, command.target);
+    Put(bytes, static_cast<std::uint8_t>(command.direction), 1);
+}
+bool GetCommand(std::span<const std::uint8_t> bytes, std::size_t& position, GameplayCommand& command) {
+    std::uint64_t raw{};
+    if (!Get(bytes, position, 8, command.targetTick) || !Get(bytes, position, 8, command.order) ||
+        !Get(bytes, position, 1, raw)) return false;
+    command.kind = static_cast<CommandKind>(raw);
+    if (!GetId(bytes, position, command.actor) || !GetId(bytes, position, command.target) ||
+        !Get(bytes, position, 1, raw)) return false;
+    command.direction = static_cast<Direction>(raw);
+    return true;
+}
+bool IsSolid(const Entity& entity) {
+    return entity.enabled && entity.collider.enabled && entity.collider.solid && !entity.collider.trigger &&
+           !(entity.mechanism == MechanismKind::Door && entity.open);
+}
+bool MasksOverlap(const Collider& a, const Collider& b) {
+    return (a.mask & b.category) != 0U && (b.mask & a.category) != 0U;
+}
+}
+
+SaveError ValidateSave(const SaveData& save) noexcept {
+    const auto& world = save.world;
+    if (world.width == 0 || world.height == 0 || world.width > kMaxWorldDimension ||
+        world.height > kMaxWorldDimension || world.slots.size() > kMaxEntities ||
+        world.blockedCells.size() > static_cast<std::size_t>(world.width) * world.height ||
+        world.queuedCommands.size() > kMaxQueuedCommands || save.echoes.size() > kMaxEchoes)
+        return SaveError::InvalidSnapshot;
+    if (!std::is_sorted(world.blockedCells.begin(), world.blockedCells.end()) ||
+        std::adjacent_find(world.blockedCells.begin(), world.blockedCells.end()) != world.blockedCells.end())
+        return SaveError::InvalidSnapshot;
+    for (const Cell cell : world.blockedCells)
+        if (cell.x < 0 || cell.y < 0 || static_cast<std::uint32_t>(cell.x) >= world.width ||
+            static_cast<std::uint32_t>(cell.y) >= world.height) return SaveError::InvalidSnapshot;
+
+    for (std::size_t i = 0; i < world.slots.size(); ++i) {
+        const auto& slot = world.slots[i];
+        if (slot.generation == 0) return SaveError::InvalidSnapshot;
+        if (!slot.alive) continue;
+        const auto& entity = slot.entity;
+        if (entity.id.index != i || entity.id.generation != slot.generation ||
+            entity.interactionRange > kMaxWorldDimension || entity.position.x < 0 || entity.position.y < 0 ||
+            static_cast<std::uint32_t>(entity.position.x) >= world.width ||
+            static_cast<std::uint32_t>(entity.position.y) >= world.height ||
+            static_cast<std::uint8_t>(entity.actor) > static_cast<std::uint8_t>(ActorKind::Neutral) ||
+            static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::Trigger) ||
+            (entity.collider.enabled && (entity.collider.category == 0 || entity.collider.mask == 0)) ||
+            (entity.mechanism == MechanismKind::Door &&
+             (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger)))
+            return SaveError::InvalidSnapshot;
+        if (entity.linkedEntity.IsValid() &&
+            (entity.linkedEntity.index >= world.slots.size() || !world.slots[entity.linkedEntity.index].alive ||
+             world.slots[entity.linkedEntity.index].generation != entity.linkedEntity.generation))
+            return SaveError::InvalidSnapshot;
+    }
+    for (const auto& slot : world.slots) {
+        if (!slot.alive || !IsSolid(slot.entity)) continue;
+        if (std::binary_search(world.blockedCells.begin(), world.blockedCells.end(), slot.entity.position))
+            return SaveError::InvalidSnapshot;
+        for (const auto& otherSlot : world.slots) {
+            if (!otherSlot.alive || otherSlot.entity.id == slot.entity.id || !IsSolid(otherSlot.entity) ||
+                otherSlot.entity.position != slot.entity.position) continue;
+            if (MasksOverlap(slot.entity.collider, otherSlot.entity.collider)) return SaveError::InvalidSnapshot;
+        }
+    }
+    for (std::size_t i = 0; i < world.queuedCommands.size(); ++i) {
+        const auto& command = world.queuedCommands[i];
+        if (command.targetTick <= world.tick || command.actor.index >= world.slots.size() ||
+            !world.slots[command.actor.index].alive ||
+            world.slots[command.actor.index].generation != command.actor.generation ||
+            world.slots[command.actor.index].entity.actor == ActorKind::None ||
+            !world.slots[command.actor.index].entity.enabled ||
+            (command.kind == CommandKind::Interact && !world.slots[command.actor.index].entity.canInteract) ||
+            static_cast<std::uint8_t>(command.kind) > static_cast<std::uint8_t>(CommandKind::Interact) ||
+            static_cast<std::uint8_t>(command.direction) > static_cast<std::uint8_t>(Direction::West) ||
+            (command.target.IsValid() && (command.target.index >= world.slots.size() ||
+             !world.slots[command.target.index].alive ||
+             world.slots[command.target.index].generation != command.target.generation)))
+            return SaveError::InvalidSnapshot;
+        for (std::size_t j = 0; j < i; ++j)
+            if (world.queuedCommands[j].targetTick == command.targetTick &&
+                world.queuedCommands[j].order == command.order) return SaveError::InvalidSnapshot;
+    }
+    for (std::size_t i = 0; i < save.echoes.size(); ++i) {
+        const auto& echo = save.echoes[i];
+        if (echo.actor.index >= world.slots.size() || !world.slots[echo.actor.index].alive ||
+            world.slots[echo.actor.index].generation != echo.actor.generation ||
+            world.slots[echo.actor.index].entity.actor != ActorKind::Echo ||
+            echo.spawnCell.x < 0 || echo.spawnCell.y < 0 ||
+            static_cast<std::uint32_t>(echo.spawnCell.x) >= world.width ||
+            static_cast<std::uint32_t>(echo.spawnCell.y) >= world.height ||
+            recording::Validate(echo.tape) != recording::RecordingError::None ||
+            echo.replayTick < echo.tape.initialState.GetTick() || echo.replayTick > echo.tape.finalTick ||
+            echo.commandCursor > echo.tape.commands.size() ||
+            static_cast<std::uint8_t>(echo.state) > static_cast<std::uint8_t>(EchoState::Failed))
+            return SaveError::InvalidSnapshot;
+        const auto cursor = static_cast<std::size_t>(std::count_if(echo.tape.commands.begin(), echo.tape.commands.end(),
+            [&echo](const auto& command) { return command.command.targetTick <= echo.replayTick; }));
+        if (cursor != echo.commandCursor || (echo.state == EchoState::Running && echo.replayTick != world.tick) ||
+            (echo.state == EchoState::Completed && echo.replayTick != echo.tape.finalTick))
+            return SaveError::InvalidSnapshot;
+        for (const auto& command : echo.tape.commands)
+            if (command.command.delta < 1 || command.command.delta > 5) return SaveError::InvalidSnapshot;
+        for (std::size_t j = 0; j < i; ++j)
+            if (save.echoes[j].actor == echo.actor) return SaveError::InvalidSnapshot;
+    }
+    return SaveError::None;
+}
+
+SaveError SerializeSave(const SaveData& save, std::vector<std::uint8_t>& output) {
+    if (ValidateSave(save) != SaveError::None) return SaveError::InvalidSnapshot;
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(1024);
+    bytes.insert(bytes.end(), std::begin(kMagic), std::end(kMagic));
+    Put(bytes, kVersion, 2);
+    Put(bytes, 0, 2);
+    const auto& world = save.world;
+    Put(bytes, world.width, 4);
+    Put(bytes, world.height, 4);
+    Put(bytes, world.tick, 8);
+    Put(bytes, world.slots.size(), 4);
+    Put(bytes, world.blockedCells.size(), 4);
+    Put(bytes, world.queuedCommands.size(), 4);
+    Put(bytes, save.echoes.size(), 4);
+    for (const auto& slot : world.slots) {
+        Put(bytes, slot.generation, 4);
+        Put(bytes, slot.alive ? 1 : 0, 1);
+        if (!slot.alive) continue;
+        const auto& entity = slot.entity;
+        PutCell(bytes, entity.position);
+        Put(bytes, static_cast<std::uint8_t>(entity.actor), 1);
+        Put(bytes, entity.canInteract ? 1 : 0, 1);
+        Put(bytes, entity.interactionRange, 4);
+        Put(bytes, entity.collider.enabled ? 1 : 0, 1);
+        Put(bytes, entity.collider.solid ? 1 : 0, 1);
+        Put(bytes, entity.collider.trigger ? 1 : 0, 1);
+        Put(bytes, entity.collider.category, 4);
+        Put(bytes, entity.collider.mask, 4);
+        Put(bytes, static_cast<std::uint8_t>(entity.mechanism), 1);
+        Put(bytes, entity.active ? 1 : 0, 1);
+        Put(bytes, entity.open ? 1 : 0, 1);
+        Put(bytes, entity.enabled ? 1 : 0, 1);
+        PutId(bytes, entity.linkedEntity);
+    }
+    for (const Cell cell : world.blockedCells) PutCell(bytes, cell);
+    auto commands = world.queuedCommands;
+    std::sort(commands.begin(), commands.end(), [](const auto& a, const auto& b) {
+        return a.targetTick != b.targetTick ? a.targetTick < b.targetTick : a.order < b.order;
+    });
+    for (const auto& command : commands) PutCommand(bytes, command);
+    auto echoes = save.echoes;
+    std::sort(echoes.begin(), echoes.end(), [](const auto& a, const auto& b) { return a.actor < b.actor; });
+    for (const auto& echo : echoes) {
+        PutId(bytes, echo.actor);
+        PutCell(bytes, echo.spawnCell);
+        Put(bytes, echo.replayTick, 8);
+        Put(bytes, echo.commandCursor, 8);
+        Put(bytes, static_cast<std::uint8_t>(echo.state), 1);
+        std::vector<std::uint8_t> tapeBytes;
+        if (recording::Serialize(echo.tape, tapeBytes) != recording::RecordingError::None)
+            return SaveError::SerializationFailure;
+        if (tapeBytes.size() > kMaxSaveSize ||
+            bytes.size() > kMaxSaveSize - kFooterSize - 4 - tapeBytes.size()) return SaveError::ResourceLimit;
+        Put(bytes, tapeBytes.size(), 4);
+        bytes.insert(bytes.end(), tapeBytes.begin(), tapeBytes.end());
+    }
+    if (bytes.size() > kMaxSaveSize - kFooterSize) return SaveError::ResourceLimit;
+    Put(bytes, Crc32(bytes), 4);
+    output.swap(bytes);
+    return SaveError::None;
+}
+
+SaveError DeserializeSave(std::span<const std::uint8_t> bytes, SaveData& output) {
+    if (bytes.size() > kMaxSaveSize) return SaveError::ResourceLimit;
+    if (bytes.size() < kHeaderSize + kFooterSize) return SaveError::Truncated;
+    if (!std::equal(std::begin(kMagic), std::end(kMagic), bytes.begin())) return SaveError::InvalidFile;
+    const std::size_t crcPosition = bytes.size() - kFooterSize;
+    const std::uint32_t storedCrc = static_cast<std::uint32_t>(bytes[crcPosition]) |
+        (static_cast<std::uint32_t>(bytes[crcPosition + 1]) << 8U) |
+        (static_cast<std::uint32_t>(bytes[crcPosition + 2]) << 16U) |
+        (static_cast<std::uint32_t>(bytes[crcPosition + 3]) << 24U);
+    if (Crc32(bytes.first(crcPosition)) != storedCrc) return SaveError::IntegrityFailure;
+
+    std::size_t position = 4;
+    std::uint64_t raw{};
+    if (!Get(bytes, position, 2, raw)) return SaveError::Truncated;
+    if (raw != kVersion) return SaveError::UnsupportedVersion;
+    if (!Get(bytes, position, 2, raw) || raw != 0) return SaveError::InvalidFile;
+
+    SaveData candidate{};
+    auto& world = candidate.world;
+    if (!Get(bytes, position, 4, raw)) return SaveError::Truncated;
+    world.width = static_cast<std::uint32_t>(raw);
+    if (!Get(bytes, position, 4, raw)) return SaveError::Truncated;
+    world.height = static_cast<std::uint32_t>(raw);
+    if (!Get(bytes, position, 8, world.tick)) return SaveError::Truncated;
+    std::uint64_t slotCount{}, wallCount{}, commandCount{}, echoCount{};
+    if (!Get(bytes, position, 4, slotCount) || !Get(bytes, position, 4, wallCount) ||
+        !Get(bytes, position, 4, commandCount) || !Get(bytes, position, 4, echoCount))
+        return SaveError::Truncated;
+    if (world.width == 0 || world.height == 0 || world.width > kMaxWorldDimension ||
+        world.height > kMaxWorldDimension || slotCount > kMaxEntities ||
+        wallCount > static_cast<std::uint64_t>(world.width) * world.height ||
+        commandCount > kMaxQueuedCommands || echoCount > kMaxEchoes) return SaveError::ResourceLimit;
+
+    world.slots.reserve(static_cast<std::size_t>(slotCount));
+    for (std::uint64_t i = 0; i < slotCount; ++i) {
+        SlotSnapshot slot{};
+        if (!Get(bytes, position, 4, raw)) return SaveError::Truncated;
+        slot.generation = static_cast<std::uint32_t>(raw);
+        if (!Get(bytes, position, 1, raw) || raw > 1) return SaveError::InvalidFile;
+        slot.alive = raw != 0;
+        if (slot.alive) {
+            auto& entity = slot.entity;
+            entity.id = {static_cast<std::uint32_t>(i), slot.generation};
+            if (!GetCell(bytes, position, entity.position) || !Get(bytes, position, 1, raw))
+                return SaveError::Truncated;
+            entity.actor = static_cast<ActorKind>(raw);
+            if (!Get(bytes, position, 1, raw) || raw > 1) return SaveError::InvalidFile;
+            entity.canInteract = raw != 0;
+            if (!Get(bytes, position, 4, raw)) return SaveError::Truncated;
+            entity.interactionRange = static_cast<std::uint32_t>(raw);
+            if (!Get(bytes, position, 1, raw) || raw > 1) return SaveError::InvalidFile;
+            entity.collider.enabled = raw != 0;
+            if (!Get(bytes, position, 1, raw) || raw > 1) return SaveError::InvalidFile;
+            entity.collider.solid = raw != 0;
+            if (!Get(bytes, position, 1, raw) || raw > 1) return SaveError::InvalidFile;
+            entity.collider.trigger = raw != 0;
+            if (!Get(bytes, position, 4, raw)) return SaveError::Truncated;
+            entity.collider.category = static_cast<std::uint32_t>(raw);
+            if (!Get(bytes, position, 4, raw)) return SaveError::Truncated;
+            entity.collider.mask = static_cast<std::uint32_t>(raw);
+            if (!Get(bytes, position, 1, raw)) return SaveError::Truncated;
+            entity.mechanism = static_cast<MechanismKind>(raw);
+            if (!Get(bytes, position, 1, raw) || raw > 1) return SaveError::InvalidFile;
+            entity.active = raw != 0;
+            if (!Get(bytes, position, 1, raw) || raw > 1) return SaveError::InvalidFile;
+            entity.open = raw != 0;
+            if (!Get(bytes, position, 1, raw) || raw > 1) return SaveError::InvalidFile;
+            entity.enabled = raw != 0;
+            if (!GetId(bytes, position, entity.linkedEntity)) return SaveError::Truncated;
+        }
+        world.slots.push_back(slot);
+    }
+    world.blockedCells.reserve(static_cast<std::size_t>(wallCount));
+    for (std::uint64_t i = 0; i < wallCount; ++i) {
+        Cell cell{};
+        if (!GetCell(bytes, position, cell)) return SaveError::Truncated;
+        world.blockedCells.push_back(cell);
+    }
+    world.queuedCommands.reserve(static_cast<std::size_t>(commandCount));
+    for (std::uint64_t i = 0; i < commandCount; ++i) {
+        GameplayCommand command{};
+        if (!GetCommand(bytes, position, command)) return SaveError::Truncated;
+        world.queuedCommands.push_back(command);
+    }
+    candidate.echoes.reserve(static_cast<std::size_t>(echoCount));
+    for (std::uint64_t i = 0; i < echoCount; ++i) {
+        EchoSnapshot echo{};
+        if (!GetId(bytes, position, echo.actor) || !GetCell(bytes, position, echo.spawnCell) ||
+            !Get(bytes, position, 8, echo.replayTick) || !Get(bytes, position, 8, raw))
+            return SaveError::Truncated;
+        if (raw > std::numeric_limits<std::size_t>::max()) return SaveError::ResourceLimit;
+        echo.commandCursor = static_cast<std::size_t>(raw);
+        if (!Get(bytes, position, 1, raw) || raw > static_cast<std::uint8_t>(EchoState::Failed))
+            return SaveError::InvalidFile;
+        echo.state = static_cast<EchoState>(raw);
+        if (position > crcPosition || !Get(bytes, position, 4, raw)) return SaveError::Truncated;
+        const auto tapeLength = static_cast<std::size_t>(raw);
+        if (tapeLength > crcPosition - position) return SaveError::Truncated;
+        recording::RecordingData tape{};
+        if (recording::Deserialize(bytes.subspan(position, tapeLength), tape) != recording::RecordingError::None)
+            return SaveError::InvalidFile;
+        position += tapeLength;
+        echo.tape = std::move(tape);
+        candidate.echoes.push_back(std::move(echo));
+    }
+    if (position != crcPosition) return SaveError::InvalidFile;
+    if (ValidateSave(candidate) != SaveError::None) return SaveError::InvalidSnapshot;
+    output = std::move(candidate);
+    return SaveError::None;
+}
+
+SaveError SaveFile(const SaveData& save, const std::filesystem::path& path) {
+    std::vector<std::uint8_t> bytes;
+    const auto error = SerializeSave(save, bytes);
+    if (error != SaveError::None) return error;
+    auto temporary = path;
+    temporary += ".tmp";
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        if (!file) return SaveError::FileIo;
+        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        file.flush();
+        if (!file) {
+            file.close();
+            std::error_code cleanup;
+            std::filesystem::remove(temporary, cleanup);
+            return SaveError::FileIo;
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(temporary, path, ec);
+    if (ec) {
+        std::filesystem::remove(path, ec);
+        ec.clear();
+        std::filesystem::rename(temporary, path, ec);
+    }
+    if (ec) {
+        std::filesystem::remove(temporary, ec);
+        return SaveError::FileIo;
+    }
+    return SaveError::None;
+}
+SaveError LoadFile(const std::filesystem::path& path, SaveData& output) {
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(path, ec);
+    if (ec) return SaveError::FileIo;
+    if (size > kMaxSaveSize) return SaveError::ResourceLimit;
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return SaveError::FileIo;
+    if (size != 0 && !file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
+        return SaveError::Truncated;
+    return DeserializeSave(bytes, output);
+}
+SaveError RestoreSave(World& world, EchoSystem& echoes, const SaveData& save) {
+    if (ValidateSave(save) != SaveError::None) return SaveError::InvalidSnapshot;
+    World candidateWorld = world;
+    if (candidateWorld.Restore(save.world) != WorldError::None) return SaveError::InvalidSnapshot;
+    EchoSystem candidateEchoes;
+    if (candidateEchoes.Restore(candidateWorld, save.echoes) != EchoError::None) return SaveError::InvalidSnapshot;
+    world = std::move(candidateWorld);
+    echoes = std::move(candidateEchoes);
+    return SaveError::None;
+}
+} // namespace tle::gameplay

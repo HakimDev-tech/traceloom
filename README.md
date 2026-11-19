@@ -139,9 +139,10 @@ The regular Debug/Release presets also run the tests alongside the application b
 The .github/workflows/ci.yml workflow runs on pull requests and pushes to main. It builds and tests:
 
 - Windows Server 2022 hosted runner with Visual Studio 2022 / MSVC;
-- Ubuntu 24.04 hosted runner with Ninja / GCC.
+- Ubuntu 24.04 hosted runner with Ninja / GCC;
+- headless Ubuntu engine job that builds and tests core, simulation and recording/replay without SDL3.
 
-The Linux job installs SDL3's X11 development prerequisites before configuring SDL. The workflow has read-only repository contents permission and pins actions/checkout to a full commit SHA. The graphical application is compiled but not launched in CI because hosted runners do not guarantee an interactive desktop session.
+The full Linux job installs SDL3's X11 development prerequisites before configuring SDL. The workflow has read-only repository contents permission and pins actions/checkout to a full commit SHA. The graphical application is compiled but not launched in CI because hosted runners do not guarantee an interactive desktop session.
 
 ## Dependency and license notes
 

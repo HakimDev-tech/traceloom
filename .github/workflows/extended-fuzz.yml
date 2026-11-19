@@ -1,0 +1,46 @@
+name: Extended fuzz campaign
+
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: traceloom-extended-fuzz
+  cancel-in-progress: false
+jobs:
+  extended-fuzz:
+    name: Clang libFuzzer extended campaign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure fuzz targets
+        run: CC=clang CXX=clang++ cmake -S . -B build/fuzz -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=OFF -DTLE_BUILD_FUZZERS=ON -DTLE_ENABLE_SANITIZERS=ON
+      - name: Build fuzz targets
+        run: cmake --build build/fuzz --parallel 2
+      - name: Prepare seed corpora and output directories
+        run: |
+          mkdir -p build/fuzz/corpus-tler build/fuzz/corpus-tles build/fuzz/artifacts-tler build/fuzz/artifacts-tles
+          cp -R tests/fuzz/corpus/tler/. build/fuzz/corpus-tler/
+          cp -R tests/fuzz/corpus/tles/. build/fuzz/corpus-tles/
+      - name: Extended TLER campaign
+        run: ./build/fuzz/tests/fuzz/tle_fuzz_recording build/fuzz/corpus-tler -runs=100000 -max_len=1048576 -timeout=10 -artifact_prefix=build/fuzz/artifacts-tler/
+      - name: Extended TLES campaign
+        run: ./build/fuzz/tests/fuzz/tle_fuzz_save build/fuzz/corpus-tles -runs=100000 -max_len=1048576 -timeout=10 -artifact_prefix=build/fuzz/artifacts-tles/
+      - name: Upload fuzz artifacts and corpora
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extended-fuzz-artifacts
+          path: |
+            build/fuzz/artifacts-tler
+            build/fuzz/artifacts-tles
+            build/fuzz/corpus-tler
+            build/fuzz/corpus-tles
+          if-no-files-found: warn
+          retention-days: 30

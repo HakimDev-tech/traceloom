@@ -6,7 +6,6 @@ TLER and TLES parsing use explicit little-endian reads, bounded spans, format/ve
 CRC32 is an accidental-corruption check. It is not a MAC, signature, encryption, or authenticity guarantee; maliciously modified data can have a recomputed checksum.
 
 ## Mechanism-link validation
-
 World snapshots, save validation and level validation require links to point from Switches or PressurePlates to live Door entities. Incompatible link types are rejected.
 
 ## File writes
@@ -20,7 +19,7 @@ Temporary files use restrictive POSIX mode 0600 and are cleaned up after failed 
 - Gameplay World: bounded dimensions, entity slots, queued commands and systems.
 
 ## CI supply chain
-GitHub Actions has repository contents read-only permissions. Checkout is pinned to an immutable action commit and configured not to persist the token in the local Git configuration. SDL and GoogleTest are fetched at pinned commits. Workflow commands use fixed project paths and do not interpolate untrusted PR text.
+Actions have read-only repository contents permissions. Checkout is pinned to an immutable action commit and does not persist credentials. SDL3 and GoogleTest are fetched at pinned commits. Workflow commands use fixed project paths and do not interpolate untrusted PR text. Dependabot is configured for weekly GitHub Actions updates; dependency updates must be reviewed and CI-tested.
 
 ## Static-analysis note
 GCC 13.3 `-fanalyzer` completed without TRACELOOM source diagnostics after a nullable interaction-ordering path was removed. It still emits 93 warnings in libstdc++ vector allocator internals (`-Wanalyzer-use-of-uninitialized-value`); this known diagnostic noise is not suppressed.
@@ -28,6 +27,9 @@ GCC 13.3 `-fanalyzer` completed without TRACELOOM source diagnostics after a nul
 ## Residual risks
 - Save files and recordings are not authenticated; treat them as untrusted.
 - Filesystem durability after directory rename is best-effort.
-- No dependency vulnerability scanner or SBOM generation is configured.
+- Dependabot updates Actions only; CMake FetchContent dependencies are pinned manually.
+- SBOM generation and vulnerability scanning are not yet configured.
 - No dedicated threat model for hostile mods or network-delivered content exists.
-- Fuzz smoke coverage is limited by runtime and is not a security certification.
+- PR fuzz smoke is bounded. A weekly/manual extended fuzz workflow is configured, but its first successful run is not yet evidenced.
+- CI hosted runners do not exercise physical keyboard hardware; SDL integration under virtual display remains unconfigured.
+- Cross-platform deterministic replay equivalence and performance regression baselines remain open engineering tasks.

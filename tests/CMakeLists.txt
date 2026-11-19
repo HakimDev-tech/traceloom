@@ -26,6 +26,11 @@ if(TLE_BUILD_GAME)
     tle_enable_warnings(tle_sdl_platform_smoke)
     add_test(NAME sdl_platform_smoke COMMAND tle_sdl_platform_smoke)
     set_tests_properties(sdl_platform_smoke PROPERTIES LABELS "integration;platform")
+    if(WIN32)
+        add_custom_command(TARGET tle_sdl_platform_smoke POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:tle_sdl_platform_smoke> $<TARGET_FILE_DIR:tle_sdl_platform_smoke>
+            COMMAND_EXPAND_LISTS VERBATIM)
+    endif()
     if(UNIX AND NOT APPLE)
         set_tests_properties(sdl_platform_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
     endif()

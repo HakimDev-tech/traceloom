@@ -32,8 +32,16 @@ State holds completed tick and signed int64 sample value. It is equality compara
 ## Atomic transition
 `Advance()` evaluates due commands against a local candidate value. Checked signed arithmetic prevents overflow. Only after all commands succeed are state/tick committed and due commands removed. Failure preserves the observable state and pending queue; caller may cancel a command and retry. An empty transition increments tick and leaves the value unchanged.
 
+## Result fields
+
+On success, `AdvanceResult.completedTick` is the tick just committed and `appliedCommands` is the number of due commands processed. On failure, `completedTick` reports the unchanged current tick and `appliedCommands` is zero.
+
 ## Errors
 `SimulationError`: None, TickOverflow, CommandTargetsCurrentOrPastTick, ZeroDeltaCommand, DuplicateCommandOrder, CommandNotFound, ValueOverflow. Errors are returned, not thrown. Failed schedule/cancel operations do not mutate the queue. Failed transitions do not mutate state or queue.
+
+## Threading
+
+A `Simulation` instance is not internally synchronized. Callers must serialize scheduling, cancellation, state inspection and advancement; concurrent access without external synchronization is not supported.
 
 ## Determinism
 Given identical initial state and accepted command data (target, order, delta), results and state sequence are identical regardless of insertion order. The implementation uses integer operations and explicit ordering; no wall-clock, random, global, SDL or external state. This guarantee applies across conforming supported C++20 toolchains for this implementation; no serialized replay, cross-version or network compatibility contract is defined.

@@ -50,7 +50,7 @@ TEST(AtomicFile, FailedReplacementPreservesTargetAndCleansTemporaryFiles) {
     std::filesystem::remove_all(path, ec);
 }
 
-TEST(AtomicFile, FailedCommitPreservesExistingFile) {
+TEST(AtomicFile, FailedWritePreservesExistingFile) {
     const auto directory = std::filesystem::temp_directory_path() / "traceloom_atomic_preserve_directory";
     std::error_code setup;
     std::filesystem::remove_all(directory, setup);
@@ -67,29 +67,23 @@ TEST(AtomicFile, FailedCommitPreservesExistingFile) {
     (void)CloseHandle(lock);
     EXPECT_EQ(Read(path), original);
 #else
-    const auto parentDir = path.parent_path();
-    const auto originalPermissions = std::filesystem::status(parentDir).permissions();
+    const auto originalPermissions = std::filesystem::status(directory).permissions();
     std::error_code ec;
-    std::filesystem::permissions(parentDir, std::filesystem::perms::owner_read |
+    std::filesystem::permissions(directory, std::filesystem::perms::owner_read |
         std::filesystem::perms::owner_exec, std::filesystem::perm_options::replace, ec);
     if (ec) {
         std::filesystem::remove_all(directory, ec);
-        GTEST_SKIP() << "Cannot restrict test-directory permissions in this environment";
+        GTEST_SKIP() << "Cannot restrict test directory permissions in this environment";
     }
     const auto result = AtomicWriteFile(path, replacement);
-    std::filesystem::permissions(parentDir, originalPermissions, std::filesystem::perm_options::replace, ec);
+    std::filesystem::permissions(directory, originalPermissions, std::filesystem::perm_options::replace, ec);
     ASSERT_FALSE(ec);
-    if (result == AtomicFileError::None) {
-        EXPECT_EQ(Read(path), replacement);
-        std::filesystem::remove_all(directory, ec);
-        GTEST_SKIP() << "Elevated permissions bypassed the expected temporary-file denial";
-    }
+    EXPECT_NE(result, AtomicFileError::None);
     EXPECT_EQ(Read(path), original);
 #endif
     std::error_code cleanup;
     std::filesystem::remove_all(directory, cleanup);
 }
-
 TEST(AtomicFile, InvalidPathIsRejected){
     EXPECT_EQ(AtomicWriteFile({}, {}), AtomicFileError::InvalidPath);
 }

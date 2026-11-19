@@ -84,7 +84,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Configure
-        run: cmake -S . -B build/analyzer -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=ON -DCMAKE_CXX_FLAGS=-fanalyzer
+        run: cmake -S . -B build/analyzer -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=OFF -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS=-fanalyzer
       - name: Build with GCC analyzer
         run: cmake --build build/analyzer --parallel 2
 

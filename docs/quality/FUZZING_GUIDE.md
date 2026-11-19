@@ -1,6 +1,6 @@
 # Fuzzing Guide
 
-The repository provides two Clang libFuzzer targets for the TLER recording decoder and TLES save decoder.
+The repository provides two Clang libFuzzer targets for the TLER recording decoder and TLES save decoder. Parser dependencies are compiled with `-fsanitize=fuzzer-no-link` so coverage feedback comes from the decoder/library code, not only the harness. Accepted inputs must satisfy serialization round-trip invariants; TLES accepted inputs are also restored into a temporary World/EchoSystem.
 
 ## Build
 ```sh

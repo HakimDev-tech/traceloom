@@ -3,6 +3,7 @@
 #include <bit>
 #include <fstream>
 #include <iterator>
+#include <utility>
 
 namespace tle::recording {
 namespace {

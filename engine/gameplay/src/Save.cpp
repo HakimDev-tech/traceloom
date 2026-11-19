@@ -165,11 +165,16 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             echo.spawnCell.x < 0 || echo.spawnCell.y < 0 ||
             static_cast<std::uint32_t>(echo.spawnCell.x) >= world.width ||
             static_cast<std::uint32_t>(echo.spawnCell.y) >= world.height ||
+            std::binary_search(world.blockedCells.begin(), world.blockedCells.end(), echo.spawnCell) ||
             recording::Validate(echo.tape) != recording::RecordingError::None ||
             echo.replayTick < echo.tape.initialState.GetTick() || echo.replayTick > echo.tape.finalTick ||
             echo.commandCursor > echo.tape.commands.size() ||
             static_cast<std::uint8_t>(echo.state) > static_cast<std::uint8_t>(EchoState::Failed))
             return SaveError::InvalidSnapshot;
+        const Collider echoCollider{true, false, true, 2, 0xffffffffU};
+        for (const auto& slot : world.slots)
+            if (slot.alive && IsSolid(slot.entity) && slot.entity.position == echo.spawnCell &&
+                MasksOverlap(echoCollider, slot.entity.collider)) return SaveError::InvalidSnapshot;
         const auto cursor = static_cast<std::size_t>(std::count_if(echo.tape.commands.begin(), echo.tape.commands.end(),
             [&echo](const auto& command) { return command.command.targetTick <= echo.replayTick; }));
         if (cursor != echo.commandCursor || (echo.state == EchoState::Running && echo.replayTick != world.tick) ||

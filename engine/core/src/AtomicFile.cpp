@@ -113,7 +113,7 @@ AtomicFileError AtomicWriteFile(const std::filesystem::path& target,
         RemoveTemporary(temporary);
         return AtomicFileError::Flush;
     }
-    if (::rename(temporary.c_str(), target.c_str()) != 0) {
+    if (std::rename(temporary.c_str(), target.c_str()) != 0) {
         RemoveTemporary(temporary);
         return AtomicFileError::Replace;
     }

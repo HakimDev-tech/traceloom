@@ -6,6 +6,14 @@
 #include <iterator>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <sys/stat.h>
+#endif
 
 namespace tle::core {
 namespace {
@@ -42,7 +50,40 @@ TEST(AtomicFile, FailedReplacementPreservesTargetAndCleansTemporaryFiles) {
     std::filesystem::remove_all(path, ec);
 }
 
-TEST(AtomicFile, InvalidPathIsRejected) {
+TEST(AtomicFile, FailedCommitPreservesExistingFile) {
+    const auto path = std::filesystem::temp_directory_path() / "traceloom_atomic_preserve_existing.bin";
+    const std::vector<std::uint8_t> original{2, 4, 6, 8};
+    const std::vector<std::uint8_t> replacement{1, 3, 5, 7};
+    ASSERT_EQ(AtomicWriteFile(path, original), AtomicFileError::None);
+#ifdef _WIN32
+    HANDLE lock = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    ASSERT_NE(lock, INVALID_HANDLE_VALUE);
+    EXPECT_EQ(AtomicWriteFile(path, replacement), AtomicFileError::Replace);
+    (void)CloseHandle(lock);
+    EXPECT_EQ(Read(path), original);
+#else
+    const auto directory = path.parent_path();
+    const auto originalPermissions = std::filesystem::status(directory).permissions();
+    std::error_code ec;
+    std::filesystem::permissions(directory, std::filesystem::perms::owner_read |
+        std::filesystem::perms::owner_exec, std::filesystem::perm_options::replace, ec);
+    if (ec) GTEST_SKIP() << "Cannot restrict temp-directory permissions in this environment";
+    const auto result = AtomicWriteFile(path, replacement);
+    std::filesystem::permissions(directory, originalPermissions, std::filesystem::perm_options::replace, ec);
+    ASSERT_FALSE(ec);
+    if (result == AtomicFileError::None) {
+        EXPECT_EQ(Read(path), replacement);
+        std::filesystem::remove(path, ec);
+        GTEST_SKIP() << "Elevated permissions bypassed the expected temporary-file denial";
+    }
+    EXPECT_EQ(Read(path), original);
+#endif
+    std::error_code cleanup;
+    std::filesystem::remove(path, cleanup);
+}
+
+TEST(AtomicFile, InvalidPathIsRejected){
     EXPECT_EQ(AtomicWriteFile({}, {}), AtomicFileError::InvalidPath);
 }
 } // namespace

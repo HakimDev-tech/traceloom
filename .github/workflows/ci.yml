@@ -123,6 +123,24 @@ jobs:
       - name: Fuzz TLES parser
         run: ./build/fuzz/tests/fuzz/tle_fuzz_save build/fuzz/corpus-tles -runs=1500 -max_len=1048576
 
+  coverage:
+    name: GCC coverage / headless
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Install gcovr
+        run: sudo apt-get update && sudo apt-get install --yes gcovr
+      - name: Configure coverage build
+        run: cmake -S . -B build/coverage -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=ON -DCMAKE_C_FLAGS=--coverage -DCMAKE_CXX_FLAGS=--coverage -DCMAKE_EXE_LINKER_FLAGS=--coverage
+      - name: Build
+        run: cmake --build build/coverage --parallel 2
+      - name: Test
+        run: ctest --test-dir build/coverage --output-on-failure
+      - name: Report engine coverage
+        run: gcovr --root . --filter 'engine/.*' --exclude 'engine/platform/.*' --print-summary
+
   headless-engine:
     name: Headless gameplay engine / Ubuntu GCC
     runs-on: ubuntu-24.04

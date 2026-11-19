@@ -10,6 +10,7 @@ This document describes the quality controls available for the engine repository
 - Headless build without SDL3.
 - Clang AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan) test run.
 - GCC `-fanalyzer` build.
+- GCC coverage summary for headless engine modules (excluding SDL adapter).
 - Clang libFuzzer smoke runs for TLER and TLES binary decoders.
 
 ## Commands

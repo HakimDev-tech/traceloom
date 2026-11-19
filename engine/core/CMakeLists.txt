@@ -1,5 +1,6 @@
 add_library(tle_core STATIC
     src/Extent2D.cpp
+    src/AtomicFile.cpp
 )
 
 target_include_directories(tle_core

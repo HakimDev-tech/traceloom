@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <string>
 #include <limits>
 
 namespace tle::recording {
@@ -116,6 +118,30 @@ TEST(File, SaveLoadRoundTrip){
     const auto path=std::filesystem::temp_directory_path()/"traceloom_recording_test.tler";const auto r=MakeRecording();RecordingData loaded{};
     ASSERT_EQ(SaveFile(r,path),RecordingError::None);EXPECT_EQ(LoadFile(path,loaded),RecordingError::None);EXPECT_EQ(loaded,r);
     std::error_code ec;std::filesystem::remove(path,ec);
+}
+TEST(File, ReplacesExistingRecordingFile) {
+    const auto path = std::filesystem::temp_directory_path() / "traceloom_recording_replace.tler";
+    auto first = MakeRecording(); ASSERT_EQ(SaveFile(first, path), RecordingError::None);
+    auto second = first; second.initialState = simulation::SimulationState{7, 99};
+    ASSERT_EQ(SaveFile(second, path), RecordingError::None);
+    RecordingData loaded{}; ASSERT_EQ(LoadFile(path, loaded), RecordingError::None); EXPECT_EQ(loaded, second);
+    std::error_code ec; std::filesystem::remove(path, ec);
+}
+TEST(File, FailedReplacementPreservesDirectoryTarget) {
+    const auto path = std::filesystem::temp_directory_path() / "traceloom_recording_failure_target";
+    std::error_code ec; std::filesystem::remove_all(path, ec); ASSERT_TRUE(std::filesystem::create_directory(path));
+    const auto sentinel = path / "sentinel"; { std::ofstream file(sentinel); file << "keep"; }
+    EXPECT_EQ(SaveFile(MakeRecording(), path), RecordingError::FileIo); EXPECT_TRUE(std::filesystem::is_directory(path));
+    std::ifstream file(sentinel); std::string value; file >> value; EXPECT_EQ(value, "keep");
+    std::filesystem::remove_all(path, ec);
+}
+TEST(File, OversizedFileIsRejectedBeforeParsing) {
+    const auto path = std::filesystem::temp_directory_path() / "traceloom_recording_oversize.tler";
+    std::vector<std::uint8_t> oversized(kMaxFileSize + 1U);
+    { std::ofstream file(path, std::ios::binary); ASSERT_TRUE(file); file.write(reinterpret_cast<const char*>(oversized.data()), static_cast<std::streamsize>(oversized.size())); ASSERT_TRUE(file); }
+    RecordingData output = MakeRecording();
+    EXPECT_EQ(LoadFile(path, output), RecordingError::ResourceLimit);
+    std::error_code ec; std::filesystem::remove(path, ec);
 }
 TEST(File, MissingFileError){RecordingData out{};EXPECT_EQ(LoadFile(std::filesystem::temp_directory_path()/"tle_missing_recording.tler",out),RecordingError::FileIo);}
 TEST(Replay, InitializesFromCapturedState){

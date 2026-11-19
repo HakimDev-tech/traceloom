@@ -7,6 +7,16 @@ include(CTest)
 
 option(TLE_BUILD_GAME "Build the TRACELOOM application" ON)
 option(TLE_BUILD_TESTS "Build TLE unit tests" ON)
+option(TLE_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(TLE_BUILD_FUZZERS "Build Clang libFuzzer targets" OFF)
+
+if(TLE_ENABLE_SANITIZERS)
+    if(MSVC OR NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        message(FATAL_ERROR "TLE_ENABLE_SANITIZERS requires GCC or Clang on a non-MSVC platform")
+    endif()
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    add_link_options(-fsanitize=address,undefined -fno-sanitize-recover=all)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,6 +49,19 @@ add_subdirectory(engine)
 
 if(TLE_BUILD_GAME)
     add_subdirectory(game)
+endif()
+
+if(TLE_BUILD_FUZZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR TLE_BUILD_GAME)
+        message(FATAL_ERROR "TLE_BUILD_FUZZERS requires Clang and TLE_BUILD_GAME=OFF")
+    endif()
+
+    # Instrument parser dependencies for libFuzzer coverage feedback. The
+    # harnesses link the full fuzzer runtime; libraries use fuzzer-no-link.
+    foreach(target tle_core tle_simulation tle_recording tle_gameplay)
+        target_compile_options(${target} PRIVATE -fsanitize=fuzzer-no-link)
+    endforeach()
+    add_subdirectory(tests/fuzz)
 endif()
 
 if(BUILD_TESTING AND TLE_BUILD_TESTS)

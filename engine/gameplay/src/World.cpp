@@ -6,8 +6,10 @@
 namespace tle::gameplay {
 namespace {
 std::uint64_t ManhattanDistance(Cell a, Cell b) noexcept {
-    const auto dx = static_cast<std::uint64_t>(a.x >= b.x ? a.x - b.x : b.x - a.x);
-    const auto dy = static_cast<std::uint64_t>(a.y >= b.y ? a.y - b.y : b.y - a.y);
+    const auto x = static_cast<std::int64_t>(a.x) - static_cast<std::int64_t>(b.x);
+    const auto y = static_cast<std::int64_t>(a.y) - static_cast<std::int64_t>(b.y);
+    const auto dx = static_cast<std::uint64_t>(x < 0 ? -x : x);
+    const auto dy = static_cast<std::uint64_t>(y < 0 ? -y : y);
     return dx + dy;
 }
 Cell Step(Cell cell, Direction direction) noexcept {
@@ -57,10 +59,15 @@ SpawnResult World::Spawn(const EntityDescriptor& descriptor) {
     if (descriptor.mechanism == MechanismKind::Door &&
         (!descriptor.collider.enabled || !descriptor.collider.solid || descriptor.collider.trigger))
         return {WorldError::InvalidMechanism, {}};
-    if (descriptor.linkedEntity.IsValid() && !Get(descriptor.linkedEntity))
-        return {WorldError::InvalidMechanism, {}};
+    if (descriptor.linkedEntity.IsValid()) {
+        const auto* linked = Get(descriptor.linkedEntity);
+        if (!linked || (descriptor.mechanism != MechanismKind::Switch &&
+                        descriptor.mechanism != MechanismKind::PressurePlate) ||
+            linked->mechanism != MechanismKind::Door)
+            return {WorldError::InvalidMechanism, {}};
+    }
     const auto alive = std::count_if(slots_.begin(), slots_.end(), [](const Slot& slot) { return slot.alive; });
-    if (alive >= kMaxEntities || slots_.size() >= kMaxEntities) return {WorldError::EntityLimit, {}};
+    if (alive >= kMaxEntities || (freeIndices_.empty() && slots_.size() >= kMaxEntities)) return {WorldError::EntityLimit, {}};
     if (descriptor.collider.enabled && descriptor.collider.solid && !descriptor.collider.trigger &&
         !(descriptor.mechanism == MechanismKind::Door && descriptor.open)) {
         if (IsBlocked(descriptor.position)) return {WorldError::Collision, {}};
@@ -180,38 +187,44 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
     const auto* actor = Get(actorId);
     if (!actor || !actor->enabled || actor->actor == ActorKind::None || !actor->canInteract)
         return WorldError::InteractionRejected;
+    if (!InBounds(actor->position)) return WorldError::InvalidSnapshot;
     Entity* target = Get(targetId);
     if (!targetId.IsValid()) {
-        std::vector<EntityId> candidates;
+        std::vector<std::pair<EntityId, std::uint64_t>> candidates;
         for (const auto id : Entities()) {
             const auto* entity = Get(id);
             if (entity && entity->enabled && entity->mechanism != MechanismKind::None &&
-                entity->mechanism != MechanismKind::PressurePlate &&
-                ManhattanDistance(actor->position, entity->position) <= actor->interactionRange)
-                candidates.push_back(id);
+                entity->mechanism != MechanismKind::PressurePlate && InBounds(entity->position)) {
+                const auto distance = ManhattanDistance(actor->position, entity->position);
+                if (distance <= actor->interactionRange) candidates.emplace_back(id, distance);
+            }
         }
-        std::sort(candidates.begin(), candidates.end(), [this, actor](EntityId a, EntityId b) {
-            const auto* ea = Get(a);
-            const auto* eb = Get(b);
-            const auto da = ManhattanDistance(actor->position, ea->position);
-            const auto db = ManhattanDistance(actor->position, eb->position);
-            return da != db ? da < db : a < b;
+        std::sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
+            return a.second != b.second ? a.second < b.second : a.first < b.first;
         });
         if (candidates.empty()) return WorldError::InteractionRejected;
-        targetId = candidates.front();
+        targetId = candidates.front().first;
         target = Get(targetId);
     }
-    if (!target || !target->enabled || ManhattanDistance(actor->position, target->position) > actor->interactionRange ||
+    if (!target || !target->enabled || !InBounds(target->position) ||
+        ManhattanDistance(actor->position, target->position) > actor->interactionRange ||
         target->mechanism == MechanismKind::PressurePlate) return WorldError::InteractionRejected;
     switch (target->mechanism) {
         case MechanismKind::Switch:
             target->active = !target->active;
-            if (target->linkedEntity.IsValid()) {
-                auto* linked = Get(target->linkedEntity);
-                if (linked && linked->mechanism == MechanismKind::Door) linked->open = target->active;
-            }
+            // Door state is resolved once in UpdateMechanisms after all commands.
+            // This avoids transient, order-dependent changes with multiple sources.
             break;
-        case MechanismKind::Door: target->open = !target->open; break;
+        case MechanismKind::Door: {
+            const bool controlled = std::any_of(slots_.begin(), slots_.end(), [targetId](const Slot& source) {
+                return source.alive && source.entity.enabled && source.entity.linkedEntity == targetId &&
+                    (source.entity.mechanism == MechanismKind::Switch ||
+                     source.entity.mechanism == MechanismKind::PressurePlate);
+            });
+            if (controlled) return WorldError::InteractionRejected;
+            target->open = !target->open;
+            break;
+        }
         case MechanismKind::Trigger: target->active = true; break;
         default: return WorldError::InteractionRejected;
     }
@@ -221,6 +234,9 @@ WorldError World::Execute(const GameplayCommand& command) {
     auto* actor = Get(command.actor);
     if (!actor || actor->actor == ActorKind::None || !actor->enabled) return WorldError::InvalidEntity;
     if (command.kind == CommandKind::Move) {
+        if (!InBounds(actor->position)) return WorldError::InvalidSnapshot;
+        if (static_cast<std::uint8_t>(command.direction) > static_cast<std::uint8_t>(Direction::West))
+            return WorldError::InvalidCommand;
         const Cell destination = Step(actor->position, command.direction);
         if (!CanOccupy(destination, command.actor)) return WorldError::Collision;
         actor->position = destination;
@@ -235,14 +251,28 @@ bool World::IsActorAt(Cell cell) const noexcept {
     return false;
 }
 void World::UpdateMechanisms() noexcept {
-    for (auto& slot : slots_) if (slot.alive && slot.entity.enabled &&
-        slot.entity.mechanism == MechanismKind::PressurePlate) {
-        slot.entity.active = IsActorAt(slot.entity.position);
-        if (slot.entity.linkedEntity.IsValid()) {
-            auto* linked = Get(slot.entity.linkedEntity);
-            if (linked && linked->mechanism == MechanismKind::Door) linked->open = slot.entity.active;
+    for (auto& slot : slots_)
+        if (slot.alive && slot.entity.enabled && slot.entity.mechanism == MechanismKind::PressurePlate)
+            slot.entity.active = IsActorAt(slot.entity.position);
+
+    // Multiple linked switches/plates are OR-combined. One inactive plate
+    // cannot close a door while another linked source remains active.
+    for (auto& doorSlot : slots_) {
+        if (!doorSlot.alive || !doorSlot.entity.enabled ||
+            doorSlot.entity.mechanism != MechanismKind::Door) continue;
+        bool controlled = false;
+        bool requestedOpen = false;
+        for (const auto& sourceSlot : slots_) {
+            if (!sourceSlot.alive || !sourceSlot.entity.enabled ||
+                sourceSlot.entity.linkedEntity != doorSlot.entity.id) continue;
+            if (sourceSlot.entity.mechanism != MechanismKind::Switch &&
+                sourceSlot.entity.mechanism != MechanismKind::PressurePlate) continue;
+            controlled = true;
+            requestedOpen = requestedOpen || sourceSlot.entity.active;
         }
+        if (controlled) doorSlot.entity.open = requestedOpen;
     }
+
     for (auto& slot : slots_) if (slot.alive && slot.entity.enabled &&
         slot.entity.mechanism == MechanismKind::Trigger && IsActorAt(slot.entity.position))
         slot.entity.active = true;
@@ -276,14 +306,15 @@ WorldError World::AdvanceImpl(AdvanceResult& result) {
     }), commands_.end());
     tick_ = nextTick;
     try {
-        for (const auto& system : systems_)
+        const auto systemsForTick = systems_;
+        for (const auto& system : systemsForTick)
             if (system.phase == SystemPhase::AfterCommands && system.callback(*this) != WorldError::None)
                 return WorldError::SystemFailure;
         UpdateMechanisms();
-        for (const auto& system : systems_)
+        for (const auto& system : systemsForTick)
             if (system.phase == SystemPhase::AfterCollision && system.callback(*this) != WorldError::None)
                 return WorldError::SystemFailure;
-        for (const auto& system : systems_)
+        for (const auto& system : systemsForTick)
             if (system.phase == SystemPhase::AfterMechanisms && system.callback(*this) != WorldError::None)
                 return WorldError::SystemFailure;
     } catch (...) {
@@ -293,10 +324,13 @@ WorldError World::AdvanceImpl(AdvanceResult& result) {
     return WorldError::None;
 }
 AdvanceResult World::Advance() {
+    if (advancing_) return {WorldError::InvalidLifecycle, tick_, 0, 0};
     World candidate = *this;
+    candidate.advancing_ = true;
     AdvanceResult result{};
     const auto error = candidate.AdvanceImpl(result);
     if (error != WorldError::None) return {error, tick_, 0, 0};
+    candidate.advancing_ = false;
     *this = std::move(candidate);
     return result;
 }
@@ -307,6 +341,7 @@ WorldSnapshot World::Snapshot() const {
     return snapshot;
 }
 WorldError World::Restore(const WorldSnapshot& snapshot) {
+    if (advancing_) return WorldError::InvalidLifecycle;
     if (snapshot.width == 0 || snapshot.height == 0 || snapshot.width > kMaxWorldDimension ||
         snapshot.height > kMaxWorldDimension || snapshot.slots.size() > kMaxEntities ||
         snapshot.blockedCells.size() > static_cast<std::size_t>(snapshot.width) * snapshot.height ||
@@ -318,6 +353,9 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         const auto& saved = snapshot.slots[i];
         const auto& entity = saved.entity;
         if (saved.generation == 0) return WorldError::InvalidSnapshot;
+        if (!saved.alive && entity != Entity{}) return WorldError::InvalidSnapshot;
+        if (saved.alive && (!entity.linkedEntity.IsValid() && entity.linkedEntity.index != 0))
+            return WorldError::InvalidSnapshot;
         if (saved.alive && (entity.id.index != i || entity.id.generation != saved.generation ||
             !candidate.InBounds(entity.position) || entity.interactionRange > kMaxWorldDimension ||
             static_cast<std::uint8_t>(entity.actor) > static_cast<std::uint8_t>(ActorKind::Neutral) ||
@@ -335,9 +373,14 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         std::adjacent_find(candidate.blockedCells_.begin(), candidate.blockedCells_.end()) != candidate.blockedCells_.end())
         return WorldError::InvalidSnapshot;
     for (const auto cell : candidate.blockedCells_) if (!candidate.InBounds(cell)) return WorldError::InvalidSnapshot;
-    for (const auto& slot : candidate.slots_)
-        if (slot.alive && slot.entity.linkedEntity.IsValid() && !candidate.Get(slot.entity.linkedEntity))
+    for (const auto& slot : candidate.slots_) {
+        if (!slot.alive || !slot.entity.linkedEntity.IsValid()) continue;
+        const auto* linked = candidate.Get(slot.entity.linkedEntity);
+        if (!linked || (slot.entity.mechanism != MechanismKind::Switch &&
+                        slot.entity.mechanism != MechanismKind::PressurePlate) ||
+            linked->mechanism != MechanismKind::Door)
             return WorldError::InvalidSnapshot;
+    }
     for (std::size_t i = 0; i < candidate.slots_.size(); ++i) {
         const auto& a = candidate.slots_[i];
         if (!a.alive || !IsSolid(a.entity)) continue;
@@ -351,6 +394,7 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
     for (const auto& command : snapshot.queuedCommands) {
         const auto* actor = candidate.Get(command.actor);
         if (command.targetTick <= candidate.tick_ || !actor || actor->actor == ActorKind::None || !actor->enabled ||
+            (!command.target.IsValid() && command.target.index != 0) ||
             (command.kind == CommandKind::Interact && !actor->canInteract) ||
             static_cast<std::uint8_t>(command.kind) > static_cast<std::uint8_t>(CommandKind::Interact) ||
             static_cast<std::uint8_t>(command.direction) > static_cast<std::uint8_t>(Direction::West) ||
@@ -364,10 +408,13 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         return a.targetTick != b.targetTick ? a.targetTick < b.targetTick : a.order < b.order;
     });
     candidate.systems_ = systems_;
+    candidate.advancing_ = advancing_;
     *this = std::move(candidate);
     return WorldError::None;
 }
 void World::Reset() {
+    // Resetting from a system callback would rewind an in-flight tick.
+    if (advancing_) return;
     tick_ = 0;
     blockedCells_.clear();
     commands_.clear();

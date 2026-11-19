@@ -1,4 +1,5 @@
 #include "tle/gameplay/Save.hpp"
+#include "tle/core/AtomicFile.hpp"
 #include <algorithm>
 #include <bit>
 #include <fstream>
@@ -99,7 +100,10 @@ SaveError ValidateSave(const SaveData& save) noexcept {
     for (std::size_t i = 0; i < world.slots.size(); ++i) {
         const auto& slot = world.slots[i];
         if (slot.generation == 0) return SaveError::InvalidSnapshot;
-        if (!slot.alive) continue;
+        if (!slot.alive) {
+            if (slot.entity != Entity{}) return SaveError::InvalidSnapshot;
+            continue;
+        }
         const auto& entity = slot.entity;
         if (entity.id.index != i || entity.id.generation != slot.generation ||
             entity.interactionRange > kMaxWorldDimension || entity.position.x < 0 || entity.position.y < 0 ||
@@ -109,12 +113,18 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::Trigger) ||
             (entity.collider.enabled && (entity.collider.category == 0 || entity.collider.mask == 0)) ||
             (entity.mechanism == MechanismKind::Door &&
-             (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger)))
+             (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger)) ||
+            (!entity.linkedEntity.IsValid() && entity.linkedEntity.index != 0))
             return SaveError::InvalidSnapshot;
-        if (entity.linkedEntity.IsValid() &&
-            (entity.linkedEntity.index >= world.slots.size() || !world.slots[entity.linkedEntity.index].alive ||
-             world.slots[entity.linkedEntity.index].generation != entity.linkedEntity.generation))
-            return SaveError::InvalidSnapshot;
+        if (entity.linkedEntity.IsValid()) {
+            if (entity.linkedEntity.index >= world.slots.size() ||
+                !world.slots[entity.linkedEntity.index].alive ||
+                world.slots[entity.linkedEntity.index].generation != entity.linkedEntity.generation ||
+                (entity.mechanism != MechanismKind::Switch &&
+                 entity.mechanism != MechanismKind::PressurePlate) ||
+                world.slots[entity.linkedEntity.index].entity.mechanism != MechanismKind::Door)
+                return SaveError::InvalidSnapshot;
+        }
     }
     for (const auto& slot : world.slots) {
         if (!slot.alive || !IsSolid(slot.entity)) continue;
@@ -136,6 +146,7 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             (command.kind == CommandKind::Interact && !world.slots[command.actor.index].entity.canInteract) ||
             static_cast<std::uint8_t>(command.kind) > static_cast<std::uint8_t>(CommandKind::Interact) ||
             static_cast<std::uint8_t>(command.direction) > static_cast<std::uint8_t>(Direction::West) ||
+            (!command.target.IsValid() && command.target.index != 0) ||
             (command.target.IsValid() && (command.target.index >= world.slots.size() ||
              !world.slots[command.target.index].alive ||
              world.slots[command.target.index].generation != command.target.generation)))
@@ -149,14 +160,21 @@ SaveError ValidateSave(const SaveData& save) noexcept {
         if (echo.actor.index >= world.slots.size() || !world.slots[echo.actor.index].alive ||
             world.slots[echo.actor.index].generation != echo.actor.generation ||
             world.slots[echo.actor.index].entity.actor != ActorKind::Echo ||
+            world.slots[echo.actor.index].entity.enabled != (echo.state == EchoState::Running) ||
+            echo.replayTick > world.tick ||
             echo.spawnCell.x < 0 || echo.spawnCell.y < 0 ||
             static_cast<std::uint32_t>(echo.spawnCell.x) >= world.width ||
             static_cast<std::uint32_t>(echo.spawnCell.y) >= world.height ||
+            std::binary_search(world.blockedCells.begin(), world.blockedCells.end(), echo.spawnCell) ||
             recording::Validate(echo.tape) != recording::RecordingError::None ||
             echo.replayTick < echo.tape.initialState.GetTick() || echo.replayTick > echo.tape.finalTick ||
             echo.commandCursor > echo.tape.commands.size() ||
             static_cast<std::uint8_t>(echo.state) > static_cast<std::uint8_t>(EchoState::Failed))
             return SaveError::InvalidSnapshot;
+        const Collider echoCollider{true, false, true, 2, 0xffffffffU};
+        for (const auto& slot : world.slots)
+            if (slot.alive && IsSolid(slot.entity) && slot.entity.position == echo.spawnCell &&
+                MasksOverlap(echoCollider, slot.entity.collider)) return SaveError::InvalidSnapshot;
         const auto cursor = static_cast<std::size_t>(std::count_if(echo.tape.commands.begin(), echo.tape.commands.end(),
             [&echo](const auto& command) { return command.command.targetTick <= echo.replayTick; }));
         if (cursor != echo.commandCursor || (echo.state == EchoState::Running && echo.replayTick != world.tick) ||
@@ -348,43 +366,25 @@ SaveError SaveFile(const SaveData& save, const std::filesystem::path& path) {
     std::vector<std::uint8_t> bytes;
     const auto error = SerializeSave(save, bytes);
     if (error != SaveError::None) return error;
-    auto temporary = path;
-    temporary += ".tmp";
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        if (!file) return SaveError::FileIo;
-        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        file.flush();
-        if (!file) {
-            file.close();
-            std::error_code cleanup;
-            std::filesystem::remove(temporary, cleanup);
-            return SaveError::FileIo;
-        }
-    }
-    std::error_code ec;
-    std::filesystem::rename(temporary, path, ec);
-    if (ec) {
-        std::filesystem::remove(path, ec);
-        ec.clear();
-        std::filesystem::rename(temporary, path, ec);
-    }
-    if (ec) {
-        std::filesystem::remove(temporary, ec);
-        return SaveError::FileIo;
-    }
-    return SaveError::None;
+    return core::AtomicWriteFile(path, bytes) == core::AtomicFileError::None
+        ? SaveError::None : SaveError::FileIo;
 }
 SaveError LoadFile(const std::filesystem::path& path, SaveData& output) {
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(path, ec);
-    if (ec) return SaveError::FileIo;
-    if (size > kMaxSaveSize) return SaveError::ResourceLimit;
-    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
     std::ifstream file(path, std::ios::binary);
     if (!file) return SaveError::FileIo;
+    file.seekg(0, std::ios::end);
+    const auto end = file.tellg();
+    if (end < 0) return SaveError::FileIo;
+    const auto size = static_cast<std::uint64_t>(static_cast<std::streamoff>(end));
+    if (size > kMaxSaveSize) return SaveError::ResourceLimit;
+    file.seekg(0, std::ios::beg);
+    if (!file) return SaveError::FileIo;
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
     if (size != 0 && !file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
         return SaveError::Truncated;
+    char extra{};
+    if (file.read(&extra, 1)) return SaveError::InvalidFile;
+    if (file.bad() || !file.eof()) return SaveError::FileIo;
     return DeserializeSave(bytes, output);
 }
 SaveError RestoreSave(World& world, EchoSystem& echoes, const SaveData& save) {

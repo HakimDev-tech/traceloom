@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Install SDL3 Linux window-system build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -44,6 +46,115 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }} --parallel 2
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
+  release-ubuntu:
+    name: Ubuntu GCC / Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install SDL3 Linux window-system build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
+      - name: Configure
+        run: cmake --preset release
+      - name: Build
+        run: cmake --build --preset release --parallel 2
+      - name: Test
+        run: ctest --preset release
+
+  windows-release:
+    name: Windows MSVC / Release
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake --preset windows-release
+      - name: Build
+        run: cmake --build --preset windows-release --parallel 2
+      - name: Test
+        run: ctest --preset windows-release
+
+  static-analysis:
+    name: GCC static analyzer / headless
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S . -B build/analyzer -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=OFF -DBUILD_TESTING=OFF -DCMAKE_CXX_FLAGS=-fanalyzer
+      - name: Build with GCC analyzer
+        run: cmake --build build/analyzer --parallel 2
+
+  sanitizers:
+    name: Clang ASan / UBSan (headless)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: CC=clang CXX=clang++ cmake --preset core-sanitizers
+      - name: Build
+        run: cmake --build --preset core-sanitizers --parallel 2
+      - name: Test
+        run: ctest --preset core-sanitizers
+
+  fuzz-smoke:
+    name: Clang libFuzzer parser smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure fuzz targets
+        run: CC=clang CXX=clang++ cmake -S . -B build/fuzz -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=OFF -DTLE_BUILD_FUZZERS=ON -DTLE_ENABLE_SANITIZERS=ON
+      - name: Build fuzz targets
+        run: cmake --build build/fuzz --parallel 2
+      - name: Prepare corpus copies
+        run: |
+          mkdir -p build/fuzz/corpus-tler build/fuzz/corpus-tles
+          cp -R tests/fuzz/corpus/tler/. build/fuzz/corpus-tler/
+          cp -R tests/fuzz/corpus/tles/. build/fuzz/corpus-tles/
+      - name: Fuzz TLER parser
+        run: ./build/fuzz/tests/fuzz/tle_fuzz_recording build/fuzz/corpus-tler -runs=1500 -max_len=1048576
+      - name: Fuzz TLES parser
+        run: ./build/fuzz/tests/fuzz/tle_fuzz_save build/fuzz/corpus-tles -runs=1500 -max_len=1048576
+
+  coverage:
+    name: GCC coverage / headless
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install gcovr
+        run: sudo apt-get update && sudo apt-get install --yes gcovr
+      - name: Configure coverage build
+        run: cmake -S . -B build/coverage -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=ON -DCMAKE_C_FLAGS=--coverage -DCMAKE_CXX_FLAGS=--coverage -DCMAKE_EXE_LINKER_FLAGS=--coverage
+      - name: Build
+        run: cmake --build build/coverage --parallel 2
+      - name: Test
+        run: ctest --test-dir build/coverage --output-on-failure
+      - name: Report engine coverage
+        run: gcovr --root . --filter 'engine/.*' --exclude 'engine/platform/.*' --print-summary
+
   headless-engine:
     name: Headless gameplay engine / Ubuntu GCC
     runs-on: ubuntu-24.04
@@ -51,6 +162,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Configure headless targets (no SDL3)
         run: cmake --preset core-tests
       - name: Build all headless engine modules

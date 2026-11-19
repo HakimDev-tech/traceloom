@@ -47,4 +47,4 @@ Le noyau ne dépend ni de SDL ni du système d'exploitation. L'adaptateur de pla
 - Targets et propriétés CMake locales, pas de flags globaux de compilation spécifiques au compilateur.
 - RAII pour les ressources système.
 - Tests du noyau sans initialiser SDL ni ouvrir de fenêtre.
-- Aucune simulation, entité, collision ou mécanique de puzzle dans ce chantier.
+- Aucun gameplay, entité, collision ou puzzle ; le noyau de simulation reste neutre et sans logique de jeu.

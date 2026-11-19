@@ -79,6 +79,11 @@ TEST(SaveCodec, RejectsNonCanonicalDeadSlotsAndInvalidHandleSentinels) {
     data.world.slots[0].entity.position={1,0};
     EXPECT_EQ(ValidateSave(data),SaveError::InvalidSnapshot);
 }
+TEST(SaveCodec, RejectsBlockedEchoResetLocation) {
+    auto data = MakeData(); ASSERT_EQ(data.echoes.size(), 1U);
+    data.world.blockedCells.push_back(data.echoes[0].spawnCell);
+    EXPECT_EQ(ValidateSave(data), SaveError::InvalidSnapshot);
+}
 TEST(SaveCodec, InvalidEntityGenerationIsRejected) {
     auto data = MakeData(); data.world.slots[0].generation = 7; std::vector<std::uint8_t> b;
     EXPECT_EQ(SerializeSave(data, b), SaveError::InvalidSnapshot);

@@ -60,7 +60,7 @@ SpawnResult World::Spawn(const EntityDescriptor& descriptor) {
     if (descriptor.linkedEntity.IsValid() && !Get(descriptor.linkedEntity))
         return {WorldError::InvalidMechanism, {}};
     const auto alive = std::count_if(slots_.begin(), slots_.end(), [](const Slot& slot) { return slot.alive; });
-    if (alive >= kMaxEntities || slots_.size() >= kMaxEntities) return {WorldError::EntityLimit, {}};
+    if (alive >= kMaxEntities || (freeIndices_.empty() && slots_.size() >= kMaxEntities)) return {WorldError::EntityLimit, {}};
     if (descriptor.collider.enabled && descriptor.collider.solid && !descriptor.collider.trigger &&
         !(descriptor.mechanism == MechanismKind::Door && descriptor.open)) {
         if (IsBlocked(descriptor.position)) return {WorldError::Collision, {}};
@@ -276,14 +276,15 @@ WorldError World::AdvanceImpl(AdvanceResult& result) {
     }), commands_.end());
     tick_ = nextTick;
     try {
-        for (const auto& system : systems_)
+        const auto systemsForTick = systems_;
+        for (const auto& system : systemsForTick)
             if (system.phase == SystemPhase::AfterCommands && system.callback(*this) != WorldError::None)
                 return WorldError::SystemFailure;
         UpdateMechanisms();
-        for (const auto& system : systems_)
+        for (const auto& system : systemsForTick)
             if (system.phase == SystemPhase::AfterCollision && system.callback(*this) != WorldError::None)
                 return WorldError::SystemFailure;
-        for (const auto& system : systems_)
+        for (const auto& system : systemsForTick)
             if (system.phase == SystemPhase::AfterMechanisms && system.callback(*this) != WorldError::None)
                 return WorldError::SystemFailure;
     } catch (...) {
@@ -293,10 +294,13 @@ WorldError World::AdvanceImpl(AdvanceResult& result) {
     return WorldError::None;
 }
 AdvanceResult World::Advance() {
+    if (advancing_) return {WorldError::InvalidLifecycle, tick_, 0, 0};
     World candidate = *this;
+    candidate.advancing_ = true;
     AdvanceResult result{};
     const auto error = candidate.AdvanceImpl(result);
     if (error != WorldError::None) return {error, tick_, 0, 0};
+    candidate.advancing_ = false;
     *this = std::move(candidate);
     return result;
 }
@@ -364,6 +368,7 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         return a.targetTick != b.targetTick ? a.targetTick < b.targetTick : a.order < b.order;
     });
     candidate.systems_ = systems_;
+    candidate.advancing_ = advancing_;
     *this = std::move(candidate);
     return WorldError::None;
 }

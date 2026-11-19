@@ -1,4 +1,5 @@
 #include "tle/gameplay/Save.hpp"
+#include "tle/core/AtomicFile.hpp"
 #include <algorithm>
 #include <bit>
 #include <fstream>
@@ -348,32 +349,8 @@ SaveError SaveFile(const SaveData& save, const std::filesystem::path& path) {
     std::vector<std::uint8_t> bytes;
     const auto error = SerializeSave(save, bytes);
     if (error != SaveError::None) return error;
-    auto temporary = path;
-    temporary += ".tmp";
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        if (!file) return SaveError::FileIo;
-        file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        file.flush();
-        if (!file) {
-            file.close();
-            std::error_code cleanup;
-            std::filesystem::remove(temporary, cleanup);
-            return SaveError::FileIo;
-        }
-    }
-    std::error_code ec;
-    std::filesystem::rename(temporary, path, ec);
-    if (ec) {
-        std::filesystem::remove(path, ec);
-        ec.clear();
-        std::filesystem::rename(temporary, path, ec);
-    }
-    if (ec) {
-        std::filesystem::remove(temporary, ec);
-        return SaveError::FileIo;
-    }
-    return SaveError::None;
+    return core::AtomicWriteFile(path, bytes) == core::AtomicFileError::None
+        ? SaveError::None : SaveError::FileIo;
 }
 SaveError LoadFile(const std::filesystem::path& path, SaveData& output) {
     std::error_code ec;

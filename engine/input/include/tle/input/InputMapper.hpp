@@ -12,5 +12,7 @@ inline constexpr std::size_t kActionCount=static_cast<std::size_t>(Action::Count
 struct Mapping final{PhysicalKey key{PhysicalKey::Unknown};Action action{Action::MoveNorth};[[nodiscard]]constexpr bool operator==(const Mapping&)const noexcept=default;};
 struct InputFrame final{std::array<bool,kActionCount>held{},pressed{},released{};[[nodiscard]]bool IsHeld(Action a)const noexcept{return static_cast<std::size_t>(a)<kActionCount&&held[static_cast<std::size_t>(a)];}[[nodiscard]]bool WasPressed(Action a)const noexcept{return static_cast<std::size_t>(a)<kActionCount&&pressed[static_cast<std::size_t>(a)];}};
 enum class InputError:std::uint8_t{None,InvalidMapping,DuplicateKey,DuplicateAction,MappingLimit};
+struct QueueCommandsResult final{gameplay::WorldError error{gameplay::WorldError::None};std::size_t queued{0};[[nodiscard]]bool Succeeded()const noexcept{return error==gameplay::WorldError::None;}};
+[[nodiscard]]QueueCommandsResult QueueCommandsAtomically(gameplay::World&,std::span<const gameplay::GameplayCommand>);
 class InputMapper final{public:[[nodiscard]]InputError SetMappings(std::span<const Mapping>);[[nodiscard]]InputFrame Update(std::span<const PhysicalKey>)noexcept;[[nodiscard]]std::vector<gameplay::GameplayCommand>Commands(const InputFrame&,gameplay::EntityId,std::uint64_t targetTick,std::uint64_t firstOrder)const;void Reset()noexcept;private:std::array<PhysicalKey,kActionCount>keys_{};std::array<bool,kActionCount>previous_{};bool configured_{false};};
 }

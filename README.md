@@ -8,7 +8,7 @@
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
 - SDL3 platform window and keyboard
 - GoogleTest / CTest
-- GitHub Actions: Windows/MSVC, Ubuntu/GCC, headless
+- GitHub Actions: Windows/MSVC and Ubuntu/GCC Debug/Release, headless, Clang sanitizers, fuzz smoke and GCC static analysis
 - SDL3 fetched from a pinned upstream commit; no system installation required for full builds
 
 ## Architecture
@@ -59,8 +59,10 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 
 Echo recordings currently encode five action identifiers in TLER v1 ValueDelta payloads; this is an explicitly documented compatibility bridge, not the future typed gameplay command schema. The demo app schedules keyboard input into a logical World tick but still renders only the foundation rectangle.
 
-## CI
-PRs and pushes to main run Windows/MSVC and Ubuntu/GCC full builds/tests plus a headless engine/gameplay job.
+## CI & Quality
+PRs and pushes to main validate Windows/MSVC and Ubuntu/GCC Debug and Release, headless builds, Clang ASan/UBSan tests, GCC static analysis and bounded libFuzzer smoke runs for TLER/TLES.
+
+Quality docs: `docs/quality/QUALITY_STRATEGY.md`, `TESTING_GUIDE.md`, `VALIDATION_MATRIX.md`, `SECURITY_AUDIT.md`, `FUZZING_GUIDE.md`, `PERFORMANCE.md`, and `docs/architecture/ARCHITECTURE_REVIEW.md`.
 
 ## Docs
 `docs/engine/BUILDING.md`, `CONVENTIONS.md`, `SIMULATION.md`, `RECORDING_REPLAY.md`, `GAMEPLAY_SYSTEMS.md`, `SAVE_FORMAT.md`, `docs/architecture/FOUNDATION.md`, and `docs/decisions/`.

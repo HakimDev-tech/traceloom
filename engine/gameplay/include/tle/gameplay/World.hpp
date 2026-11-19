@@ -40,6 +40,6 @@ public:
 private:
  struct Slot final{std::uint32_t generation{1};bool alive{false};Entity entity{};};
  [[nodiscard]] bool InBounds(Cell)const noexcept;[[nodiscard]] bool OccupiedBySolid(Cell,EntityId)const noexcept;[[nodiscard]] WorldError AdvanceImpl(AdvanceResult&);[[nodiscard]] WorldError Execute(const GameplayCommand&);[[nodiscard]] WorldError Interact(EntityId,EntityId);void UpdateMechanisms()noexcept;[[nodiscard]] bool IsActorAt(Cell)const noexcept;
- std::uint32_t width_{0},height_{0};std::uint64_t tick_{0};std::vector<Slot> slots_{};std::vector<std::uint32_t> freeIndices_{};std::vector<Cell> blockedCells_{};std::vector<GameplayCommand> commands_{};std::vector<SystemDescriptor> systems_{};
+ std::uint32_t width_{0},height_{0};std::uint64_t tick_{0};std::vector<Slot> slots_{};std::vector<std::uint32_t> freeIndices_{};std::vector<Cell> blockedCells_{};std::vector<GameplayCommand> commands_{};std::vector<SystemDescriptor> systems_{};bool advancing_{false};
 };
 }

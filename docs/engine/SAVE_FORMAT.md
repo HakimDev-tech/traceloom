@@ -34,5 +34,9 @@ CRC-32/ISO-HDLC, 4 bytes little-endian over preceding bytes. Reflected polynomia
 ## Limits/validation
 32 MiB file max; dimensions <=1024; slots <=4096; walls <= grid area; queued commands <=10,000; Echoes <=4; nested TLER constraints apply. CRC checked before parsing. Exact end, counts, booleans/enums, handles, positions, wall canonical order, duplicate command keys, Echo tick/cursor and nested recording are validated. Unknown versions rejected. Output commits only after full validation.
 
+## File writes
+
+`SaveFile` writes a unique same-directory temporary file, flushes its contents, then uses an atomic replacement operation. It never deletes the old destination as a fallback. Failure before the rename/replace commit point preserves the existing target. POSIX file fsync is performed and parent-directory fsync is best-effort; Windows uses `FlushFileBuffers` and replacement with write-through flags. Filesystem durability still depends on platform/filesystem behavior.
+
 ## Compatibility
 Only v1 supported; layout changes bump version. Format decode compatibility does not guarantee game-semantic compatibility. Callbacks, input, renderer, platform state and external resources are omitted.

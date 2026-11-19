@@ -16,7 +16,7 @@ Static walls plus enabled solid, non-trigger entity colliders. Category/mask fil
 Switch toggles active and copies state to linked Door. Door manually toggles open. PressurePlate activates when an enabled actor is on its cell and mirrors to linked Door. Trigger activates permanently on actor occupancy. Interaction range uses Manhattan distance; pressure plates are not manually interactable.
 
 ## System schedule
-Unique named callbacks, max 64, stable registration within phases: AfterCommands, built-in mechanism refresh, AfterCollision, AfterMechanisms. Collision is synchronous during movement; there is no separate collision phase. Callbacks must be deterministic and World-only.
+Unique named callbacks, max 64, stable registration within phases: AfterCommands, built-in mechanism refresh, AfterCollision, AfterMechanisms. The system list is copied for the active tick, so registration inside a callback is deferred until the next tick and cannot invalidate active iteration. Reentrant Advance is rejected. Collision is synchronous during movement; there is no separate collision phase. Callbacks must be deterministic and World-only.
 
 ## Level
 LevelData includes ID, name <=128 bytes, dimensions, canonical sorted walls, <=2048 placements and optional placement-index links. Validation checks metadata, bounds and links. Initialization creates fresh World, applies walls, spawns in declaration order, resolves links. No editor, scripting or campaign.

@@ -1,0 +1,11 @@
+add_executable(tle_fuzz_recording FuzzRecording.cpp)
+target_link_libraries(tle_fuzz_recording PRIVATE tle_recording tle_simulation)
+target_compile_features(tle_fuzz_recording PRIVATE cxx_std_20)
+target_compile_options(tle_fuzz_recording PRIVATE -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer)
+target_link_options(tle_fuzz_recording PRIVATE -fsanitize=fuzzer,address,undefined)
+
+add_executable(tle_fuzz_save FuzzSave.cpp)
+target_link_libraries(tle_fuzz_save PRIVATE tle_gameplay tle_recording tle_simulation tle_core)
+target_compile_features(tle_fuzz_save PRIVATE cxx_std_20)
+target_compile_options(tle_fuzz_save PRIVATE -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer)
+target_link_options(tle_fuzz_save PRIVATE -fsanitize=fuzzer,address,undefined)

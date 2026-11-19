@@ -1,4 +1,5 @@
 #include "tle/recording/Recording.hpp"
+#include "tle/core/AtomicFile.hpp"
 #include <algorithm>
 #include <bit>
 #include <fstream>
@@ -132,15 +133,11 @@ RecordingError Deserialize(std::span<const std::uint8_t> bytes,RecordingData& ou
     output=std::move(candidate);return RecordingError::None;
 }
 RecordingError SaveFile(const RecordingData& r,const std::filesystem::path& path) {
-    std::vector<std::uint8_t> bytes;const auto e=Serialize(r,bytes);if(e!=RecordingError::None)return e;
-    auto temp=path;temp+=".tmp";
-    {std::ofstream f(temp,std::ios::binary|std::ios::trunc);if(!f)return RecordingError::FileIo;
-     f.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));f.flush();
-     if(!f){f.close();std::error_code ec;std::filesystem::remove(temp,ec);return RecordingError::FileIo;}}
-    std::error_code ec;std::filesystem::rename(temp,path,ec);
-    if(ec){std::filesystem::remove(path,ec);ec.clear();std::filesystem::rename(temp,path,ec);}
-    if(ec){std::filesystem::remove(temp,ec);return RecordingError::FileIo;}
-    return RecordingError::None;
+    std::vector<std::uint8_t> bytes;
+    const auto error = Serialize(r, bytes);
+    if (error != RecordingError::None) return error;
+    return core::AtomicWriteFile(path, bytes) == core::AtomicFileError::None
+        ? RecordingError::None : RecordingError::FileIo;
 }
 RecordingError LoadFile(const std::filesystem::path& path,RecordingData& output) {
     std::error_code ec;const auto size=std::filesystem::file_size(path,ec);if(ec)return RecordingError::FileIo;

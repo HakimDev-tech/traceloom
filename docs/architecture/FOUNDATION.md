@@ -25,7 +25,7 @@ The executable also links the simulation target for its foundational kernel. No 
 Bounded grid, generation-safe handles, stable iteration, tick/order commands, occupancy collision, interaction mechanisms, deterministic system callbacks, level initialization, Echo timeline adapter and TLES persistence. Not a general ECS or continuous physics engine.
 
 ## Ticks and schedule
-World advances one logical tick per Advance. Commands execute by order key. Mechanisms update between phases; callback order is stable. No wall-clock delta affects the state transition. Callback external side effects are prohibited.
+World advances one logical tick per Advance. Commands execute by order key. Mechanisms update between phases; callback order is stable. Registered systems are snapshotted per tick; callback registration takes effect next tick and reentrant Advance is rejected. No wall-clock delta affects the state transition. Callback external side effects cannot be rolled back and are prohibited.
 
 ## Gameplay recording adapter
 GameplayRecorder maps logical actor commands into restricted Echo action IDs using existing RecordingSession; explicit target interactions are rejected because TLER v1 cannot persist a target. This adapter preserves the Recording/Replay contract and is transitional.

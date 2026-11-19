@@ -324,7 +324,7 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
             static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::Trigger) ||
             (entity.collider.enabled && (entity.collider.category == 0 || entity.collider.mask == 0)) ||
             (entity.mechanism == MechanismKind::Door &&
-             (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger)))
+             (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger))))
             return WorldError::InvalidSnapshot;
         if (!saved.alive && saved.generation != std::numeric_limits<std::uint32_t>::max())
             candidate.freeIndices_.push_back(static_cast<std::uint32_t>(i));

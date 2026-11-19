@@ -154,7 +154,7 @@ RecordingError LoadFile(const std::filesystem::path& path, RecordingData& output
         return RecordingError::Truncated;
     char extra{};
     if (file.read(&extra, 1)) return RecordingError::InvalidFormat;
-    if (!file.eof()) return RecordingError::FileIo;
+    if (file.bad() || !file.eof()) return RecordingError::FileIo;
     return Deserialize(bytes, output);
 }
 } // namespace tle::recording

@@ -367,7 +367,7 @@ SaveError LoadFile(const std::filesystem::path& path, SaveData& output) {
         return SaveError::Truncated;
     char extra{};
     if (file.read(&extra, 1)) return SaveError::InvalidFormat;
-    if (!file.eof()) return SaveError::FileIo;
+    if (file.bad() || !file.eof()) return SaveError::FileIo;
     return DeserializeSave(bytes, output);
 }
 SaveError RestoreSave(World& world, EchoSystem& echoes, const SaveData& save) {

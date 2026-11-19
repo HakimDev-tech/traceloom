@@ -16,4 +16,4 @@ mkdir -p build/fuzz/corpus-tler && cp -R tests/fuzz/corpus/tler/. build/fuzz/cor
 mkdir -p build/fuzz/corpus-tles && cp -R tests/fuzz/corpus/tles/. build/fuzz/corpus-tles/ && ./build/fuzz/tests/fuzz/tle_fuzz_save build/fuzz/corpus-tles -runs=1500
 ```
 
-Seed corpora contain valid empty v1 TLER and TLES files to reach the deeper parser paths. The harnesses round-trip accepted input and exercise replay or save restore. CI runs short smoke campaigns; for longer sessions, use a larger run count and preserve discovered crash artifacts separately from the checked-in seed corpus.
+Seed corpora contain valid empty and non-empty TLER recordings, plus empty and one-player TLES saves, to reach the deeper parser paths. The harnesses round-trip accepted input and exercise replay or save restore. CI runs short smoke campaigns; for longer sessions, use a larger run count and preserve discovered crash artifacts separately from the checked-in seed corpus.

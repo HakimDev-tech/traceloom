@@ -5,6 +5,10 @@ TLER and TLES parsing use explicit little-endian reads, bounded spans, format/ve
 
 CRC32 is an accidental-corruption check. It is not a MAC, signature, encryption, or authenticity guarantee; maliciously modified data can have a recomputed checksum.
 
+## Mechanism-link validation
+
+World snapshots, save validation and level validation require links to point from Switches or PressurePlates to live Door entities. Incompatible link types are rejected.
+
 ## File writes
 Save and recording writes use a unique temporary file in the target directory, exclusive creation, complete write, file flush, and atomic replace. A failure before rename leaves the destination unchanged. On POSIX the file is fsynced before rename and directory fsync is best-effort. Windows uses FlushFileBuffers and MoveFileEx with replacement/write-through flags. Durability varies by filesystem and platform.
 

@@ -13,7 +13,7 @@ World tick begins at zero and `Advance()` executes one logical tick. Commands ta
 Static walls plus enabled solid, non-trigger entity colliders. Category/mask filtering. Open doors do not block; closed doors block when collider is solid. Collision queries return entity colliders sorted by ID, including triggers. Discrete grid occupancy only; no continuous physics or swept collision.
 
 ## Puzzle mechanisms
-Switch toggles active and copies state to linked Door. Door manually toggles open. PressurePlate activates when an enabled actor is on its cell and mirrors to linked Door. Trigger activates permanently on actor occupancy. Interaction range uses Manhattan distance; pressure plates are not manually interactable.
+Switch toggles active; linked Doors are controlled by the logical OR of linked Switches and PressurePlates. A standalone Door can be toggled manually. PressurePlate activates when an enabled actor is on its cell; multiple linked plates are combined so one inactive plate cannot close a Door while another remains active. Trigger activates permanently on actor occupancy. Interaction range uses Manhattan distance; pressure plates are not manually interactable.
 
 ## System schedule
 Unique named callbacks, max 64, stable registration within phases: AfterCommands, built-in mechanism refresh, AfterCollision, AfterMechanisms. The system list is copied for the active tick, so registration inside a callback is deferred until the next tick and cannot invalidate active iteration. Reentrant Advance is rejected. Collision is synchronous during movement; there is no separate collision phase. Callbacks must be deterministic and World-only.

@@ -153,7 +153,7 @@ RecordingError LoadFile(const std::filesystem::path& path, RecordingData& output
     if (size != 0 && !file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
         return RecordingError::Truncated;
     char extra{};
-    if (file.read(&extra, 1)) return RecordingError::InvalidFormat;
+    if (file.read(&extra, 1)) return RecordingError::InvalidRecording;
     if (file.bad() || !file.eof()) return RecordingError::FileIo;
     return Deserialize(bytes, output);
 }

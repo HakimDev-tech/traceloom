@@ -51,6 +51,12 @@ TEST(SaveCodec, RejectsTruncationUnsupportedVersionAndOversize) {
     b[4] = 2; FixCrc(b); EXPECT_EQ(DeserializeSave(b, out), SaveError::UnsupportedVersion);
     std::vector<std::uint8_t> huge(kMaxSaveSize + 1); EXPECT_EQ(DeserializeSave(huge, out), SaveError::ResourceLimit);
 }
+TEST(SaveCodec, RejectsIncompatibleMechanismLink) {
+    World w{3,1}; auto actor=w.Spawn(EntityDescriptor{}); EntityDescriptor sw{}; sw.position={1,0}; sw.mechanism=MechanismKind::Switch; auto switchId=w.Spawn(sw);
+    ASSERT_TRUE(actor.id.IsValid()); ASSERT_TRUE(switchId.id.IsValid()); w.Get(switchId.id)->linkedEntity=actor.id;
+    SaveData data{w.Snapshot(),{}}; std::vector<std::uint8_t> bytes;
+    EXPECT_EQ(SerializeSave(data,bytes),SaveError::InvalidSnapshot);
+}
 TEST(SaveCodec, InvalidEntityGenerationIsRejected) {
     auto data = MakeData(); data.world.slots[0].generation = 7; std::vector<std::uint8_t> b;
     EXPECT_EQ(SerializeSave(data, b), SaveError::InvalidSnapshot);

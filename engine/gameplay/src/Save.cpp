@@ -366,7 +366,7 @@ SaveError LoadFile(const std::filesystem::path& path, SaveData& output) {
     if (size != 0 && !file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
         return SaveError::Truncated;
     char extra{};
-    if (file.read(&extra, 1)) return SaveError::InvalidFormat;
+    if (file.read(&extra, 1)) return SaveError::InvalidFile;
     if (file.bad() || !file.eof()) return SaveError::FileIo;
     return DeserializeSave(bytes, output);
 }

@@ -57,8 +57,13 @@ SpawnResult World::Spawn(const EntityDescriptor& descriptor) {
     if (descriptor.mechanism == MechanismKind::Door &&
         (!descriptor.collider.enabled || !descriptor.collider.solid || descriptor.collider.trigger))
         return {WorldError::InvalidMechanism, {}};
-    if (descriptor.linkedEntity.IsValid() && !Get(descriptor.linkedEntity))
-        return {WorldError::InvalidMechanism, {}};
+    if (descriptor.linkedEntity.IsValid()) {
+        const auto* linked = Get(descriptor.linkedEntity);
+        if (!linked || (descriptor.mechanism != MechanismKind::Switch &&
+                        descriptor.mechanism != MechanismKind::PressurePlate) ||
+            linked->mechanism != MechanismKind::Door)
+            return {WorldError::InvalidMechanism, {}};
+    }
     const auto alive = std::count_if(slots_.begin(), slots_.end(), [](const Slot& slot) { return slot.alive; });
     if (alive >= kMaxEntities || (freeIndices_.empty() && slots_.size() >= kMaxEntities)) return {WorldError::EntityLimit, {}};
     if (descriptor.collider.enabled && descriptor.collider.solid && !descriptor.collider.trigger &&
@@ -235,14 +240,28 @@ bool World::IsActorAt(Cell cell) const noexcept {
     return false;
 }
 void World::UpdateMechanisms() noexcept {
-    for (auto& slot : slots_) if (slot.alive && slot.entity.enabled &&
-        slot.entity.mechanism == MechanismKind::PressurePlate) {
-        slot.entity.active = IsActorAt(slot.entity.position);
-        if (slot.entity.linkedEntity.IsValid()) {
-            auto* linked = Get(slot.entity.linkedEntity);
-            if (linked && linked->mechanism == MechanismKind::Door) linked->open = slot.entity.active;
+    for (auto& slot : slots_)
+        if (slot.alive && slot.entity.enabled && slot.entity.mechanism == MechanismKind::PressurePlate)
+            slot.entity.active = IsActorAt(slot.entity.position);
+
+    // Multiple linked switches/plates are OR-combined. One inactive plate
+    // cannot close a door while another linked source remains active.
+    for (auto& doorSlot : slots_) {
+        if (!doorSlot.alive || !doorSlot.entity.enabled ||
+            doorSlot.entity.mechanism != MechanismKind::Door) continue;
+        bool controlled = false;
+        bool requestedOpen = false;
+        for (const auto& sourceSlot : slots_) {
+            if (!sourceSlot.alive || !sourceSlot.entity.enabled ||
+                sourceSlot.entity.linkedEntity != doorSlot.entity.id) continue;
+            if (sourceSlot.entity.mechanism != MechanismKind::Switch &&
+                sourceSlot.entity.mechanism != MechanismKind::PressurePlate) continue;
+            controlled = true;
+            requestedOpen = requestedOpen || sourceSlot.entity.active;
         }
+        if (controlled) doorSlot.entity.open = requestedOpen;
     }
+
     for (auto& slot : slots_) if (slot.alive && slot.entity.enabled &&
         slot.entity.mechanism == MechanismKind::Trigger && IsActorAt(slot.entity.position))
         slot.entity.active = true;
@@ -339,9 +358,14 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         std::adjacent_find(candidate.blockedCells_.begin(), candidate.blockedCells_.end()) != candidate.blockedCells_.end())
         return WorldError::InvalidSnapshot;
     for (const auto cell : candidate.blockedCells_) if (!candidate.InBounds(cell)) return WorldError::InvalidSnapshot;
-    for (const auto& slot : candidate.slots_)
-        if (slot.alive && slot.entity.linkedEntity.IsValid() && !candidate.Get(slot.entity.linkedEntity))
+    for (const auto& slot : candidate.slots_) {
+        if (!slot.alive || !slot.entity.linkedEntity.IsValid()) continue;
+        const auto* linked = candidate.Get(slot.entity.linkedEntity);
+        if (!linked || (slot.entity.mechanism != MechanismKind::Switch &&
+                        slot.entity.mechanism != MechanismKind::PressurePlate) ||
+            linked->mechanism != MechanismKind::Door)
             return WorldError::InvalidSnapshot;
+    }
     for (std::size_t i = 0; i < candidate.slots_.size(); ++i) {
         const auto& a = candidate.slots_[i];
         if (!a.alive || !IsSolid(a.entity)) continue;

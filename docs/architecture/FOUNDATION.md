@@ -27,6 +27,9 @@ Bounded grid, generation-safe handles, stable iteration, tick/order commands, oc
 ## Ticks and schedule
 World advances one logical tick per Advance. Commands execute by order key. Mechanisms update between phases; callback order is stable. No wall-clock delta affects the state transition. Callback external side effects are prohibited.
 
+## Gameplay recording adapter
+GameplayRecorder maps logical actor commands into restricted Echo action IDs using existing RecordingSession; explicit target interactions are rejected because TLER v1 cannot persist a target. This adapter preserves the Recording/Replay contract and is transitional.
+
 ## Echo
 Uses existing recording::Replay as timeline. Current TLER v1 only records ValueDeltaCommand; Echo maps restricted codes 1–5 into gameplay commands. Compatibility adapter documented for replacement by typed action recording.
 

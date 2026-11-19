@@ -54,7 +54,7 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - tick/order commands and stable callback phases
 - validated level placements
 - SDL-free InputMapper, SDL keyboard adapter (W/A/S/D + E)
-- Echo actor uses existing Replay and can move/interact
+- GameplayRecorder converts player logical commands into action tapes; Echo actor uses existing Replay and can move/interact
 - TLES v1 save/load with CRC, bounded parser and Echo tape persistence
 
 Echo recordings currently encode five action identifiers in TLER v1 ValueDelta payloads; this is an explicitly documented compatibility bridge, not the future typed gameplay command schema. The demo app schedules keyboard input into a logical World tick but still renders only the foundation rectangle.

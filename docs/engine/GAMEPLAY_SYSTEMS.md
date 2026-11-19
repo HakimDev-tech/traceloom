@@ -24,6 +24,9 @@ LevelData includes ID, name <=128 bytes, dimensions, canonical sorted walls, <=2
 ## Input
 InputMapper has one physical key per action, rejects invalid/duplicate mappings transactionally, and emits held/pressed/released state. Command conversion emits pressed-edge actions with caller tick/order. SDL adapter defaults to W/A/S/D + E, polls keyboard state after event pumping. Application currently feeds the mapper and advances the world one tick per loop; rendered output remains the foundation rectangle, not entity visualization. Wall time only controls loop cadence, not tick delta.
 
+## Gameplay recording adapter
+GameplayRecorder binds one actor and converts its logical Move/Interact commands into the documented EchoAction payloads using the existing RecordingSession. It preserves tick and order key. Targeted Interact commands are rejected because TLER v1 does not encode a target; Echo uses deterministic nearest-target interaction. The finalized tape is compatible with EchoSystem.
+
 ## Echo
 Echo accepts TLER recording at matching world initial tick and restricts ValueDelta payload codes to 1 North, 2 East, 3 South, 4 West, 5 Interact. Existing Replay is the authoritative timeline; action translation consumes its command cursor, schedules World commands and advances World once. Echo is non-solid trigger actor and can use interaction mechanisms. Four retained Echo controllers maximum; completed/stopped are retained and count toward limit. Stop disables actor. Reset requires World at tape initial tick. Snapshot records actor, spawn cell, tape, replay tick, cursor and state. This is a compatibility adapter because TLER v1 command model is only ValueDeltaCommand; typed game-action recordings should supersede it.
 

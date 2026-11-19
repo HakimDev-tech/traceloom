@@ -20,5 +20,8 @@ Run the `core-sanitizers` preset with Clang to instrument engine and tests with 
 - Boundary/negative: tick overflow, malformed binary formats, command/entity/resource limits, unsupported versions, corrupted checksums, invalid snapshots.
 - Determinism: canonical serialization, ordered same-tick commands, repeated identical World inputs.
 
+## Fuzzing invariants
+Fuzz targets treat accepted parser data as properties: TLER must serialize/deserialize canonically and initialize Replay; TLES must serialize, deserialize and re-serialize to identical canonical bytes, and `RestoreSave` must succeed for accepted data. Property violations abort the harness for sanitizer/libFuzzer reporting.
+
 ## Test authoring rules
 Tests should assert observable state and error results, not implementation details. Use deterministic fixtures, explicit cleanup, and regression tests for discovered defects. Avoid external services and real SDL input in headless tests.

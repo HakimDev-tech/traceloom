@@ -12,7 +12,9 @@
 Gameplay and Simulation are distinct, not competing general-purpose engines: the existing Simulation state is scalar and cannot represent entity grids, collision, mechanisms, or lifecycle. World owns spatial game state and its tick/command queue. Echo uses Replay as its tape clock/cursor and translates action codes into World commands; its tick and command cursor are checked against World advancement. TLER v1's action-code adapter is transitional and intentionally limited to the five documented actions. A future recording schema should represent typed gameplay actions rather than overload scalar deltas.
 
 ## Callback safety
-World copies the registered system list for a tick. Registration during a callback changes the next tick's list and cannot invalidate the active iteration. Reentrant World::Advance is rejected. World state mutations performed by callbacks are transactional with the World candidate; external side effects through captures remain outside rollback.
+World copies the registered system list for a tick. Registration during a callback changes the next tick's list and cannot invalidate the active iteration. Reentrant `World::Advance` and `World::Restore` during an active tick are rejected; `Reset` is ignored during an active tick to prevent tick rewind. World state mutations performed by callbacks are transactional with the World candidate; external side effects through captures remain outside rollback.
+
+Controlled doors resolve all linked switch/plate sources together in the mechanism phase (OR semantics), after command processing; commands do not observe transient source-by-source door toggles.
 
 ## Determinism
 Stable entity slot IDs, explicit command order keys, stable phase order, sorted collision results and canonical serialization are used. Determinism depends on callback behavior and fixed inputs. There is no thread-safe or cross-platform bitwise guarantee.

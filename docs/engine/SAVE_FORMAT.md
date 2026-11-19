@@ -17,7 +17,7 @@ Fixed-width little-endian encoding. Signed coordinates are int32 two's-complemen
 | 36 | 4 | Echo count |
 
 ## Slots
-For ascending slot index: generation uint32, alive uint8 (0/1). Alive slot has 37-byte entity data: x/y int32; ActorKind uint8 (None=0, Player=1, Echo=2, Neutral=3); canInteract uint8; interactionRange uint32; collider enabled/solid/trigger uint8; category/mask uint32; MechanismKind uint8 (None=0, Switch=1, Door=2, PressurePlate=3, Trigger=4); active/open/enabled uint8; linked index/generation uint32. Dead slots retain generation and omit entity body. Handle = slot index/generation.
+For ascending slot index: generation uint32, alive uint8 (0/1). Alive slot has 37-byte entity data: x/y int32; ActorKind uint8 (None=0, Player=1, Echo=2, Neutral=3); canInteract uint8; interactionRange uint32; collider enabled/solid/trigger uint8; category/mask uint32; MechanismKind uint8 (None=0, Switch=1, Door=2, PressurePlate=3, Trigger=4); active/open/enabled uint8; linked index/generation uint32. Dead slots retain generation and omit entity body; their in-memory entity must be default-initialized so omitted state cannot create non-canonical snapshots. Handle = slot index/generation. Invalid handles use the canonical zero pair (index=0, generation=0).
 
 ## Static cells
 x:int32, y:int32 (8 bytes), in bounds, sorted lexicographically, unique.

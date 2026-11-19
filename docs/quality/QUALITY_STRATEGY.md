@@ -41,7 +41,7 @@ TRACELOOM's simulation and gameplay core is single-threaded and uses integer tic
 ## Transactionality
 Simulation advances commit state only after the due command batch succeeds. World advances on a working copy; system errors discard the candidate World. Callback side effects outside World cannot be rolled back. Input command batches are queued atomically by snapshot/restore. File save commits by same-directory atomic replacement.
 
-## Residual gaps
+## Performance trade-offs\nThe World tick uses copy-and-commit transactionality; this adds bounded but potentially material per-tick copying. Echo advancement snapshots World for rollback. These are documented correctness trade-offs; no measured benchmark baseline currently exists.\n\n## Residual gaps
 - No hardware-level SDL keyboard/focus test in CI; input state logic is tested headlessly.
 - No ThreadSanitizer: engine core is not designed as a concurrent API.
 - No performance benchmark suite or measured throughput claims.

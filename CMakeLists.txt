@@ -9,6 +9,7 @@ option(TLE_BUILD_GAME "Build the TRACELOOM application" ON)
 option(TLE_BUILD_TESTS "Build TLE unit tests" ON)
 option(TLE_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(TLE_BUILD_FUZZERS "Build Clang libFuzzer targets" OFF)
+option(TLE_BUILD_BENCHMARKS "Build opt-in performance microbenchmarks" OFF)
 
 if(TLE_ENABLE_SANITIZERS)
     if(MSVC OR NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -49,6 +50,15 @@ add_subdirectory(engine)
 
 if(TLE_BUILD_GAME)
     add_subdirectory(game)
+endif()
+
+if(TLE_BUILD_BENCHMARKS)
+    add_executable(tle_simulation_benchmark tests/performance/SimulationBenchmark.cpp)
+    target_link_libraries(tle_simulation_benchmark PRIVATE tle_simulation)
+    target_compile_features(tle_simulation_benchmark PRIVATE cxx_std_20)
+    set_target_properties(tle_simulation_benchmark PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
+    tle_enable_warnings(tle_simulation_benchmark)
 endif()
 
 if(TLE_BUILD_FUZZERS)

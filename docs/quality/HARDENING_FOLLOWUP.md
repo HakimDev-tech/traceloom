@@ -1,28 +1,37 @@
 # Hardening Follow-up
 
-## Purpose
-This follow-up automates higher-duration parser fuzzing and dependency-maintenance visibility without representing scheduled checks as already completed.
+This follow-up closes the four previously tracked engineering gaps with executable checks, not documentation-only claims.
 
-## Extended fuzzing
-- Weekly schedule: Mondays at 03:23 UTC.
-- Manual trigger: workflow_dispatch.
-- 100,000 runs per parser target (TLER and TLES), with ASan/UBSan.
-- Each target uses the checked-in seed corpus copied to a disposable campaign corpus.
-- Crash artifacts and evolved corpora are retained for 30 days when the workflow reaches artifact upload.
+## 1. Performance baseline harness
+- Opt-in CMake target: `TLE_BUILD_BENCHMARKS=ON`.
+- Measures the deterministic simulation scheduler with one scheduled integer-delta command per tick, 100,000 ticks by default, five repetitions, correctness assertions, elapsed time and throughput.
+- CI runs it in Release on Ubuntu and retains raw results for 90 days.
+- It is a microbenchmark and does not represent full-game performance. A hard regression threshold is intentionally not set until repeated runner-specific baselines are stable.
 
-The regular pull-request fuzz smoke test remains a fast gate. The extended campaign is a scheduled/manual signal and does not block ordinary PRs.
+## 2. Cross-platform replay equivalence
+- Canonical TLER fixture is checked in as hex and tested on Linux/GCC and Windows/MSVC.
+- The fixture covers four ordered commands over ticks 8, 9 and 11, including signed deltas, and verifies final replay state (tick 11, value 23).
+- CI independently verifies golden bytes on each platform, uploads each result, then compares the Linux and Windows output byte-for-byte.
 
-## Post-merge validation
-The main CI workflow already runs on pushes to `main`; a merge therefore triggers the full nine-job matrix. The PR workflow run is not a substitute for that post-merge run. The validation matrix must record the merge-commit run separately.
+## 3. SDL platform integration smoke
+- A platform smoke executable initializes SDL video, creates a hidden window, injects focus-lost/focus-gained events, pumps and drains the event queue, resets the keyboard adapter, and polls it against a valid gameplay actor.
+- CI executes this under the SDL dummy video driver on Linux and on the Windows runner.
+- This tests SDL integration/event lifecycle without physical hardware. It does not claim physical keyboard device coverage or full application rendering.
 
-## Dependency updates
-Dependabot checks GitHub Actions weekly and opens update PRs. CMake FetchContent dependencies (SDL3 and GoogleTest) are pinned to commit hashes in `CMakeLists.txt`; their updates remain reviewed manually because the ecosystem does not provide a dependable automatic CMake FetchContent update path here.
+## 4. SBOM and dependency vulnerability scan
+- A repository script generates SPDX 2.3 inventory for pinned FetchContent Git dependencies and SHA-pinned GitHub Actions references.
+- CI installs OSV-Scanner v2.7.1, scans the SBOM, and uploads the SPDX and JSON report for 90 days.
+- Inventory scope is explicit: pinned direct Git sources and workflow actions; scanner-detected package dependencies may be included if found. It is not a complete transitive binary SBOM for the final executable because SDL3/GoogleTest are not built in this scan job.
 
-## Still requires engineering follow-up
-- A reproducible benchmark harness and baseline across supported compilers/platforms.
-- Cross-platform replay equivalence using canonical fixture files and byte-level comparison (not just same-platform deterministic tests).
-- SDL event/focus integration testing under a virtual display or dedicated platform runner.
-- SBOM generation and vulnerability scanning for the fetched CMake dependencies.
-- Explicitly document callback contracts or provide deferred side-effect/event-outbox APIs if rollback-safe external effects become a requirement.
+## Extended fuzz and dependency updates
+- Weekly/manual fuzzing: 100,000 runs each for TLER and TLES with ASan/UBSan and artifacts.
+- Dependabot weekly Actions updates.
+- CI is configured to run on main pushes and PRs.
 
-These are not marked complete merely because the workflows and notes exist.
+## Remaining limitations
+- Benchmark data are collected but no universal regression threshold is enforced.
+- SDL tests exercise synthetic focus events, not hardware input.
+- SPDX inventory includes pinned Git sources and Actions, not every runtime OS library.
+- CRC32 detects accidental corruption; it does not authenticate hostile files.
+- Directory-entry durability after atomic replace is best-effort.
+- Callback side effects outside World remain non-transactional; use deferred effects/outbox design if needed.

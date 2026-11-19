@@ -6,3 +6,32 @@ include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
 tle_enable_warnings(tle_tests)
 include(GoogleTest)
 gtest_discover_tests(tle_tests DISCOVERY_MODE PRE_TEST PROPERTIES LABELS "unit;headless")
+
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_executable(tle_canonical_recording determinism/canonical_recording.cpp)
+target_link_libraries(tle_canonical_recording PRIVATE tle_recording)
+target_compile_features(tle_canonical_recording PRIVATE cxx_std_20)
+set_target_properties(tle_canonical_recording PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+add_test(NAME canonical_recording_fixture
+    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/determinism/verify_fixture.py
+            $<TARGET_FILE:tle_canonical_recording>
+            ${PROJECT_SOURCE_DIR}/tests/determinism/canonical_recording.hex)
+set_tests_properties(canonical_recording_fixture PROPERTIES LABELS "determinism;cross-platform")
+
+if(TLE_BUILD_GAME)
+    add_executable(tle_sdl_platform_smoke platform/SDLPlatformSmoke.cpp)
+    target_link_libraries(tle_sdl_platform_smoke PRIVATE tle_platform tle_gameplay SDL3::SDL3)
+    target_compile_features(tle_sdl_platform_smoke PRIVATE cxx_std_20)
+    set_target_properties(tle_sdl_platform_smoke PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    tle_enable_warnings(tle_sdl_platform_smoke)
+    add_test(NAME sdl_platform_smoke COMMAND tle_sdl_platform_smoke)
+    set_tests_properties(sdl_platform_smoke PROPERTIES LABELS "integration;platform")
+    if(WIN32)
+        add_custom_command(TARGET tle_sdl_platform_smoke POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:tle_sdl_platform_smoke> $<TARGET_FILE_DIR:tle_sdl_platform_smoke>
+            COMMAND_EXPAND_LISTS VERBATIM)
+    endif()
+    if(UNIX AND NOT APPLE)
+        set_tests_properties(sdl_platform_smoke PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+    endif()
+endif()

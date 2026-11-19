@@ -1,5 +1,6 @@
 #include "tle/gameplay/Echo.hpp"
 #include <algorithm>
+#include <limits>
 #include <utility>
 namespace tle::gameplay{
 recording::RecordingError GameplayRecorder::Start(simulation::SimulationState initial,EntityId actor){if(!actor.IsValid())return recording::RecordingError::InvalidCommand;const auto error=session_.Start(initial);if(error==recording::RecordingError::None)actor_=actor;return error;}
@@ -7,8 +8,89 @@ recording::RecordingError GameplayRecorder::Record(const GameplayCommand&command
 recording::RecordingError GameplayRecorder::Finalize(simulation::Tick finalTick){if(!actor_.IsValid())return recording::RecordingError::InvalidState;return session_.Finalize(finalTick);}
 bool EchoSystem::ValidTape(const recording::RecordingData&t)noexcept{if(recording::Validate(t)!=recording::RecordingError::None)return false;for(const auto&c:t.commands)if(c.command.delta<1||c.command.delta>5)return false;return true;}
 EchoResult EchoSystem::Spawn(World&w,const recording::RecordingData&t,Cell cell){if(!ValidTape(t))return{EchoError::InvalidRecording,{}};if(echoes_.size()>=kMaxEchoes)return{EchoError::Limit,{}};if(t.initialState.GetTick()!=w.Tick())return{EchoError::InvalidRecording,{}};World candidateWorld=w;EchoSystem candidate=*this;EntityDescriptor d{};d.position=cell;d.actor=ActorKind::Echo;d.canInteract=true;d.interactionRange=1;d.collider={true,false,true,2,0xffffffffU};const auto spawn=candidateWorld.Spawn(d);if(spawn.error!=WorldError::None)return{EchoError::WorldFailure,{}};Controller c{};c.actor=spawn.id;c.spawnCell=cell;c.tape=t;if(c.replay.Start(c.tape)!=recording::ReplayError::None){(void)candidateWorld.Destroy(c.actor);return{EchoError::ReplayFailure,{}};}if(c.replay.GetStatus().state==recording::ReplayState::Completed)c.state=EchoState::Completed;candidate.echoes_.push_back(std::move(c));std::sort(candidate.echoes_.begin(),candidate.echoes_.end(),[](const auto&a,const auto&b){return a.actor<b.actor;});const auto it=std::find_if(candidate.echoes_.begin(),candidate.echoes_.end(),[id=spawn.id](const auto&e){return e.actor==id;});if(it!=candidate.echoes_.end()&&it->state==EchoState::Completed){auto*a=candidateWorld.Get(spawn.id);if(a)a->enabled=false;}w=std::move(candidateWorld);*this=std::move(candidate);return{EchoError::None,spawn.id};}
-WorldError EchoSystem::Advance(World&w){World candidateWorld=w;EchoSystem candidate=*this;std::uint64_t order=0x8000000000000000ULL;for(auto&e:candidate.echoes_){if(e.state!=EchoState::Running)continue;if(e.replay.GetStatus().currentTick!=candidateWorld.Tick())return WorldError::InvalidSnapshot;const auto step=e.replay.Advance();if(!step.Succeeded())return WorldError::SystemFailure;const auto tick=step.simulationResult.completedTick;while(e.cursor<e.tape.commands.size()&&e.tape.commands[e.cursor].command.targetTick==tick){const auto action=static_cast<EchoAction>(e.tape.commands[e.cursor].command.delta);GameplayCommand c{};c.targetTick=candidateWorld.Tick()+1;c.order=order++;c.actor=e.actor;c.kind=CommandKind::Interact;switch(action){case EchoAction::MoveNorth:c.kind=CommandKind::Move;c.direction=Direction::North;break;case EchoAction::MoveEast:c.kind=CommandKind::Move;c.direction=Direction::East;break;case EchoAction::MoveSouth:c.kind=CommandKind::Move;c.direction=Direction::South;break;case EchoAction::MoveWest:c.kind=CommandKind::Move;c.direction=Direction::West;break;case EchoAction::Interact:break;default:return WorldError::InvalidCommand;}const auto queued=candidateWorld.Queue(c);if(queued!=WorldError::None)return queued;++e.cursor;}if(e.replay.GetStatus().state==recording::ReplayState::Completed)e.state=EchoState::Completed;}
-const auto result=candidateWorld.Advance();if(!result.Succeeded())return result.error;for(auto&e:candidate.echoes_)if(e.state==EchoState::Completed||e.state==EchoState::Stopped){auto*a=candidateWorld.Get(e.actor);if(a)a->enabled=false;}w=std::move(candidateWorld);*this=std::move(candidate);return WorldError::None;}
+WorldError EchoSystem::Advance(World& world) {
+    if (world.Tick() == std::numeric_limits<std::uint64_t>::max()) return WorldError::TickOverflow;
+    const auto before = world.Snapshot();
+    const auto previousTick = world.Tick();
+    const auto nextTick = previousTick + 1;
+    std::vector<std::size_t> nextCursors(echoes_.size());
+    std::uint64_t order = 0x8000000000000000ULL;
+
+    for (std::size_t index = 0; index < echoes_.size(); ++index) {
+        const auto& echo = echoes_[index];
+        nextCursors[index] = echo.cursor;
+        if (echo.state != EchoState::Running) continue;
+        if (echo.replay.GetStatus().currentTick != previousTick) return WorldError::InvalidSnapshot;
+        while (nextCursors[index] < echo.tape.commands.size() &&
+               echo.tape.commands[nextCursors[index]].command.targetTick == nextTick) {
+            const auto action = static_cast<EchoAction>(echo.tape.commands[nextCursors[index]].command.delta);
+            GameplayCommand command{};
+            command.targetTick = nextTick;
+            command.order = order++;
+            command.actor = echo.actor;
+            command.kind = CommandKind::Interact;
+            switch (action) {
+                case EchoAction::MoveNorth: command.kind = CommandKind::Move; command.direction = Direction::North; break;
+                case EchoAction::MoveEast: command.kind = CommandKind::Move; command.direction = Direction::East; break;
+                case EchoAction::MoveSouth: command.kind = CommandKind::Move; command.direction = Direction::South; break;
+                case EchoAction::MoveWest: command.kind = CommandKind::Move; command.direction = Direction::West; break;
+                case EchoAction::Interact: break;
+                default: return WorldError::InvalidCommand;
+            }
+            const auto queued = world.Queue(command);
+            if (queued != WorldError::None) {
+                (void)world.Restore(before);
+                return queued;
+            }
+            ++nextCursors[index];
+        }
+        if (nextCursors[index] < echo.tape.commands.size() &&
+            echo.tape.commands[nextCursors[index]].command.targetTick < nextTick) {
+            (void)world.Restore(before);
+            return WorldError::InvalidSnapshot;
+        }
+    }
+
+    const auto worldStep = world.Advance();
+    if (!worldStep.Succeeded()) {
+        (void)world.Restore(before);
+        return worldStep.error;
+    }
+    const auto rollback = [&]() {
+        if (world.Restore(before) != WorldError::None) return false;
+        for (auto& echo : echoes_) {
+            if (echo.state != EchoState::Running) continue;
+            if (echo.replay.Reset() != recording::ReplayError::None) return false;
+            while (echo.replay.GetStatus().currentTick < previousTick)
+                if (!echo.replay.Advance().Succeeded()) return false;
+        }
+        return true;
+    };
+
+    for (std::size_t index = 0; index < echoes_.size(); ++index) {
+        auto& echo = echoes_[index];
+        if (echo.state != EchoState::Running) continue;
+        const auto expectedCommands = nextCursors[index] - echo.cursor;
+        const auto replayStep = echo.replay.Advance();
+        if (!replayStep.Succeeded() || replayStep.simulationResult.completedTick != nextTick ||
+            replayStep.simulationResult.appliedCommands != expectedCommands) {
+            (void)rollback();
+            return WorldError::SystemFailure;
+        }
+    }
+    for (std::size_t index = 0; index < echoes_.size(); ++index) {
+        auto& echo = echoes_[index];
+        if (echo.state != EchoState::Running) continue;
+        echo.cursor = nextCursors[index];
+        if (echo.replay.GetStatus().state == recording::ReplayState::Completed)
+            echo.state = EchoState::Completed;
+        if (echo.state == EchoState::Completed || echo.state == EchoState::Stopped) {
+            auto* actor = world.Get(echo.actor);
+            if (actor) actor->enabled = false;
+        }
+    }
+    return WorldError::None;
+}
 EchoError EchoSystem::Stop(World&w,EntityId id)noexcept{auto it=std::find_if(echoes_.begin(),echoes_.end(),[id](const auto&e){return e.actor==id;});if(it==echoes_.end()||it->state!=EchoState::Running)return EchoError::InvalidState;auto*a=w.Get(id);if(!a)return EchoError::InvalidSnapshot;if(it->replay.Stop()!=recording::ReplayError::None)return EchoError::ReplayFailure;it->state=EchoState::Stopped;a->enabled=false;return EchoError::None;}
 EchoError EchoSystem::Reset(World&w,EntityId id){auto it=std::find_if(echoes_.begin(),echoes_.end(),[id](const auto&e){return e.actor==id;});if(it==echoes_.end()||w.Tick()!=it->tape.initialState.GetTick())return EchoError::InvalidState;auto*a=w.Get(id);if(!a)return EchoError::InvalidSnapshot;if(it->replay.Reset()!=recording::ReplayError::None)return EchoError::ReplayFailure;it->cursor=0;a->position=it->spawnCell;it->state=it->replay.GetStatus().state==recording::ReplayState::Completed?EchoState::Completed:EchoState::Running;a->enabled=it->state==EchoState::Running;return EchoError::None;}
 std::vector<EchoSnapshot>EchoSystem::Snapshot()const{std::vector<EchoSnapshot>v;v.reserve(echoes_.size());for(const auto&e:echoes_)v.push_back({e.actor,e.spawnCell,e.tape,e.replay.GetStatus().currentTick,e.cursor,e.state});return v;}

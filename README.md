@@ -18,6 +18,7 @@ Dependencies are fetched from upstream Git repositories using full commit hashes
 
     engine/
       core/       Platform-independent C++ types and utilities
+      simulation/ Deterministic ticks, state and scheduled transitions
       platform/   SDL3 lifecycle, window, events and demonstration rendering
     game/
       src/        TRACELOOM executable entry point
@@ -37,9 +38,10 @@ The current build graph is intentionally small:
 
     traceloom_game -> tle_platform -> tle_core
           |                |
+          +-> tle_simulation -> tle_core
           +-------------- SDL3
 
-    tle_tests -> tle_core + GoogleTest
+    tle_tests -> tle_core + tle_simulation + GoogleTest
 
 The engine never depends on game-specific code. Public platform headers do not expose SDL types. The executable links SDL3 for its native entry-point bootstrap; the runtime windowing, events and drawing remain encapsulated in tle_platform. A separate renderer library is intentionally deferred until it has an independent responsibility.
 
@@ -147,15 +149,15 @@ TRACELOOM itself is distributed under the repository's MIT license (LICENSE). Ea
 
 ## Current scope and next work
 
-**Implemented in this foundation:**
+**Implemented so far:**
 - C++20 and CMake build structure;
 - pinned SDL3 and GoogleTest source dependencies;
 - SDL initialization, RAII resource lifetime, event handling and basic 2D drawing;
-- platform-independent core utility and headless tests;
+- platform-independent core and deterministic simulation with headless tests;
 - Windows/Linux CI build and test workflow.
 
 **Explicitly out of scope:**
-- deterministic simulation and tick scheduling;
+
 - command recording and echo playback;
 - entities, collisions, puzzle mechanics and levels;
 - persistence, editor tooling and Android packaging.

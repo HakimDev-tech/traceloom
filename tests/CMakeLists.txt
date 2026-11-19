@@ -1,10 +1,12 @@
 add_executable(tle_tests
     unit/Extent2DTests.cpp
+    unit/SimulationTests.cpp
 )
 
 target_link_libraries(tle_tests
     PRIVATE
         tle_core
+        tle_simulation
         GTest::gtest_main
 )
 
@@ -21,5 +23,5 @@ tle_enable_warnings(tle_tests)
 include(GoogleTest)
 gtest_discover_tests(tle_tests
     DISCOVERY_MODE PRE_TEST
-    PROPERTIES LABELS "unit;core"
+    PROPERTIES LABELS "unit;headless"
 )

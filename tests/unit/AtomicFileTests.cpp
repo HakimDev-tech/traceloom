@@ -72,10 +72,12 @@ TEST(AtomicFile, FailedCommitPreservesExistingFile) {
     std::error_code ec;
     std::filesystem::permissions(parentDir, std::filesystem::perms::owner_read |
         std::filesystem::perms::owner_exec, std::filesystem::perm_options::replace, ec);
-    if (ec) std::filesystem::remove_all(directory, ec);
+    if (ec) {
+        std::filesystem::remove_all(directory, ec);
         GTEST_SKIP() << "Cannot restrict test-directory permissions in this environment";
+    }
     const auto result = AtomicWriteFile(path, replacement);
-    std::filesystem::permissions(directory, originalPermissions, std::filesystem::perm_options::replace, ec);
+    std::filesystem::permissions(parentDir, originalPermissions, std::filesystem::perm_options::replace, ec);
     ASSERT_FALSE(ec);
     if (result == AtomicFileError::None) {
         EXPECT_EQ(Read(path), replacement);

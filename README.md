@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a 2D puzzle game built on TLE (TRACELOOM Engine), a lightweight C++ engine using SDL3.
 
-> **Development status:** Chantiers 1–2 are implemented on the current feature branch: technical foundation and deterministic simulation kernel. The simulation is headless and intentionally contains no gameplay, recording/replay, echoes, levels, or Android application.
+> **Development status:** Chantiers 1–3 are implemented: foundation, deterministic simulation, and a headless Recording & Replay subsystem. Gameplay, Echoes, levels, and Android remain out of scope.
 
 ## Technology
 
@@ -19,6 +19,7 @@ Dependencies are fetched from upstream Git repositories using full commit hashes
     engine/
       core/       Platform-independent C++ types and utilities
       simulation/ Deterministic ticks, state and scheduled transitions
+      recording/  Recording data, persistence and deterministic replay
       platform/   SDL3 lifecycle, window, events and demonstration rendering
     game/
       src/        TRACELOOM executable entry point
@@ -38,9 +39,10 @@ The current build graph is intentionally small:
 
     traceloom_game -> tle_platform -> tle_core
     traceloom_game -> tle_simulation -> tle_core
+    tle_recording -> tle_simulation
     traceloom_game -> SDL3 (bootstrap)
 
-    tle_tests -> tle_core + tle_simulation + GoogleTest
+    tle_tests -> tle_core + tle_simulation + tle_recording + GoogleTest
 
 The engine never depends on game-specific code. Public platform headers do not expose SDL types. The executable links SDL3 for its native entry-point bootstrap; the runtime windowing, events and drawing remain encapsulated in tle_platform. A separate renderer library is intentionally deferred until it has an independent responsibility.
 
@@ -111,7 +113,7 @@ For build instructions, see docs/engine/BUILDING.md. Coding, formatting and cont
 
 ## Tests
 
-The GoogleTest suite validates the core extent type and the simulation kernel:
+The GoogleTest suite validates the core extent type, simulation kernel and recording/replay subsystem:
 
 - zero/default dimensions are rejected;
 - positive dimensions are accepted;
@@ -120,7 +122,9 @@ The GoogleTest suite validates the core extent type and the simulation kernel:
 - logical tick progression, scheduled commands and stable ordering;
 - command validation, cancellation and future scheduling;
 - positive/negative overflow and atomic rollback;
-- deterministic results across independent 10,000-tick runs and insertion permutations.
+- deterministic results across independent 10,000-tick runs and insertion permutations;
+- recording lifecycle, command canonicalization, format round trips, CRC and malformed-input rejection;
+- replay progression, status/cursor, reset, tick-by-tick equivalence and simulation error propagation.
 
 The tests do not initialize SDL or require a display. For a core-only build that does not even fetch or configure SDL3:
 
@@ -135,9 +139,10 @@ The regular Debug/Release presets also run the tests alongside the application b
 The .github/workflows/ci.yml workflow runs on pull requests and pushes to main. It builds and tests:
 
 - Windows Server 2022 hosted runner with Visual Studio 2022 / MSVC;
-- Ubuntu 24.04 hosted runner with Ninja / GCC.
+- Ubuntu 24.04 hosted runner with Ninja / GCC;
+- headless Ubuntu engine job that builds and tests core, simulation and recording/replay without SDL3.
 
-The Linux job installs SDL3's X11 development prerequisites before configuring SDL. The workflow has read-only repository contents permission and pins actions/checkout to a full commit SHA. The graphical application is compiled but not launched in CI because hosted runners do not guarantee an interactive desktop session.
+The full Linux job installs SDL3's X11 development prerequisites before configuring SDL. The workflow has read-only repository contents permission and pins actions/checkout to a full commit SHA. The graphical application is compiled but not launched in CI because hosted runners do not guarantee an interactive desktop session.
 
 ## Dependency and license notes
 
@@ -156,13 +161,13 @@ TRACELOOM itself is distributed under the repository's MIT license (LICENSE). Ea
 - C++20 and CMake build structure;
 - pinned SDL3 and GoogleTest source dependencies;
 - SDL initialization, RAII resource lifetime, event handling and basic 2D drawing;
-- platform-independent core and deterministic simulation with headless tests;
+- platform-independent core, deterministic simulation, recording/replay and headless tests;
 - Windows/Linux CI build and test workflow.
 
 **Explicitly out of scope:**
 
-- command recording and echo playback;
+- player commands, Echo entities and gameplay;
 - entities, collisions, puzzle mechanics and levels;
-- persistence, editor tooling and Android packaging.
+- level persistence, editor tooling and Android packaging.
 
 Android is a future target, not a currently supported build configuration.

@@ -1,12 +1,14 @@
 add_executable(tle_tests
     unit/Extent2DTests.cpp
     unit/SimulationTests.cpp
+    unit/RecordingTests.cpp
 )
 
 target_link_libraries(tle_tests
     PRIVATE
         tle_core
         tle_simulation
+        tle_recording
         GTest::gtest_main
 )
 

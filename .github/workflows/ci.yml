@@ -57,16 +57,16 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
-  headless-simulation:
-    name: Headless simulation / Ubuntu GCC
+  headless-engine:
+    name: Headless engine / Ubuntu GCC
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - name: Configure headless targets
+      - name: Configure headless targets (no SDL3)
         run: cmake --preset core-tests
-      - name: Build core and simulation tests
+      - name: Build core, simulation, recording and replay
         run: cmake --build --preset core-tests --parallel 2
-      - name: Run headless tests
+      - name: Run headless engine tests
         run: ctest --preset core-tests

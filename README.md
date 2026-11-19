@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a 2D puzzle game built on TLE (TRACELOOM Engine), a lightweight C++ engine using SDL3.
 
-> **Development status:** Foundation & Build System (Chantier 1). The repository currently contains the C++20 build foundation, a minimal SDL3 window/render loop, and headless unit tests. No gameplay, echo recording, deterministic simulation, levels, or Android application has been implemented yet.
+> **Development status:** Chantiers 1–2 are implemented on the current feature branch: technical foundation and deterministic simulation kernel. The simulation is headless and intentionally contains no gameplay, recording/replay, echoes, levels, or Android application.
 
 ## Technology
 
@@ -18,6 +18,7 @@ Dependencies are fetched from upstream Git repositories using full commit hashes
 
     engine/
       core/       Platform-independent C++ types and utilities
+      simulation/ Deterministic ticks, state and scheduled transitions
       platform/   SDL3 lifecycle, window, events and demonstration rendering
     game/
       src/        TRACELOOM executable entry point
@@ -36,10 +37,10 @@ Dependencies are fetched from upstream Git repositories using full commit hashes
 The current build graph is intentionally small:
 
     traceloom_game -> tle_platform -> tle_core
-          |                |
-          +-------------- SDL3
+    traceloom_game -> tle_simulation -> tle_core
+    traceloom_game -> SDL3 (bootstrap)
 
-    tle_tests -> tle_core + GoogleTest
+    tle_tests -> tle_core + tle_simulation + GoogleTest
 
 The engine never depends on game-specific code. Public platform headers do not expose SDL types. The executable links SDL3 for its native entry-point bootstrap; the runtime windowing, events and drawing remain encapsulated in tle_platform. A separate renderer library is intentionally deferred until it has an independent responsibility.
 
@@ -110,12 +111,16 @@ For build instructions, see docs/engine/BUILDING.md. Coding, formatting and cont
 
 ## Tests
 
-The GoogleTest suite currently validates tle::core::Extent2D:
+The GoogleTest suite validates the core extent type and the simulation kernel:
 
 - zero/default dimensions are rejected;
 - positive dimensions are accepted;
 - area is computed correctly;
-- the area calculation safely covers the full uint32_t dimension range.
+- the area calculation safely covers the full uint32_t dimension range;
+- logical tick progression, scheduled commands and stable ordering;
+- command validation, cancellation and future scheduling;
+- positive/negative overflow and atomic rollback;
+- deterministic results across independent 10,000-tick runs and insertion permutations.
 
 The tests do not initialize SDL or require a display. For a core-only build that does not even fetch or configure SDL3:
 
@@ -147,15 +152,15 @@ TRACELOOM itself is distributed under the repository's MIT license (LICENSE). Ea
 
 ## Current scope and next work
 
-**Implemented in this foundation:**
+**Implemented so far:**
 - C++20 and CMake build structure;
 - pinned SDL3 and GoogleTest source dependencies;
 - SDL initialization, RAII resource lifetime, event handling and basic 2D drawing;
-- platform-independent core utility and headless tests;
+- platform-independent core and deterministic simulation with headless tests;
 - Windows/Linux CI build and test workflow.
 
 **Explicitly out of scope:**
-- deterministic simulation and tick scheduling;
+
 - command recording and echo playback;
 - entities, collisions, puzzle mechanics and levels;
 - persistence, editor tooling and Android packaging.

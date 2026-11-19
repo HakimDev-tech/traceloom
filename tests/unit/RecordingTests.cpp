@@ -149,6 +149,35 @@ TEST(Replay, StopResetRestart){
 }
 TEST(Replay, StartWhileRunningRejected){Replay p;ASSERT_EQ(p.Start(MakeRecording()),ReplayError::None);EXPECT_EQ(p.Start(MakeRecording()),ReplayError::InvalidState);}
 TEST(Replay, InvalidRecordingRejected){Replay p;auto r=MakeRecording();r.commands[0].command.delta=0;EXPECT_EQ(p.Start(r),ReplayError::InvalidRecording);EXPECT_EQ(p.GetStatus().state,ReplayState::Failed);}
+TEST(Codec, RejectsSerializedNonCanonicalCommandOrder){
+    std::vector<std::uint8_t> bytes;ASSERT_EQ(Serialize(MakeRecording(),bytes),RecordingError::None);
+    constexpr std::size_t recordStart=36,recordSize=28;
+    for(std::size_t i=0;i<recordSize;++i)std::swap(bytes[recordStart+i],bytes[recordStart+recordSize+i]);
+    RewriteCrc(bytes);RecordingData decoded{};EXPECT_EQ(Deserialize(bytes,decoded),RecordingError::InvalidRecording);
+}
+TEST(Determinism, CapturedLiveSimulationReplaysIdenticalIntermediateStates){
+    simulation::Simulation live{simulation::SimulationState{0,-7}};
+    RecordingSession session;ASSERT_EQ(session.Start(live.GetState()),RecordingError::None);
+    const simulation::ValueDeltaCommand commands[]={{1,2,4},{2,1,5},{2,2,-3},{4,1,-8}};
+    for(const auto& command:commands){
+        ASSERT_EQ(live.Schedule(command),simulation::SimulationError::None);
+        ASSERT_EQ(session.Record(command,live.GetState().GetTick()),RecordingError::None);
+    }
+    std::vector<simulation::SimulationState> expected{live.GetState()};
+    for(simulation::Tick tick=1;tick<=4;++tick){ASSERT_TRUE(live.Advance().Succeeded());expected.push_back(live.GetState());}
+    ASSERT_EQ(session.Finalize(4),RecordingError::None);const auto* data=session.GetRecording();ASSERT_NE(data,nullptr);
+    Replay replay;ASSERT_EQ(replay.Start(*data),ReplayError::None);
+    for(std::size_t i=1;i<expected.size();++i){ASSERT_TRUE(replay.Advance().Succeeded());EXPECT_EQ(replay.GetSimulationState(),expected[i]);}
+    EXPECT_EQ(replay.GetStatus().state,ReplayState::Completed);
+}
+TEST(Replay, SimulationOverflowFailsWithoutMutation){
+    RecordingData r{};r.initialState=simulation::SimulationState{0,std::numeric_limits<std::int64_t>::max()};
+    r.finalTick=1;r.commands={RecordedCommand{{1,1,1}}};
+    Replay replay;ASSERT_EQ(replay.Start(r),ReplayError::None);const auto before=replay.GetSimulationState();
+    const auto step=replay.Advance();EXPECT_EQ(step.error,ReplayError::SimulationFailure);
+    EXPECT_EQ(step.simulationResult.error,simulation::SimulationError::ValueOverflow);
+    EXPECT_EQ(replay.GetSimulationState(),before);EXPECT_EQ(replay.GetStatus().state,ReplayState::Failed);
+}
 TEST(Determinism, RepeatedRunAndResetProduceSameTickStates){
     const auto r=MakeRecording();Replay a,b;ASSERT_EQ(a.Start(r),ReplayError::None);ASSERT_EQ(b.Start(r),ReplayError::None);
     while(a.GetStatus().state==ReplayState::Running){auto ar=a.Advance(),br=b.Advance();ASSERT_TRUE(ar.Succeeded());ASSERT_TRUE(br.Succeeded());EXPECT_EQ(ar.simulationResult,br.simulationResult);EXPECT_EQ(a.GetSimulationState(),b.GetSimulationState());}

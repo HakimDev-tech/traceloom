@@ -8,7 +8,7 @@ include(GoogleTest)
 gtest_discover_tests(tle_tests DISCOVERY_MODE PRE_TEST PROPERTIES LABELS "unit;headless")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
-add_executable(tle_canonical_recording tests/determinism/canonical_recording.cpp)
+add_executable(tle_canonical_recording determinism/canonical_recording.cpp)
 target_link_libraries(tle_canonical_recording PRIVATE tle_recording)
 target_compile_features(tle_canonical_recording PRIVATE cxx_std_20)
 set_target_properties(tle_canonical_recording PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
@@ -19,7 +19,7 @@ add_test(NAME canonical_recording_fixture
 set_tests_properties(canonical_recording_fixture PROPERTIES LABELS "determinism;cross-platform")
 
 if(TLE_BUILD_GAME)
-    add_executable(tle_sdl_platform_smoke tests/platform/SDLPlatformSmoke.cpp)
+    add_executable(tle_sdl_platform_smoke platform/SDLPlatformSmoke.cpp)
     target_link_libraries(tle_sdl_platform_smoke PRIVATE tle_platform tle_gameplay SDL3::SDL3)
     target_compile_features(tle_sdl_platform_smoke PRIVATE cxx_std_20)
     set_target_properties(tle_sdl_platform_smoke PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)

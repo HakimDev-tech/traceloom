@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
- > **Development status:** Chantiers 1–5 establish the C++20 foundation, deterministic simulation, Recording & Replay, reusable Game Systems and a validated quality/hardening baseline. TRACELOOM is still an engine/game prototype—not a production-ready game. Remaining work includes typed gameplay recording, production rendering/UI, final puzzle content, platform input testing, long fuzzing and performance baselines.
+> **Development status:** Chantiers 1–5 establish the C++20 foundation, deterministic simulation, Recording & Replay, reusable Game Systems and a validated quality/hardening baseline. TRACELOOM is still an engine/game prototype—not a production-ready game. Remaining work includes typed gameplay recording, production rendering/UI, final puzzle content, platform input testing, long fuzzing and performance baselines.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022

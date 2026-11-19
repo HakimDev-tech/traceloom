@@ -34,7 +34,7 @@ jobs:
         run: ./build/fuzz/tests/fuzz/tle_fuzz_save build/fuzz/corpus-tles -runs=100000 -max_len=1048576 -timeout=10 -artifact_prefix=build/fuzz/artifacts-tles/
       - name: Upload fuzz artifacts and corpora
         if: always()
-        uses: actions/upload-artifact@ea8dadc4e0e3b5b8f1f4c8d1a3c0d7e7c4b0b6a7 # placeholder-pinned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extended-fuzz-artifacts
           path: |

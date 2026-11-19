@@ -84,6 +84,13 @@ TEST(SaveCodec, RejectsBlockedEchoResetLocation) {
     data.world.blockedCells.push_back(data.echoes[0].spawnCell);
     EXPECT_EQ(ValidateSave(data), SaveError::InvalidSnapshot);
 }
+TEST(SaveCodec, RejectsSolidColliderAtEchoResetLocation) {
+    auto data = MakeData(); ASSERT_EQ(data.echoes.size(), 1U);
+    World world{5,3}; ASSERT_EQ(world.Restore(data.world),WorldError::None);
+    EntityDescriptor solid{};solid.position=data.echoes[0].spawnCell;solid.collider={true,true,false,1,2};
+    ASSERT_TRUE(world.Spawn(solid).id.IsValid());data.world=world.Snapshot();
+    EXPECT_EQ(ValidateSave(data),SaveError::InvalidSnapshot);
+}
 TEST(SaveCodec, InvalidEntityGenerationIsRejected) {
     auto data = MakeData(); data.world.slots[0].generation = 7; std::vector<std::uint8_t> b;
     EXPECT_EQ(SerializeSave(data, b), SaveError::InvalidSnapshot);

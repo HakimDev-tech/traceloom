@@ -36,7 +36,7 @@ public:
  [[nodiscard]] SpawnResult Spawn(const EntityDescriptor&);[[nodiscard]] WorldError Destroy(EntityId);[[nodiscard]] Entity* Get(EntityId)noexcept;[[nodiscard]] const Entity* Get(EntityId)const noexcept;[[nodiscard]] std::vector<EntityId> Entities()const;
  [[nodiscard]] WorldError SetBlocked(Cell,bool);[[nodiscard]] bool IsBlocked(Cell)const noexcept;[[nodiscard]] bool CanOccupy(Cell,EntityId ignore={})const noexcept;[[nodiscard]] std::vector<CollisionResult> QueryCollisions(Cell,EntityId ignore={})const;
  [[nodiscard]] WorldError Queue(const GameplayCommand&);[[nodiscard]] AdvanceResult Advance();[[nodiscard]] WorldError RegisterSystem(SystemDescriptor);
- [[nodiscard]] WorldSnapshot Snapshot()const;[[nodiscard]] WorldError Restore(const WorldSnapshot&);void Reset()noexcept;
+ [[nodiscard]] WorldSnapshot Snapshot()const;[[nodiscard]] WorldError Restore(const WorldSnapshot&);void Reset();
 private:
  struct Slot final{std::uint32_t generation{1};bool alive{false};Entity entity{};};
  [[nodiscard]] bool InBounds(Cell)const noexcept;[[nodiscard]] bool OccupiedBySolid(Cell,EntityId)const noexcept;[[nodiscard]] WorldError AdvanceImpl(AdvanceResult&);[[nodiscard]] WorldError Execute(const GameplayCommand&);[[nodiscard]] WorldError Interact(EntityId,EntityId);void UpdateMechanisms()noexcept;[[nodiscard]] bool IsActorAt(Cell)const noexcept;

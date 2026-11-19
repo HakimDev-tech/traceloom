@@ -182,7 +182,10 @@ TEST(Determinism, RepeatedRunAndResetProduceSameTickStates){
     const auto r=MakeRecording();Replay a,b;ASSERT_EQ(a.Start(r),ReplayError::None);ASSERT_EQ(b.Start(r),ReplayError::None);
     while(a.GetStatus().state==ReplayState::Running){auto ar=a.Advance(),br=b.Advance();ASSERT_TRUE(ar.Succeeded());ASSERT_TRUE(br.Succeeded());EXPECT_EQ(ar.simulationResult,br.simulationResult);EXPECT_EQ(a.GetSimulationState(),b.GetSimulationState());}
     const auto final=a.GetSimulationState();ASSERT_EQ(a.Reset(),ReplayError::None);
-    while(a.GetStatus().state==ReplayState::Running)ASSERT_TRUE(a.Advance().Succeeded());EXPECT_EQ(a.GetSimulationState(),final);
+    while(a.GetStatus().state==ReplayState::Running) {
+        ASSERT_TRUE(a.Advance().Succeeded());
+    }
+    EXPECT_EQ(a.GetSimulationState(),final);
 }
 TEST(Replay, NoCommandTicksStillAdvanceToFinal){
     RecordingData r{};r.initialState=simulation::SimulationState{2,5};r.finalTick=5;Replay p;ASSERT_EQ(p.Start(r),ReplayError::None);

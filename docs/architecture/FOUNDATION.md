@@ -1,50 +1,39 @@
-# TLE — Architecture de fondation
+# TLE Architecture — Chantiers 1–4
+## Targets and boundaries
+| Target | Responsibility | Dependencies |
+|---|---|---|
+| tle_core | platform-independent primitives | standard library |
+| tle_simulation | deterministic tick kernel | tle_core |
+| tle_recording | TLER recording, validation, replay | tle_simulation |
+| tle_gameplay | World, entities, grid collision, mechanisms, levels, Echo and saves | tle_recording |
+| tle_input | logical mapping and gameplay command conversion | tle_gameplay |
+| tle_platform | SDL3 application and keyboard adapter | tle_core, tle_input, SDL3 |
+| traceloom_game | executable composition | tle_platform, gameplay, input, simulation, SDL3 |
+| tle_tests | headless unit/integration tests | engine targets, GoogleTest |
 
-## Objectif
+Gameplay, simulation, recording, input mapping and save codecs remain SDL-free. SDL adapter is isolated to platform.
 
-TLE est un runtime C++ léger dédié à TRACELOOM. La fondation sépare les types noyau, la simulation déterministe, l'enregistrement/rejeu, et les adaptateurs SDL.
+## Graph
+```
+tle_core <- tle_simulation <- tle_recording <- tle_gameplay <- tle_input <- tle_platform
+                                                                    \
+                                                                     -> traceloom_game
+```
+The executable also links the simulation target for its foundational kernel. No engine target depends on game content.
 
-## Targets et frontières
+## Gameplay
+Bounded grid, generation-safe handles, stable iteration, tick/order commands, occupancy collision, interaction mechanisms, deterministic system callbacks, level initialization, Echo timeline adapter and TLES persistence. Not a general ECS or continuous physics engine.
 
-| Target | Responsabilité | Dépendances |
-| --- | --- | --- |
-| tle_core | Types et utilitaires C++ indépendants de toute plateforme | Bibliothèque standard |
-| tle_simulation | Tick logique, état, commandes et transitions déterministes | tle_core |
-| tle_recording | Capturer des commandes de simulation, format de fichier et replay contrôlé | tle_simulation |
-| tle_platform | Cycle de vie SDL3, fenêtre, événements et rendu de démonstration | tle_core, SDL3 |
-| traceloom_game | Point d'entrée et composition de l'application | tle_platform, tle_simulation, SDL3 (bootstrap) |
-| tle_tests | Tests unitaires headless | tle_core, tle_simulation, tle_recording, GoogleTest |
+## Ticks and schedule
+World advances one logical tick per Advance. Commands execute by order key. Mechanisms update between phases; callback order is stable. No wall-clock delta affects the state transition. Callback external side effects are prohibited.
 
-Les dépendances sont unidirectionnelles. Le recording ne dépend ni du jeu, ni de SDL, ni du temps réel. Il exécute les commandes par l'API de simulation existante, pas par une seconde implémentation.
+## Echo
+Uses existing recording::Replay as timeline. Current TLER v1 only records ValueDeltaCommand; Echo maps restricted codes 1–5 into gameplay commands. Compatibility adapter documented for replacement by typed action recording.
 
-## Graphe
+## Save
+TLES v1 explicit LE snapshots with nested TLER tapes, CRC and validation. System callbacks, platform input, renderer and external state omitted.
 
-    traceloom_game -> tle_platform -> tle_core
-    traceloom_game -> tle_simulation -> tle_core
-    tle_recording -> tle_simulation
-    tle_tests -> tle_core + tle_simulation + tle_recording + GoogleTest
+## Platform
+Application initializes SDL and resources via RAII. Keyboard adapter maps SDL physical state to pure input vocabulary. Demo runs a headless World tick and input scheduling while retaining foundation rendering; no gameplay entity renderer yet.
 
-## Simulation
-
-Le tick compte les transitions logiques terminées. Advance traite les commandes ciblant le tick suivant selon leur ordre et commit l'état atomiquement. La donnée entière de démonstration n'est pas du gameplay. Voir docs/engine/SIMULATION.md.
-
-## Recording & Replay
-
-tle_recording contient le cycle de capture, validation, format TLER version 1, persistance et contrôleur de replay. Il est SDL-free et utilise tle_simulation. Voir docs/engine/RECORDING_REPLAY.md.
-
-## Cycle de vie plateforme
-
-Application::Run() initialise SDL, puis crée la fenêtre et le renderer dans des pointeurs RAII. L'ordre de destruction est inverse de l'ordre de création. La boucle attend un événement, traite et dessine. Elle n'est pas reliée au recording ou au kernel de simulation.
-
-## Portabilité
-
-Le noyau, simulation et recording sont C++20 indépendants de l'OS. SDL3 reste encapsulé dans tle_platform. Android n'est pas configuré à ce stade.
-
-## Principes
-
-- C++20 strict, sans extensions.
-- Dépendances externes épinglées.
-- Targets et propriétés CMake locales.
-- RAII et validation explicite.
-- Tests sans initialisation SDL ni fenêtre.
-- Aucun gameplay, entité, collision, puzzle ou niveau dans ces modules.
+See engine docs and ADR 0006–0008.

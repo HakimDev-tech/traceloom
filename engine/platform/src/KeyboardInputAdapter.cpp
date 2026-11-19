@@ -1,0 +1,7 @@
+#include "tle/platform/KeyboardInputAdapter.hpp"
+#include <SDL3/SDL.h>
+#include <array>
+namespace tle::platform{
+KeyboardInputAdapter::KeyboardInputAdapter(){constexpr input::Mapping map[]{{input::PhysicalKey::W,input::Action::MoveNorth},{input::PhysicalKey::D,input::Action::MoveEast},{input::PhysicalKey::S,input::Action::MoveSouth},{input::PhysicalKey::A,input::Action::MoveWest},{input::PhysicalKey::E,input::Action::Interact}};(void)mapper_.SetMappings(map);}
+KeyboardPollResult KeyboardInputAdapter::Poll(gameplay::World&w,gameplay::EntityId actor,std::uint64_t tick,std::uint64_t order){SDL_PumpEvents();int count=0;const bool*state=SDL_GetKeyboardState(&count);std::array<input::PhysicalKey,5>keys{};std::size_t used=0;const auto add=[&](SDL_Scancode code,input::PhysicalKey key){const int index=static_cast<int>(code);if(state&&index>=0&&index<count&&state[index])keys[used++]=key;};add(SDL_SCANCODE_W,input::PhysicalKey::W);add(SDL_SCANCODE_D,input::PhysicalKey::D);add(SDL_SCANCODE_S,input::PhysicalKey::S);add(SDL_SCANCODE_A,input::PhysicalKey::A);add(SDL_SCANCODE_E,input::PhysicalKey::E);const auto frame=mapper_.Update(std::span<const input::PhysicalKey>{keys.data(),used});const auto cmds=mapper_.Commands(frame,actor,tick,order);KeyboardPollResult result{};for(const auto&cmd:cmds){const auto error=w.Queue(cmd);if(error!=gameplay::WorldError::None){result.worldError=error;return result;}++result.queued;}return result;}
+}

@@ -1,21 +1,17 @@
 name: Build and test
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-
 permissions:
   contents: read
-
 concurrency:
-  group: traceloom-ci-${{ github.ref }}
+  group: traceloom-ci-\${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build-and-test:
-    name: ${{ matrix.name }}
+    name: \${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,47 +22,38 @@ jobs:
           - name: Ubuntu 24.04 / GCC
             os: ubuntu-24.04
             preset: debug
-    runs-on: ${{ matrix.os }}
+    runs-on: \${{ matrix.os }}
     timeout-minutes: 35
-
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
       - name: Install SDL3 Linux window-system build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
-            libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
-
+          sudo apt-get install --yes --no-install-recommends libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
       - name: Show toolchain versions
         shell: bash
         run: |
           cmake --version
           c++ --version || true
           if command -v cl >/dev/null 2>&1; then cl; fi
-
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
-
+        run: cmake --preset \${{ matrix.preset }}
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }} --parallel 2
-
+        run: cmake --build --preset \${{ matrix.preset }} --parallel 2
       - name: Test
-        run: ctest --preset ${{ matrix.preset }}
-
+        run: ctest --preset \${{ matrix.preset }}
   headless-engine:
-    name: Headless engine / Ubuntu GCC
+    name: Headless gameplay engine / Ubuntu GCC
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Configure headless targets (no SDL3)
         run: cmake --preset core-tests
-      - name: Build core, simulation, recording and replay
+      - name: Build all headless engine modules
         run: cmake --build --preset core-tests --parallel 2
-      - name: Run headless engine tests
+      - name: Run headless engine and gameplay tests
         run: ctest --preset core-tests

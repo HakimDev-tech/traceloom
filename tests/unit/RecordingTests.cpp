@@ -135,6 +135,14 @@ TEST(File, FailedReplacementPreservesDirectoryTarget) {
     std::ifstream file(sentinel); std::string value; file >> value; EXPECT_EQ(value, "keep");
     std::filesystem::remove_all(path, ec);
 }
+TEST(File, OversizedFileIsRejectedBeforeParsing) {
+    const auto path = std::filesystem::temp_directory_path() / "traceloom_recording_oversize.tler";
+    std::vector<std::uint8_t> oversized(kMaxFileSize + 1U);
+    { std::ofstream file(path, std::ios::binary); ASSERT_TRUE(file); file.write(reinterpret_cast<const char*>(oversized.data()), static_cast<std::streamsize>(oversized.size())); ASSERT_TRUE(file); }
+    RecordingData output = MakeRecording();
+    EXPECT_EQ(LoadFile(path, output), RecordingError::ResourceLimit);
+    std::error_code ec; std::filesystem::remove(path, ec);
+}
 TEST(File, MissingFileError){RecordingData out{};EXPECT_EQ(LoadFile(std::filesystem::temp_directory_path()/"tle_missing_recording.tler",out),RecordingError::FileIo);}
 TEST(Replay, InitializesFromCapturedState){
     Replay p;ASSERT_EQ(p.Start(MakeRecording()),ReplayError::None);const auto st=p.GetStatus();

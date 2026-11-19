@@ -353,15 +353,21 @@ SaveError SaveFile(const SaveData& save, const std::filesystem::path& path) {
         ? SaveError::None : SaveError::FileIo;
 }
 SaveError LoadFile(const std::filesystem::path& path, SaveData& output) {
-    std::error_code ec;
-    const auto size = std::filesystem::file_size(path, ec);
-    if (ec) return SaveError::FileIo;
-    if (size > kMaxSaveSize) return SaveError::ResourceLimit;
-    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
     std::ifstream file(path, std::ios::binary);
     if (!file) return SaveError::FileIo;
+    file.seekg(0, std::ios::end);
+    const auto end = file.tellg();
+    if (end < 0) return SaveError::FileIo;
+    const auto size = static_cast<std::uint64_t>(static_cast<std::streamoff>(end));
+    if (size > kMaxSaveSize) return SaveError::ResourceLimit;
+    file.seekg(0, std::ios::beg);
+    if (!file) return SaveError::FileIo;
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
     if (size != 0 && !file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
         return SaveError::Truncated;
+    char extra{};
+    if (file.read(&extra, 1)) return SaveError::InvalidFormat;
+    if (!file.eof()) return SaveError::FileIo;
     return DeserializeSave(bytes, output);
 }
 SaveError RestoreSave(World& world, EchoSystem& echoes, const SaveData& save) {

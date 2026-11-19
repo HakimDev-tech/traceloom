@@ -139,11 +139,22 @@ RecordingError SaveFile(const RecordingData& r,const std::filesystem::path& path
     return core::AtomicWriteFile(path, bytes) == core::AtomicFileError::None
         ? RecordingError::None : RecordingError::FileIo;
 }
-RecordingError LoadFile(const std::filesystem::path& path,RecordingData& output) {
-    std::error_code ec;const auto size=std::filesystem::file_size(path,ec);if(ec)return RecordingError::FileIo;
-    if(size>kMaxFileSize)return RecordingError::ResourceLimit;
-    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));std::ifstream f(path,std::ios::binary);if(!f)return RecordingError::FileIo;
-    if(size&&!f.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(size)))return RecordingError::Truncated;
-    return Deserialize(bytes,output);
+RecordingError LoadFile(const std::filesystem::path& path, RecordingData& output) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return RecordingError::FileIo;
+    file.seekg(0, std::ios::end);
+    const auto end = file.tellg();
+    if (end < 0) return RecordingError::FileIo;
+    const auto size = static_cast<std::uint64_t>(static_cast<std::streamoff>(end));
+    if (size > kMaxFileSize) return RecordingError::ResourceLimit;
+    file.seekg(0, std::ios::beg);
+    if (!file) return RecordingError::FileIo;
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+    if (size != 0 && !file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size)))
+        return RecordingError::Truncated;
+    char extra{};
+    if (file.read(&extra, 1)) return RecordingError::InvalidFormat;
+    if (!file.eof()) return RecordingError::FileIo;
+    return Deserialize(bytes, output);
 }
 } // namespace tle::recording

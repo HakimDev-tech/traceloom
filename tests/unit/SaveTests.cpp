@@ -71,6 +71,14 @@ TEST(SaveFile, FailurePreservesDirectoryTarget) {
     std::ifstream file(sentinel); std::string value; file >> value; EXPECT_EQ(value, "keep");
     std::filesystem::remove_all(path, ec);
 }
+TEST(SaveFile, OversizedFileIsRejectedBeforeParsing) {
+    const auto path = std::filesystem::temp_directory_path() / "traceloom_save_oversize.tles";
+    std::vector<std::uint8_t> oversized(kMaxSaveSize + 1U);
+    { std::ofstream file(path, std::ios::binary); ASSERT_TRUE(file); file.write(reinterpret_cast<const char*>(oversized.data()), static_cast<std::streamsize>(oversized.size())); ASSERT_TRUE(file); }
+    SaveData output = MakeData();
+    EXPECT_EQ(LoadFile(path, output), SaveError::ResourceLimit);
+    std::error_code ec; std::filesystem::remove(path, ec);
+}
 TEST(SaveFile, SaveLoadAndRestoreEchoes) {
     auto data = MakeData(); const auto path = std::filesystem::temp_directory_path() / "traceloom_gameplay_save.tles";
     ASSERT_EQ(SaveFile(data, path), SaveError::None); SaveData loaded{}; ASSERT_EQ(LoadFile(path, loaded), SaveError::None);

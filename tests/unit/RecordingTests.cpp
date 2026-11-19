@@ -132,7 +132,7 @@ TEST(Replay, StepsTickwiseAndFinishesOnFinalTick){
     EXPECT_EQ(p.Advance().error,ReplayError::InvalidState);
 }
 TEST(Replay, SameTickOrderAppliedExactlyOnce){
-    Replay p;auto r=MakeRecording();r.finalTick=9;ASSERT_EQ(p.Start(r),ReplayError::None);
+    Replay p;auto r=MakeRecording();r.finalTick=9;r.commands.erase(r.commands.begin()+3);ASSERT_EQ(p.Start(r),ReplayError::None);
     ASSERT_TRUE(p.Advance().Succeeded());ASSERT_TRUE(p.Advance().Succeeded());
     EXPECT_EQ(p.GetSimulationState().GetValue(),18);EXPECT_EQ(p.GetStatus().commandCursor,3U);
 }

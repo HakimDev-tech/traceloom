@@ -5,19 +5,15 @@
 #include <filesystem>
 #include <span>
 #include <vector>
-
 namespace tle::recording {
 inline constexpr std::uint16_t kFormatVersion=1;
 inline constexpr std::uint16_t kSimulationSchemaVersion=1;
 inline constexpr std::uint64_t kMaxTickSpan=10'000'000;
 inline constexpr std::uint32_t kMaxCommands=100'000;
 inline constexpr std::size_t kMaxFileSize=16U*1024U*1024U;
-enum class RecordingError {
-    None, InvalidState, InvalidTick, InvalidCommand, DuplicateOrder,
-    InvalidRecording, UnsupportedVersion, UnsupportedSchema, UnsupportedCommand,
-    InvalidFile, Truncated, IntegrityFailure, ResourceLimit, SerializationFailure,
-    DeserializationFailure, FileIo
-};
+enum class RecordingError { None, InvalidState, InvalidTick, InvalidCommand, DuplicateOrder, InvalidRecording,
+    UnsupportedVersion, UnsupportedSchema, UnsupportedCommand, InvalidFile, Truncated, IntegrityFailure,
+    ResourceLimit, FileIo };
 enum class SessionState { Idle, Recording, Finalized, Failed };
 struct RecordedCommand final {
     simulation::ValueDeltaCommand command{};

@@ -40,7 +40,8 @@ RecordingError Validate(const RecordingData& r) noexcept {
     simulation::Tick prevTick=r.initialState.GetTick();std::uint64_t prevOrder=0;bool first=true;
     for(const auto& item:r.commands) {
         const auto& c=item.command;
-        if(c.targetTick<=r.initialState.GetTick()||c.targetTick>r.finalTick||c.delta==0) return RecordingError::InvalidCommand;
+        if(c.targetTick<=r.initialState.GetTick()||c.targetTick>r.finalTick||
+           c.targetTick-r.initialState.GetTick()>kMaxTickSpan||c.delta==0) return RecordingError::InvalidCommand;
         if(!first&&(c.targetTick<prevTick||(c.targetTick==prevTick&&c.order<=prevOrder)))
             return c.targetTick==prevTick&&c.order==prevOrder?RecordingError::DuplicateOrder:RecordingError::InvalidRecording;
         first=false;prevTick=c.targetTick;prevOrder=c.order;
@@ -54,8 +55,8 @@ RecordingError RecordingSession::Start(simulation::SimulationState initial) {
 }
 RecordingError RecordingSession::Record(const simulation::ValueDeltaCommand& c,simulation::Tick current) {
     if(state_!=SessionState::Recording) return RecordingError::InvalidState;
-    if(current<data_.initialState.GetTick()||c.targetTick<=current||c.targetTick-current>kMaxTickSpan||c.delta==0)
-        return RecordingError::InvalidCommand;
+    if(current<data_.initialState.GetTick()||c.targetTick<=current||
+       c.targetTick-data_.initialState.GetTick()>kMaxTickSpan||c.delta==0) return RecordingError::InvalidCommand;
     if(data_.commands.size()>=kMaxCommands) return RecordingError::ResourceLimit;
     const auto found=std::find_if(data_.commands.begin(),data_.commands.end(),[&](const auto& e){
         return e.command.targetTick==c.targetTick&&e.command.order==c.order;
@@ -65,7 +66,9 @@ RecordingError RecordingSession::Record(const simulation::ValueDeltaCommand& c,s
 }
 RecordingError RecordingSession::Finalize(simulation::Tick end) {
     if(state_!=SessionState::Recording) return RecordingError::InvalidState;
-    if(end<data_.initialState.GetTick()||end-data_.initialState.GetTick()>kMaxTickSpan) return RecordingError::InvalidTick;
+    if(end<data_.initialState.GetTick()||end-data_.initialState.GetTick()>kMaxTickSpan) {
+        state_=SessionState::Failed;return RecordingError::InvalidTick;
+    }
     data_.finalTick=end;
     std::sort(data_.commands.begin(),data_.commands.end(),[](const auto& a,const auto& b){
         return a.command.targetTick!=b.command.targetTick?a.command.targetTick<b.command.targetTick:a.command.order<b.command.order;

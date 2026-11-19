@@ -46,7 +46,7 @@ jobs:
       - name: Verify canonical golden bytes
         run: ctest --test-dir build/core-tests -R canonical_recording_fixture --output-on-failure
       - name: Capture output
-        run: ./build/core-tests/tests/tle_canonical_recording > canonical-linux.txt
+        run: python tests/determinism/capture_fixture.py ./build/core-tests/tests/tle_canonical_recording canonical-linux.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: canonical-recording-linux
@@ -68,7 +68,7 @@ jobs:
       - name: Verify canonical golden bytes
         run: ctest --test-dir build/determinism -C Debug -R canonical_recording_fixture --output-on-failure
       - name: Capture output
-        run: python -c "import pathlib,subprocess; p=subprocess.run(['build/determinism/tests/Debug/tle_canonical_recording.exe'],check=True,capture_output=True); pathlib.Path('canonical-windows.txt').write_bytes(p.stdout)
+        run: python tests/determinism/capture_fixture.py build/determinism/tests/Debug/tle_canonical_recording.exe canonical-windows.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: canonical-recording-windows

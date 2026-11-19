@@ -26,10 +26,10 @@ void RewriteCrc(std::vector<std::uint8_t>& bytes) {
 }
 TEST(RecordingValidation, ValidCanonicalData){EXPECT_EQ(Validate(MakeRecording()),RecordingError::None);}
 TEST(Session, CapturesInitialStateAndLifecycle){
-    RecordingSession s;EXPECT_EQ(s.Start({5,42}),RecordingError::None);EXPECT_EQ(s.GetState(),SessionState::Recording);
-    EXPECT_EQ(s.CommandCount(),0U);EXPECT_EQ(s.GetRecording(),nullptr);
-    EXPECT_EQ(s.Record({1,1,2},0),RecordingError::InvalidState);
-    EXPECT_EQ(s.Finalize(0),RecordingError::InvalidState);EXPECT_EQ(s.Start({}),RecordingError::InvalidState);
+    RecordingSession s;EXPECT_EQ(s.Record({1,1,2},0),RecordingError::InvalidState);
+    EXPECT_EQ(s.Finalize(0),RecordingError::InvalidState);
+    EXPECT_EQ(s.Start({5,42}),RecordingError::None);EXPECT_EQ(s.GetState(),SessionState::Recording);
+    EXPECT_EQ(s.CommandCount(),0U);EXPECT_EQ(s.GetRecording(),nullptr);EXPECT_EQ(s.Start({}),RecordingError::InvalidState);
 }
 TEST(Session, RecordsAndCanonicalizesCommands){
     RecordingSession s;ASSERT_EQ(s.Start({2,0}),RecordingError::None);

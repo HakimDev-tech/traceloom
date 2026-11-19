@@ -1,0 +1,122 @@
+name: Quality follow-up
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: traceloom-quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    name: Release simulation microbenchmark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure benchmark-only build
+        run: cmake -S . -B build/benchmark -G Ninja -DCMAKE_BUILD_TYPE=Release -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=OFF -DTLE_BUILD_BENCHMARKS=ON
+      - name: Build benchmark
+        run: cmake --build build/benchmark --target tle_simulation_benchmark --parallel 2
+      - name: Execute benchmark and preserve raw results
+        run: ./build/benchmark/tle_simulation_benchmark 100000 | tee benchmark-results.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulation-benchmark-${{ runner.os }}-${{ github.sha }}
+          path: benchmark-results.txt
+          retention-days: 90
+
+  determinism-linux:
+    name: Canonical recording / Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure headless build
+        run: cmake --preset core-tests
+      - name: Build fixture generator
+        run: cmake --build build/core-tests --target tle_canonical_recording --parallel 2
+      - name: Verify canonical golden bytes
+        run: ctest --test-dir build/core-tests -R canonical_recording_fixture --output-on-failure
+      - name: Capture output
+        run: ./build/core-tests/tests/tle_canonical_recording > canonical-linux.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canonical-recording-linux
+          path: canonical-linux.txt
+          retention-days: 14
+
+  determinism-windows:
+    name: Canonical recording / Windows
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure headless build
+        run: cmake --preset windows-debug
+      - name: Build fixture generator
+        run: cmake --build build/windows-debug --target tle_canonical_recording --config Debug --parallel 2
+      - name: Verify canonical golden bytes
+        run: ctest --test-dir build/windows-debug -C Debug -R canonical_recording_fixture --output-on-failure
+      - name: Capture output
+        run: ./build/windows-debug/tests/Debug/tle_canonical_recording.exe > canonical-windows.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canonical-recording-windows
+          path: canonical-windows.txt
+          retention-days: 14
+
+  determinism-compare:
+    name: Compare Linux and Windows bytes
+    needs: [determinism-linux, determinism-windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canonical-recording-linux
+      - uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canonical-recording-windows
+      - name: Byte-for-byte comparison
+        run: |
+          python -c "from pathlib import Path; a=Path('canonical-linux.txt').read_bytes(); b=Path('canonical-windows.txt').read_bytes(); assert a==b, 'cross-platform canonical recording mismatch'; print('Linux and Windows serialization bytes are identical')"
+
+  sbom-vulnerability-scan:
+    name: SBOM and OSV dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - name: Install pinned OSV-Scanner
+        run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
+      - name: Generate SPDX SBOM
+        run: osv-scanner scan source --recursive --format=spdx-2-3 --all-packages --output-file=traceloom.spdx.json .
+      - name: Scan generated SBOM against OSV
+        run: osv-scanner scan --sbom=traceloom.spdx.json --format=json --output-file=osv-report.json
+      - name: Upload SBOM and scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-osv-report-${{ github.sha }}
+          path: |
+            traceloom.spdx.json
+            osv-report.json
+          retention-days: 90

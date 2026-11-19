@@ -1,4 +1,5 @@
 #include "tle/recording/Recording.hpp"
+#include "tle/recording/Replay.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <iostream>
@@ -19,10 +20,17 @@ int main() {
         std::cerr << "canonical serialization failed\n";
         return 1;
     }
+    tle::recording::Replay replay;
+    if (replay.Start(data) != tle::recording::ReplayError::None) return 2;
+    while (replay.GetStatus().state == tle::recording::ReplayState::Running) {
+        if (!replay.Advance().Succeeded()) return 3;
+    }
+    if (replay.GetStatus().state != tle::recording::ReplayState::Completed ||
+        replay.GetSimulationState().GetTick() != 11 || replay.GetSimulationState().GetValue() != 23) return 4;
     constexpr char digits[] = "0123456789abcdef";
     for (const auto byte : bytes) {
         std::cout << digits[byte >> 4U] << digits[byte & 0x0fU];
     }
-    std::cout << '\n';
+    std::cout << "|tick=11|value=23\n";
     return 0;
 }

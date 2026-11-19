@@ -57,6 +57,13 @@ TEST(SaveCodec, RejectsIncompatibleMechanismLink) {
     SaveData data{w.Snapshot(),{}}; std::vector<std::uint8_t> bytes;
     EXPECT_EQ(SerializeSave(data,bytes),SaveError::InvalidSnapshot);
 }
+TEST(SaveCodec, RejectsEchoRuntimeStateMismatch) {
+    auto data = MakeData(); ASSERT_EQ(data.echoes.size(), 1U);
+    data.world.slots[data.echoes[0].actor.index].entity.enabled = false;
+    EXPECT_EQ(ValidateSave(data), SaveError::InvalidSnapshot);
+    data = MakeData(); data.echoes[0].replayTick = data.world.tick + 1;
+    EXPECT_EQ(ValidateSave(data), SaveError::InvalidSnapshot);
+}
 TEST(SaveCodec, InvalidEntityGenerationIsRejected) {
     auto data = MakeData(); data.world.slots[0].generation = 7; std::vector<std::uint8_t> b;
     EXPECT_EQ(SerializeSave(data, b), SaveError::InvalidSnapshot);

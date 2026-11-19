@@ -72,6 +72,12 @@ TEST(Mechanism, LinkedSwitchSourcesResolveOrAfterAllCommands){
     EXPECT_FALSE(w.Get(a.id)->active);EXPECT_TRUE(w.Get(b.id)->active);EXPECT_TRUE(w.Get(d.id)->open);
     EXPECT_EQ(w.Get(actor.id)->position,(Cell{1,0}));
 }
+TEST(World, RestoreRejectsNonCanonicalDeadSlot){
+    World source{2,2};auto entity=source.Spawn(EntityDescriptor{});ASSERT_TRUE(entity.id.IsValid());
+    ASSERT_EQ(source.Destroy(entity.id),WorldError::None);auto snapshot=source.Snapshot();
+    snapshot.slots[0].entity.position={1,0};World target{1,1};
+    EXPECT_EQ(target.Restore(snapshot),WorldError::InvalidSnapshot);
+}
 TEST(World, TickOverflowDoesNotMutateSnapshot){World w{2,2};auto snap=w.Snapshot();snap.tick=std::numeric_limits<std::uint64_t>::max();ASSERT_EQ(w.Restore(snap),WorldError::None);const auto before=w.Snapshot();const auto step=w.Advance();EXPECT_EQ(step.error,WorldError::TickOverflow);EXPECT_EQ(w.Snapshot(),before);}
 TEST(World, SystemFailureRollsBackWorldMutations){World w{2,2};auto p=w.Spawn(Player({0,0}));ASSERT_TRUE(p.id.IsValid());ASSERT_EQ(w.RegisterSystem({SystemPhase::AfterCommands,"fail",[](World& world){auto* actor=world.Get({0,1});if(actor)actor->position={1,1};return WorldError::SystemFailure;}}),WorldError::None);const auto before=w.Snapshot();EXPECT_EQ(w.Advance().error,WorldError::SystemFailure);EXPECT_EQ(w.Snapshot(),before);}
 TEST(World, SnapshotRestorePreservesTickHandlesAndQueue){World w{4,4};auto actor=w.Spawn(Player({0,0}));ASSERT_EQ(w.Queue({2,7,CommandKind::Move,actor.id,{},Direction::East}),WorldError::None);ASSERT_TRUE(w.Advance().Succeeded());const auto snap=w.Snapshot();World restored{1,1};ASSERT_EQ(restored.Restore(snap),WorldError::None);EXPECT_EQ(restored.Snapshot(),snap);ASSERT_TRUE(restored.Advance().Succeeded());EXPECT_EQ(restored.Get(actor.id)->position,(Cell{1,0}));}

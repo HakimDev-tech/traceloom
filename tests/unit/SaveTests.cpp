@@ -64,6 +64,21 @@ TEST(SaveCodec, RejectsEchoRuntimeStateMismatch) {
     data = MakeData(); data.echoes[0].replayTick = data.world.tick + 1;
     EXPECT_EQ(ValidateSave(data), SaveError::InvalidSnapshot);
 }
+TEST(SaveCodec, RejectsNonCanonicalDeadSlotsAndInvalidHandleSentinels) {
+    auto data = MakeData();
+    data.world.slots[0].entity.linkedEntity = {9, 0};
+    EXPECT_EQ(ValidateSave(data), SaveError::InvalidSnapshot);
+    data = MakeData();
+    ASSERT_EQ(data.world.queuedCommands.size(), 0U);
+    World queued{3, 2}; EntityDescriptor player{}; player.actor=ActorKind::Player; auto actor=queued.Spawn(player);
+    ASSERT_TRUE(actor.id.IsValid()); ASSERT_EQ(queued.Queue({1,1,CommandKind::Move,actor.id,{},Direction::East}),WorldError::None);
+    data.world=queued.Snapshot();data.world.queuedCommands[0].target={7,0};
+    EXPECT_EQ(ValidateSave(data),SaveError::InvalidSnapshot);
+    World dead{2,2};auto entity=dead.Spawn(EntityDescriptor{});ASSERT_TRUE(entity.id.IsValid());
+    ASSERT_EQ(dead.Destroy(entity.id),WorldError::None);data.world=dead.Snapshot();
+    data.world.slots[0].entity.position={1,0};
+    EXPECT_EQ(ValidateSave(data),SaveError::InvalidSnapshot);
+}
 TEST(SaveCodec, InvalidEntityGenerationIsRejected) {
     auto data = MakeData(); data.world.slots[0].generation = 7; std::vector<std::uint8_t> b;
     EXPECT_EQ(SerializeSave(data, b), SaveError::InvalidSnapshot);

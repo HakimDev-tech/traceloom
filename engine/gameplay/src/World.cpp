@@ -218,7 +218,16 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
             // Door state is resolved once in UpdateMechanisms after all commands.
             // This avoids transient, order-dependent changes with multiple sources.
             break;
-        case MechanismKind::Door: target->open = !target->open; break;
+        case MechanismKind::Door: {
+            const bool controlled = std::any_of(slots_.begin(), slots_.end(), [targetId](const Slot& source) {
+                return source.alive && source.entity.enabled && source.entity.linkedEntity == targetId &&
+                    (source.entity.mechanism == MechanismKind::Switch ||
+                     source.entity.mechanism == MechanismKind::PressurePlate);
+            });
+            if (controlled) return WorldError::InteractionRejected;
+            target->open = !target->open;
+            break;
+        }
         case MechanismKind::Trigger: target->active = true; break;
         default: return WorldError::InteractionRejected;
     }

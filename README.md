@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** Chantiers 1–4 provide foundation, deterministic simulation, Recording & Replay and reusable Game Systems. Final puzzle content, quality-engineering expansion, production UI/rendering, final game integration and Android remain future work.
+ > **Development status:** Chantiers 1–5 establish the C++20 foundation, deterministic simulation, Recording & Replay, reusable Game Systems and a validated quality/hardening baseline. TRACELOOM is still an engine/game prototype—not a production-ready game. Remaining work includes typed gameplay recording, production rendering/UI, final puzzle content, platform input testing, long fuzzing and performance baselines.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
@@ -60,7 +60,7 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 Echo recordings currently encode five action identifiers in TLER v1 ValueDelta payloads; this is an explicitly documented compatibility bridge, not the future typed gameplay command schema. The demo app schedules keyboard input into a logical World tick but still renders only the foundation rectangle.
 
 ## CI & Quality
-PRs and pushes to main validate Windows/MSVC and Ubuntu/GCC Debug and Release, headless builds, Clang ASan/UBSan tests, GCC static analysis and bounded libFuzzer smoke runs for TLER/TLES.
+The Chantier 5 PR validation passed all nine jobs: Windows/MSVC and Ubuntu/GCC Debug/Release, 119 headless tests, Clang ASan/UBSan, GCC `-fanalyzer`, engine coverage and 1,500-run TLER/TLES libFuzzer smoke campaigns. Coverage was 91.0% lines, 94.3% functions and 59.2% branches (engine modules, excluding SDL platform code). The GCC analyzer has known libstdc++ allocator warning noise; see the quality report.
 
 Quality docs: `docs/quality/QUALITY_STRATEGY.md`, `TESTING_GUIDE.md`, `VALIDATION_MATRIX.md`, `SECURITY_AUDIT.md`, `FUZZING_GUIDE.md`, `PERFORMANCE.md`, and `docs/architecture/ARCHITECTURE_REVIEW.md`.
 

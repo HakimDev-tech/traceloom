@@ -39,7 +39,7 @@ ctest --preset release
 TRACELOOM's simulation and gameplay core is single-threaded and uses integer ticks and ordered command keys. Results are deterministic for a fixed initial state, fixed command sequence, and deterministic system callbacks. Callbacks must not depend on wall-clock time, external state, unordered iteration, nondeterministic random sources, or external side effects. This does not claim bit-identical behavior across every CPU/compiler/platform; the current game systems avoid floating-point state, but cross-platform replay equivalence is not exhaustively proven.
 
 ## Transactionality
-Simulation advances commit state only after the due command batch succeeds. World advances on a working copy; system errors discard the candidate World. Callback side effects outside World cannot be rolled back. Input command batches are queued atomically by snapshot/restore. File save commits by same-directory atomic replacement.
+Simulation advances commit state only after the due command batch succeeds. World advances on a working copy; system errors discard the candidate World. Callback side effects outside World cannot be rolled back. Input command batches are staged on a World copy and committed only if every command queues successfully. File save commits by same-directory atomic replacement.
 
 ## Performance trade-offs\nThe World tick uses copy-and-commit transactionality; this adds bounded but potentially material per-tick copying. Echo advancement snapshots World for rollback. These are documented correctness trade-offs; no measured benchmark baseline currently exists.\n\n## Residual gaps
 - No hardware-level SDL keyboard/focus test in CI; input state logic is tested headlessly.

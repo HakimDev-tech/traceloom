@@ -51,7 +51,11 @@ TEST(AtomicFile, FailedReplacementPreservesTargetAndCleansTemporaryFiles) {
 }
 
 TEST(AtomicFile, FailedCommitPreservesExistingFile) {
-    const auto path = std::filesystem::temp_directory_path() / "traceloom_atomic_preserve_existing.bin";
+    const auto directory = std::filesystem::temp_directory_path() / "traceloom_atomic_preserve_directory";
+    std::error_code setup;
+    std::filesystem::remove_all(directory, setup);
+    ASSERT_TRUE(std::filesystem::create_directory(directory));
+    const auto path = directory / "existing.bin";
     const std::vector<std::uint8_t> original{2, 4, 6, 8};
     const std::vector<std::uint8_t> replacement{1, 3, 5, 7};
     ASSERT_EQ(AtomicWriteFile(path, original), AtomicFileError::None);
@@ -63,24 +67,25 @@ TEST(AtomicFile, FailedCommitPreservesExistingFile) {
     (void)CloseHandle(lock);
     EXPECT_EQ(Read(path), original);
 #else
-    const auto directory = path.parent_path();
-    const auto originalPermissions = std::filesystem::status(directory).permissions();
+    const auto parentDir = path.parent_path();
+    const auto originalPermissions = std::filesystem::status(parentDir).permissions();
     std::error_code ec;
-    std::filesystem::permissions(directory, std::filesystem::perms::owner_read |
+    std::filesystem::permissions(parentDir, std::filesystem::perms::owner_read |
         std::filesystem::perms::owner_exec, std::filesystem::perm_options::replace, ec);
-    if (ec) GTEST_SKIP() << "Cannot restrict temp-directory permissions in this environment";
+    if (ec) std::filesystem::remove_all(directory, ec);
+        GTEST_SKIP() << "Cannot restrict test-directory permissions in this environment";
     const auto result = AtomicWriteFile(path, replacement);
     std::filesystem::permissions(directory, originalPermissions, std::filesystem::perm_options::replace, ec);
     ASSERT_FALSE(ec);
     if (result == AtomicFileError::None) {
         EXPECT_EQ(Read(path), replacement);
-        std::filesystem::remove(path, ec);
+        std::filesystem::remove_all(directory, ec);
         GTEST_SKIP() << "Elevated permissions bypassed the expected temporary-file denial";
     }
     EXPECT_EQ(Read(path), original);
 #endif
     std::error_code cleanup;
-    std::filesystem::remove(path, cleanup);
+    std::filesystem::remove_all(directory, cleanup);
 }
 
 TEST(AtomicFile, InvalidPathIsRejected){

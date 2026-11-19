@@ -72,10 +72,10 @@ TEST(SaveCodec, RejectsNonCanonicalDeadSlotsAndInvalidHandleSentinels) {
     ASSERT_EQ(data.world.queuedCommands.size(), 0U);
     World queued{3, 2}; EntityDescriptor player{}; player.actor=ActorKind::Player; auto actor=queued.Spawn(player);
     ASSERT_TRUE(actor.id.IsValid()); ASSERT_EQ(queued.Queue({1,1,CommandKind::Move,actor.id,{},Direction::East}),WorldError::None);
-    data.world=queued.Snapshot();data.world.queuedCommands[0].target={7,0};
+    data=SaveData{queued.Snapshot(),{}};data.world.queuedCommands[0].target={7,0};
     EXPECT_EQ(ValidateSave(data),SaveError::InvalidSnapshot);
     World dead{2,2};auto entity=dead.Spawn(EntityDescriptor{});ASSERT_TRUE(entity.id.IsValid());
-    ASSERT_EQ(dead.Destroy(entity.id),WorldError::None);data.world=dead.Snapshot();
+    ASSERT_EQ(dead.Destroy(entity.id),WorldError::None);data=SaveData{dead.Snapshot(),{}};
     data.world.slots[0].entity.position={1,0};
     EXPECT_EQ(ValidateSave(data),SaveError::InvalidSnapshot);
 }

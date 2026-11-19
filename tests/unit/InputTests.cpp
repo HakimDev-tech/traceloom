@@ -13,7 +13,7 @@ TEST(Input, BatchQueueRollbackWorksInsideWorldSystem){
     for(std::size_t i=0;i<gameplay::kMaxQueuedCommands-1;++i)
         ASSERT_EQ(world.Queue({2,static_cast<std::uint64_t>(i),gameplay::CommandKind::Move,actor.id,{},gameplay::Direction::West}),gameplay::WorldError::None);
     const gameplay::GameplayCommand batch[]{{2,80000,gameplay::CommandKind::Move,actor.id,{},gameplay::Direction::North},{2,80001,gameplay::CommandKind::Move,actor.id,{},gameplay::Direction::East}};
-    gameplay::QueueCommandsResult queued{};
+    QueueCommandsResult queued{};
     ASSERT_EQ(world.RegisterSystem({gameplay::SystemPhase::AfterCommands,"atomic-batch",[&](gameplay::World&current){queued=QueueCommandsAtomically(current,batch);return gameplay::WorldError::None;}}),gameplay::WorldError::None);
     ASSERT_TRUE(world.Advance().Succeeded());EXPECT_EQ(queued.error,gameplay::WorldError::CommandLimit);EXPECT_EQ(queued.queued,0U);
     EXPECT_EQ(world.Snapshot().queuedCommands.size(),gameplay::kMaxQueuedCommands-1U);

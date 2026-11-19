@@ -18,8 +18,8 @@
     },
     {
       "name": "core-tests",
-      "displayName": "Core-only headless tests (Ninja)",
-      "description": "Build and test tle_core without fetching or compiling SDL3.",
+      "displayName": "Core and simulation headless tests (Ninja)",
+      "description": "Build and test tle_core and tle_simulation without fetching or compiling SDL3.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/core-tests",
       "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug", "BUILD_TESTING": "ON", "TLE_BUILD_TESTS": "ON", "TLE_BUILD_GAME": "OFF"}

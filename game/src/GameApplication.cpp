@@ -411,7 +411,17 @@ private:
     void HandleKey(SDL_Keycode key) {
         if(screen_==Screen::Main){MenuKey(key,5);return;}
         if(screen_==Screen::Levels){MenuKey(key,static_cast<int>(content::Campaign().size()));return;}
-        if(screen_==Screen::Options){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)screen_=previousScreen_;else if(key==SDLK_F11)ToggleFullscreen();else if(key==SDLK_LEFT||key==SDLK_MINUS){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}else if(key==SDLK_RIGHT||key==SDLK_EQUALS){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}else if(key==SDLK_C){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}return;}
+        if(screen_==Screen::Options){
+            if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=previousScreen_;selected_=0;}
+            else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+4)%5;
+            else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%5;
+            else if(key==SDLK_RETURN||key==SDLK_SPACE)Activate(selected_);
+            else if(key==SDLK_F11)ToggleFullscreen();
+            else if(key==SDLK_LEFT||key==SDLK_MINUS){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}
+            else if(key==SDLK_RIGHT||key==SDLK_EQUALS){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}
+            else if(key==SDLK_C){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}
+            return;
+        }
         if(screen_==Screen::Credits){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)screen_=Screen::Main;return;}
         if(screen_==Screen::Pause){MenuKey(key,6);return;}
         if(screen_==Screen::Confirm){MenuKey(key,2);return;}

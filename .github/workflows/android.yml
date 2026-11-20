@@ -53,7 +53,7 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd traceloom-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -memory 2048 -cores 2 > emulator.log 2>&1 &
           EMULATOR_PID=$!
           adb start-server
-          timeout 120 adb wait-for-device
+          if ! timeout 120 adb wait-for-device; then echo 'ADB device wait timed out'; cat emulator.log; adb logcat -b all -d > android-boot-logcat.txt || true; exit 1; fi
           for attempt in $(seq 1 36); do
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
             if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
@@ -118,6 +118,7 @@ jobs:
           path: |
             android-smoke.png
             android-smoke-logcat.txt
+            android-boot-logcat.txt
             emulator.log
           if-no-files-found: warn
           retention-days: 14

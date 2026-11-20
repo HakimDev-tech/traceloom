@@ -229,6 +229,7 @@ public:
                 if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)running_=false;
                 if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)HandleKey(event.key.key);
                 if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT)HandleClick(event.button.x,event.button.y);
+                if(event.type==SDL_EVENT_FINGER_DOWN)HandleTouch(event.tfinger.x,event.tfinger.y);
                 if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)pending_.clear();
             }
             const Uint64 now=SDL_GetTicks();const auto elapsed=static_cast<std::uint32_t>(std::min<Uint64>(now-previous,500));previous=now;
@@ -412,6 +413,14 @@ private:
         const int action=Hit(x,y);
         if(action>=0)Activate(action);
     }
+    void HandleTouch(float nx,float ny) {
+        int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
+        const float x=nx*static_cast<float>(width),y=ny*static_cast<float>(height);
+        if(screen_!=Screen::Playing){HandleClick(x,y);return;}
+        if(x>static_cast<float>(width)*0.90F&&y<static_cast<float>(height)*0.18F){screen_=Screen::Pause;selected_=0;pending_.clear();return;}
+        if(x>static_cast<float>(width)*0.72F&&y>static_cast<float>(height)*0.52F){if(y<static_cast<float>(height)*0.72F){if(recording_)recordStopRequested_=true;else StartTrack();}else Queue(CommandKind::Interact);return;}
+        if(x<static_cast<float>(width)*0.42F&&y>static_cast<float>(height)*0.60F){if(x<static_cast<float>(width)*0.18F)Queue(CommandKind::Move,Direction::West);else if(x>static_cast<float>(width)*0.28F)Queue(CommandKind::Move,Direction::East);else if(y<static_cast<float>(height)*0.76F)Queue(CommandKind::Move,Direction::North);else Queue(CommandKind::Move,Direction::South);}
+    }
     int Hit(float x,float y)const {
         const int width=1200,height=780;
         if(screen_==Screen::Main){for(int i=0;i<5;++i)if(y>=310+i*66&&y<356+i*66&&x>=width/2-170&&x<=width/2+170)return i;}
@@ -466,9 +475,16 @@ private:
         }
         if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),row,1,kMuted);
         if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(width-panelX-40));
+        if(std::string_view(SDL_GetPlatform())=="Android")DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1);Text(renderer_,"TRACELOOM",52,18,2,kText);
         Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-200),20,2,kMuted);
+    }
+    void DrawTouchControls(int width,int height) {
+        const float w=static_cast<float>(width),h=static_cast<float>(height);
+        const SDL_FRect buttons[]={{w*0.05F,h*0.72F,w*0.13F,h*0.16F},{w*0.28F,h*0.72F,w*0.13F,h*0.16F},{w*0.17F,h*0.60F,w*0.12F,h*0.14F},{w*0.17F,h*0.86F,w*0.12F,h*0.12F},{w*0.75F,h*0.76F,w*0.18F,h*0.18F},{w*0.75F,h*0.55F,w*0.18F,h*0.16F},{w*0.90F,h*0.05F,w*0.08F,h*0.10F}};
+        const char*labels[]={"LEFT","RIGHT","UP","DOWN","INTERACT","RECORD","PAUSE"};
+        for(std::size_t i=0;i<7;++i){Fill(renderer_,buttons[i],Color{11,22,34,230});Outline(renderer_,buttons[i],i==4?kGold:i==5?kDanger:kEcho);CenterText(renderer_,labels[i],buttons[i].x+buttons[i].w/2,buttons[i].y+buttons[i].h/2-5,1,kText);}
     }
     void Render() {
         int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);

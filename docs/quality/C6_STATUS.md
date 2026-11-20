@@ -149,3 +149,9 @@ Remaining release gates: recover usable GitHub Actions job diagnostics; validate
 - Test commit `3d4db08f6f940f8fd36c11ba260f3d65d15dd03e` triggered Build and test #234 (`44805638417`), Quality follow-up #163 (`44805638419`) and Android build #130 (`44805638542`).
 - All three workflows concluded failure. Their jobs—including Ubuntu GCC, GCC static analyzer, Clang ASan/UBSan, Windows MSVC, Clang libFuzzer, quality benchmarks and Android arm64—again expose `steps: null` and `logs_url: null`.
 - No step-level source/build failure can be attributed from this metadata. The local clean build and test evidence above remains the available Linux proof; it does not override the unresolved CI result.
+
+## UI gameplay automation limitation — 20 Nov 2026
+
+- An additional SDL dummy-driver experiment injected keyboard events into the freshly built executable to attempt Main Menu → recording → Echo playback → First Thread completion.
+- All injected key events were accepted and observed by the SDL event poller; the process exited cleanly after a controlled quit. However, the application did **not** emit `TRACELOOM_LEVEL_COMPLETE:1`, and the isolated profile's completion mask remained zero.
+- This experiment is therefore **inconclusive and is not counted as a successful UI playthrough**. The deterministic headless First Thread solution test remains the evidence for puzzle solvability; menu navigation, recording interaction and end-to-end completion still require a proper UI automation harness or human playtest.

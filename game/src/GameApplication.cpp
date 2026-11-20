@@ -207,28 +207,37 @@ public:
     void SetVolume(std::uint8_t v)noexcept{volume_=static_cast<float>(v)/100.0F;}
     void SetTheme(Theme theme)noexcept{
         if(theme==theme_)return;
-        theme_=theme;musicCursor_=0;
+        theme_=theme;musicCursor_=0;musicPhase_=0.0F;
         if(stream_)SDL_ClearAudioStream(stream_);
     }
     void Music(){
-        if(!stream_||volume_<=0.0F||SDL_GetAudioStreamQueued(stream_)>12000)return;
         constexpr std::size_t samples=6000;
+        constexpr int sampleRate=48000;
+        constexpr float tau=6.283185307F;
+        const auto chunkBytes=static_cast<int>(samples*sizeof(float));
+        // SDL_GetAudioStreamQueued returns bytes. Keep at most roughly two chunks
+        // queued so refill cadence remains stable and the melody does not starve.
+        if(!stream_||volume_<=0.0F||SDL_GetAudioStreamQueued(stream_)>chunkBytes)return;
         std::array<float,samples> data{};
         constexpr std::array<float,8> menu{220.0F,329.63F,440.0F,392.0F,246.94F,370.0F,493.88F,440.0F};
         constexpr std::array<float,8> gameplay{110.0F,164.81F,220.0F,196.0F,98.0F,146.83F,196.0F,174.61F};
         constexpr std::array<float,8> pause{110.0F,130.81F,164.81F,130.81F,98.0F,116.54F,146.83F,116.54F};
         constexpr std::array<float,8> victory{440.0F,554.37F,659.25F,880.0F,659.25F,554.37F,440.0F,659.25F};
         const auto&notes=theme_==Theme::Gameplay?gameplay:theme_==Theme::Pause?pause:theme_==Theme::Victory?victory:menu;
-        const float hz=notes[(musicCursor_/2U)%notes.size()];
+        const float hz=notes[(musicCursor_/(sampleRate/4U))%notes.size()];
         for(std::size_t i=0;i<samples;++i){
-            const float t=static_cast<float>(i)/48000.0F;
-            const float fade=std::min(1.0F,static_cast<float>(i)/600.0F)*std::min(1.0F,static_cast<float>(samples-i)/600.0F);
-            const float phase=6.283185307F*hz*t;
-            const float wave=std::sin(phase)+0.22F*std::sin(phase*2.0F)+0.08F*std::sin(phase*0.5F);
-            data[i]=wave*0.028F*volume_*fade;
+            const auto sample=musicCursor_+i;
+            const float t=static_cast<float>(sample)/static_cast<float>(sampleRate);
+            const float lead=std::sin(musicPhase_)+0.18F*std::sin(musicPhase_*2.0F);
+            musicPhase_+=tau*hz/static_cast<float>(sampleRate);
+            if(musicPhase_>=tau)musicPhase_-=tau;
+            // A quiet two-tone bed is mixed into the same chunk instead of
+            // competing with the melody for the SDL stream queue.
+            const float bed=std::sin(tau*82.41F*t)+0.35F*std::sin(tau*110.0F*t);
+            data[i]=(lead*0.022F+bed*0.006F)*volume_;
         }
-        (void)SDL_PutAudioStreamData(stream_,data.data(),static_cast<int>(data.size()*sizeof(float)));
-        ++musicCursor_;
+        (void)SDL_PutAudioStreamData(stream_,data.data(),chunkBytes);
+        musicCursor_+=samples;
     }
     void Tone(float hz,float seconds,float strength=0.22F) {
         if(!stream_||volume_<=0.0F)return;
@@ -241,22 +250,12 @@ public:
         }
         (void)SDL_PutAudioStreamData(stream_,data.data(),static_cast<int>(data.size()*sizeof(float)));
     }
-    void Ambient() {
-        if(!stream_||volume_<=0.0F||SDL_GetAudioStreamQueued(stream_)>12000)return;
-        constexpr std::size_t samples=6000;
-        std::array<float,samples> data{};
-        for(std::size_t i=0;i<samples;++i){
-            const float t=static_cast<float>(i)/48000.0F;
-            const float fade=0.35F+0.65F*std::sin(3.14159265F*static_cast<float>(i)/static_cast<float>(samples));
-            data[i]=(std::sin(6.283185307F*110.0F*t)+0.4F*std::sin(6.283185307F*164.81F*t))*0.015F*volume_*fade;
-        }
-        (void)SDL_PutAudioStreamData(stream_,data.data(),static_cast<int>(data.size()*sizeof(float)));
-    }
 private:
     SDL_AudioStream* stream_{nullptr};
     float volume_{0.55F};
     Theme theme_{Theme::Menu};
     std::uint64_t musicCursor_{0};
+    float musicPhase_{0.0F};
 };
 
 enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Options, Credits, Win, Confirm };
@@ -292,7 +291,6 @@ public:
             Render();
             audio_.SetTheme(screen_==Screen::Playing?Audio::Theme::Gameplay:screen_==Screen::Pause||screen_==Screen::Confirm?Audio::Theme::Pause:screen_==Screen::Win?Audio::Theme::Victory:Audio::Theme::Menu);
             audio_.Music();
-            audio_.Ambient();
             SDL_Delay(8);
         }
         return 0;

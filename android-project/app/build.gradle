@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace "com.hklabs.traceloom"
+    namespace "org.libsdl.app"
     compileSdk 35
 
     defaultConfig {

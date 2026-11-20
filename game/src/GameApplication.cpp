@@ -486,28 +486,50 @@ private:
         }
         Outline(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{54,81,102});
         const int panelX=ox+cell*static_cast<int>(level.data.width)+36;
-        Fill(renderer_,{static_cast<float>(panelX),80,static_cast<float>(width-panelX-28),static_cast<float>(height-112)},kPanel);
-        Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent);
-        Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText);
-        Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+18),174,2,kGold);
-        Text(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(width-panelX-42));
-        Text(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(width-panelX-42));
-        Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
-        Text(renderer_,recording_?"REC ●":"REC OFF",static_cast<float>(panelX+18),290,2,recording_?kDanger:kMuted);
-        Text(renderer_,"R  RECORD / FINISH TRACK",static_cast<float>(panelX+18),330,1,kText);
-        Text(renderer_,"E / SPACE  INTERACT",static_cast<float>(panelX+18),352,1,kText);
-        Text(renderer_,"WASD / ARROWS  MOVE",static_cast<float>(panelX+18),374,1,kText);
-        Text(renderer_,"ESC  PAUSE",static_cast<float>(panelX+18),396,1,kText);
-        Text(renderer_,"X  RESTART",static_cast<float>(panelX+18),418,1,kText);
-        Text(renderer_,"ECHOES",static_cast<float>(panelX+18),466,2,kEcho);
-        int row=492;
-        for(const auto&track:echoes_.Snapshot()){
-            const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
-            Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);
-            row+=20;
+        const bool compactGame=height<600;
+        const int panelTop=compactGame?68:80,panelH=height-panelTop-(compactGame?88:112),panelW=width-panelX-28;
+        Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
+        const float panelTextWidth=static_cast<float>(compactGame?std::max(60,panelW-150):panelW-42);
+        if(compactGame){
+            Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+12),82,1,kAccent);
+            Text(renderer_,level.data.name,static_cast<float>(panelX+12),100,1,kText);
+            Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+12),122,1,kGold);
+            Text(renderer_,level.objective,static_cast<float>(panelX+12),138,1,kText,panelTextWidth);
+            Text(renderer_,level.hint,static_cast<float>(panelX+12),154,1,kMuted,panelTextWidth);
+            Text(renderer_,"TRACKS "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+12),174,1,kEcho);
+            Text(renderer_,recording_?"REC ●":"REC OFF",static_cast<float>(panelX+12),190,1,recording_?kDanger:kMuted);
+            Text(renderer_,"ECHOES",static_cast<float>(panelX+12),208,1,kEcho);
+            int row=224;
+            for(const auto&track:echoes_.Snapshot()){
+                const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
+                Text(renderer_,state,static_cast<float>(panelX+12),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);
+                row+=14;
+            }
+            if(tracks_.empty())Text(renderer_,"NO TRACK",static_cast<float>(panelX+12),row,1,kMuted);
+            if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+12),static_cast<float>(height-38),1,kGold,panelTextWidth);
+        }else{
+            Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent);
+            Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText);
+            Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+18),174,2,kGold);
+            Text(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(panelW-42));
+            Text(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(panelW-42));
+            Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
+            Text(renderer_,recording_?"REC ●":"REC OFF",static_cast<float>(panelX+18),290,2,recording_?kDanger:kMuted);
+            Text(renderer_,"R  RECORD / FINISH TRACK",static_cast<float>(panelX+18),330,1,kText);
+            Text(renderer_,"E / SPACE  INTERACT",static_cast<float>(panelX+18),352,1,kText);
+            Text(renderer_,"WASD / ARROWS  MOVE",static_cast<float>(panelX+18),374,1,kText);
+            Text(renderer_,"ESC  PAUSE",static_cast<float>(panelX+18),396,1,kText);
+            Text(renderer_,"X  RESTART",static_cast<float>(panelX+18),418,1,kText);
+            Text(renderer_,"ECHOES",static_cast<float>(panelX+18),466,2,kEcho);
+            int row=492;
+            for(const auto&track:echoes_.Snapshot()){
+                const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
+                Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);
+                row+=20;
+            }
+            if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),row,1,kMuted);
+            if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(panelW-40));
         }
-        if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),row,1,kMuted);
-        if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(width-panelX-40));
         if(std::string_view(SDL_GetPlatform())=="Android")DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1);Text(renderer_,"TRACELOOM",52,18,2,kText);
@@ -515,7 +537,8 @@ private:
     }
     void DrawTouchControls(int width,int height) {
         const float w=static_cast<float>(width),h=static_cast<float>(height);
-        const SDL_FRect buttons[]={{w*0.05F,h*0.72F,w*0.13F,h*0.16F},{w*0.28F,h*0.72F,w*0.13F,h*0.16F},{w*0.17F,h*0.60F,w*0.12F,h*0.14F},{w*0.17F,h*0.86F,w*0.12F,h*0.12F},{w*0.75F,h*0.76F,w*0.18F,h*0.18F},{w*0.75F,h*0.55F,w*0.18F,h*0.16F},{w*0.90F,h*0.05F,w*0.08F,h*0.10F}};
+        const bool compact=h<600;
+        const SDL_FRect buttons[]={{w*0.04F,h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},{w*(compact?0.27F:0.28F),h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},{w*(compact?0.15F:0.17F),h*(compact?0.62F:0.60F),w*0.12F,h*0.14F},{w*(compact?0.15F:0.17F),h*(compact?0.85F:0.86F),w*0.12F,h*0.12F},{w*(compact?0.73F:0.75F),h*(compact?0.77F:0.76F),w*(compact?0.22F:0.18F),h*0.18F},{w*(compact?0.73F:0.75F),h*(compact?0.59F:0.55F),w*(compact?0.22F:0.18F),h*(compact?0.17F:0.16F)},{w*0.90F,h*0.05F,w*0.08F,h*0.10F}};
         const char*labels[]={"LEFT","RIGHT","UP","DOWN","INTERACT","RECORD","PAUSE"};
         for(std::size_t i=0;i<7;++i){Fill(renderer_,buttons[i],Color{11,22,34,230});Outline(renderer_,buttons[i],i==4?kGold:i==5?kDanger:kEcho);CenterText(renderer_,labels[i],buttons[i].x+buttons[i].w/2,buttons[i].y+buttons[i].h/2-5,1,kText);}
     }

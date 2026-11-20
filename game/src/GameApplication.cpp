@@ -192,6 +192,7 @@ private:
 
 class Audio final {
 public:
+    enum class Theme : std::uint8_t { Menu, Gameplay, Pause, Victory };
     void Initialize() {
         if(!SDL_InitSubSystem(SDL_INIT_AUDIO))return;
         SDL_AudioSpec desired{SDL_AUDIO_F32,1,48000};
@@ -200,6 +201,31 @@ public:
     }
     ~Audio(){if(stream_)SDL_DestroyAudioStream(stream_);}
     void SetVolume(std::uint8_t v)noexcept{volume_=static_cast<float>(v)/100.0F;}
+    void SetTheme(Theme theme)noexcept{
+        if(theme==theme_)return;
+        theme_=theme;musicCursor_=0;
+        if(stream_)SDL_ClearAudioStream(stream_);
+    }
+    void Music(){
+        if(!stream_||volume_<=0.0F||SDL_GetAudioStreamQueued(stream_)>12000)return;
+        constexpr std::size_t samples=6000;
+        std::array<float,samples> data{};
+        constexpr std::array<float,8> menu{220.0F,329.63F,440.0F,392.0F,246.94F,370.0F,493.88F,440.0F};
+        constexpr std::array<float,8> gameplay{110.0F,164.81F,220.0F,196.0F,98.0F,146.83F,196.0F,174.61F};
+        constexpr std::array<float,8> pause{110.0F,130.81F,164.81F,130.81F,98.0F,116.54F,146.83F,116.54F};
+        constexpr std::array<float,8> victory{440.0F,554.37F,659.25F,880.0F,659.25F,554.37F,440.0F,659.25F};
+        const auto&notes=theme_==Theme::Gameplay?gameplay:theme_==Theme::Pause?pause:theme_==Theme::Victory?victory:menu;
+        const float hz=notes[(musicCursor_/2U)%notes.size()];
+        for(std::size_t i=0;i<samples;++i){
+            const float t=static_cast<float>(i)/48000.0F;
+            const float fade=std::min(1.0F,static_cast<float>(i)/600.0F)*std::min(1.0F,static_cast<float>(samples-i)/600.0F);
+            const float phase=6.283185307F*hz*t;
+            const float wave=std::sin(phase)+0.22F*std::sin(phase*2.0F)+0.08F*std::sin(phase*0.5F);
+            data[i]=wave*0.028F*volume_*fade;
+        }
+        (void)SDL_PutAudioStreamData(stream_,data.data(),static_cast<int>(data.size()*sizeof(float)));
+        ++musicCursor_;
+    }
     void Tone(float hz,float seconds,float strength=0.22F) {
         if(!stream_||volume_<=0.0F)return;
         const std::size_t samples=static_cast<std::size_t>(48000.0F*seconds);
@@ -225,6 +251,8 @@ public:
 private:
     SDL_AudioStream* stream_{nullptr};
     float volume_{0.55F};
+    Theme theme_{Theme::Menu};
+    std::uint64_t musicCursor_{0};
 };
 
 enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Options, Credits, Win, Confirm };
@@ -258,6 +286,8 @@ public:
             if(screen_==Screen::Playing){accumulator+=elapsed;while(accumulator>=kTickMilliseconds){accumulator-=kTickMilliseconds;Step();if(screen_!=Screen::Playing)break;}}
             else accumulator=0;
             Render();
+            audio_.SetTheme(screen_==Screen::Playing?Audio::Theme::Gameplay:screen_==Screen::Pause||screen_==Screen::Confirm?Audio::Theme::Pause:screen_==Screen::Win?Audio::Theme::Victory:Audio::Theme::Menu);
+            audio_.Music();
             audio_.Ambient();
             SDL_Delay(8);
         }
@@ -347,6 +377,7 @@ private:
     }
     void CompleteLevel() {
         SDL_Log("TRACELOOM_LEVEL_COMPLETE:%zu",currentLevel_+1);
+        audio_.SetTheme(Audio::Theme::Victory);
         screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
         profile_.Mutable().completedMask=static_cast<std::uint8_t>(profile_.Data().completedMask|(1U<<currentLevel_));
         if(currentLevel_+1<content::Campaign().size())

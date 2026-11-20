@@ -70,6 +70,7 @@ Original procedural motifs for menu, gameplay, pause and victory themes are mixe
 ## Persistence
 - `profile.bin`: unlock state, last chapter, completed bitmask, volume, fullscreen, contrast; version byte and CRC32; atomically replaced.
 - `gameplay-level-N.tles`: per-level TLE world snapshot and Echo snapshots, using the existing bounded, versioned TLES codec and atomic save path.
+- Saving is unavailable during an active recording rehearsal; the unfinished recorder is transient and is not part of TLES.
 - Continue attempts to restore the last gameplay save. Starting a level clears active gameplay state but preserves campaign progress.
 
 ## Success criteria for this integration build

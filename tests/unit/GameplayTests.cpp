@@ -121,6 +121,16 @@ TEST(Echo, ResetRejectsBlockedSpawnCellWithoutMutatingController){
     EXPECT_EQ(echoes.Reset(w,id.actor),EchoError::None);
 }
 TEST(Echo, ReplayMovesAndInteractsWithSwitch){World w{5,2};EntityDescriptor sw{};sw.position={2,0};sw.mechanism=MechanismKind::Switch;auto s=w.Spawn(sw);EntityDescriptor door=Solid({3,0});door.mechanism=MechanismKind::Door;auto d=w.Spawn(door);w.Get(s.id)->linkedEntity=d.id;EchoSystem echoes;auto created=echoes.Spawn(w,EchoTape(),{0,0});ASSERT_TRUE(created.Succeeded());ASSERT_EQ(echoes.Advance(w),WorldError::None);EXPECT_EQ(w.Get(created.actor)->position,(Cell{1,0}));ASSERT_EQ(echoes.Advance(w),WorldError::None);EXPECT_TRUE(w.Get(s.id)->active);EXPECT_TRUE(w.Get(d.id)->open);EXPECT_EQ(echoes.Snapshot()[0].state,EchoState::Completed);EXPECT_TRUE(w.Get(created.actor)->enabled);}
+TEST(Echo, AdvanceExposesRejectedGameplayCommandsForFrontendFeedback){
+    World w{3,2};auto player=w.Spawn(Player({0,0}));ASSERT_TRUE(player.id.IsValid());
+    ASSERT_TRUE(w.Spawn(Solid({1,0})).id.IsValid());EchoSystem echoes;
+    recording::RecordingData empty{};empty.initialState=simulation::SimulationState{0,0};empty.finalTick=1;
+    ASSERT_TRUE(echoes.Spawn(w,empty,{2,1}).Succeeded());
+    ASSERT_EQ(w.Queue({1,1,CommandKind::Move,player.id,{},Direction::East}),WorldError::None);
+    AdvanceResult result{};ASSERT_EQ(echoes.Advance(w,&result),WorldError::None);
+    EXPECT_EQ(result.completedTick,1U);EXPECT_EQ(result.rejectedCommands,1U);EXPECT_EQ(result.executedCommands,0U);
+    EXPECT_EQ(w.Get(player.id)->position,(Cell{0,0}));
+}
 TEST(Echo, CompletedEchoRemainsOnPressurePlateAndHoldsDoor) {
     World w{4,2};
     EntityDescriptor plate{}; plate.position={1,0}; plate.mechanism=MechanismKind::PressurePlate;

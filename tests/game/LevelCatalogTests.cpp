@@ -193,4 +193,3 @@ TEST(Campaign, FirstThreadFullSolutionKeepsEchoPlateOpenAndReachesGoal) {
 }
 
 }
-}

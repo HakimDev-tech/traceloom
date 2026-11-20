@@ -27,6 +27,58 @@ jobs:
         run: |
           chmod +x android-project/scripts/build-android.sh
           android-project/scripts/build-android.sh
+      - name: Build x86_64 emulator debug APK
+        run: .tools/gradle-8.9/bin/gradle --no-daemon -PtargetAbi=x86_64 assembleDebug
+      - name: Install emulator and Android 35 x86_64 image
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 5 -type f -name sdkmanager | sort | tail -n 1)"
+          AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 5 -type f -name avdmanager | sort | tail -n 1)"
+          "$SDKMANAGER" --install "emulator" "system-images;android-35;google_apis;x86_64"
+          echo "no" | "$AVDMANAGER" create avd --name traceloom-ci --package "system-images;android-35;google_apis;x86_64" --device pixel_2 --force
+      - name: Boot emulator and launch TRACELOOM
+        timeout-minutes: 10
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd traceloom-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
+          adb wait-for-device
+          for attempt in $(seq 1 60); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1" ]; then break; fi
+            sleep 5
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1"
+          adb shell wm size 1920x1080
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 1
+          adb install -r android-project/app/build/outputs/apk/debug/app-debug.apk
+          adb shell am start -n com.hklabs.traceloom/org.libsdl.app.SDLActivity
+          sleep 5
+          adb shell pidof com.hklabs.traceloom
+      - name: Touch-play First Thread to completion
+        timeout-minutes: 5
+        run: |
+          tap() { adb shell input tap "$1" "$2"; sleep 0.18; }
+          # Main menu -> chapter select -> first puzzle.
+          tap 960 399
+          sleep 1
+          tap 960 220
+          sleep 1
+          # Record an Echo: 3 steps east and 1 south to the pressure plate.
+          tap 1613 670
+          tap 672 864
+          tap 672 864
+          tap 672 864
+          tap 442 886
+          tap 1613 670
+          sleep 1
+          # The Echo holds the gate; move the live player through the gate to the exit.
+          for i in 1 2 3 4 5; do tap 672 864; done
+          for i in 1 2; do tap 442 886; done
+          tap 672 864
+          for i in 1 2 3 4; do tap 442 886; done
+          for i in 1 2 3 4 5 6; do tap 672 864; done
+          sleep 2
+          adb logcat -d > android-smoke-logcat.txt
+          grep -q "TRACELOOM_LEVEL_COMPLETE:1" android-smoke-logcat.txt
+          adb exec-out screencap -p > android-smoke.png
       - name: Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

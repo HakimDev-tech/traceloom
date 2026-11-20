@@ -81,6 +81,22 @@ jobs:
         run: cmake --build --preset windows-release --parallel 2
       - name: Test
         run: ctest --preset windows-release
+      - name: Package Windows release
+        shell: pwsh
+        run: |
+          $package = "build/package/traceloom-windows"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item "build/windows-release/game/Release/*" -Destination $package -Recurse -Force
+          Copy-Item "README.md" -Destination $package
+          Copy-Item "LICENSE" -Destination $package
+          Copy-Item "docs/engine/GAMEPLAY_C6.md" -Destination $package
+          Compress-Archive -Path "$package/*" -DestinationPath "build/traceloom-windows-release.zip" -Force
+      - name: Upload Windows release package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: traceloom-windows-release
+          path: build/traceloom-windows-release.zip
+          retention-days: 14
 
   static-analysis:
     name: GCC static analyzer / headless

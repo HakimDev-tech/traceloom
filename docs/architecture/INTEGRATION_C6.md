@@ -7,7 +7,7 @@ TRACELOOM's integration frontend is native C++20 + SDL3. Godot 4/GDExtension was
 - The repository already pins SDL3, has a native SDL application target, and uses CMake/CI on Windows and Linux.
 - TLE gameplay is a deterministic C++ library and can remain the authority for World, commands, collisions, mechanisms, Echo playback, and TLES persistence.
 - An SDL-native UI avoids introducing a second project/build/ABI lifecycle before gameplay is complete.
-- Android with SDL3 is technically possible, but requires an Android Java/Gradle wrapper, NDK packaging, touch input and lifecycle validation. Those are not implemented or tested here; desktop CI does not prove Android compatibility.
+- Android with SDL3 requires a Java/Gradle wrapper, NDK packaging, touch input and lifecycle validation. The branch now includes an Android Gradle project, arm64 APK build, x86_64 emulator build and a scripted touch smoke playthrough; physical-device compatibility is still unproven.
 
 ## Runtime boundaries
 - traceloom_content: SDL-free campaign definitions, links, and LevelData.
@@ -34,9 +34,9 @@ Completed Echoes are stationary enabled actors. This is necessary for puzzle log
 ## Platform status
 | Platform | Implementation | Evidence |
 |---|---|---|
-| Windows | SDL3 native frontend, keyboard/mouse, CMake Release target | CI compile/test pending for PR |
-| Linux | SDL3 native frontend, keyboard/mouse, CMake Release target | CI compile/test pending for PR |
-| Android | Architecture considered; project/export wrapper not implemented | Not validated |
+| Windows | SDL3 frontend, keyboard/mouse, CMake Release package | Current-head CI and clean-machine installation pending |
+| Linux | SDL3 frontend, keyboard/mouse, CMake Release target | Current-head CI pending |
+| Android | Gradle/NDK wrapper, arm64 Release APK, touch controls, x86_64 emulator smoke workflow | Current-head build/emulator CI pending; no physical-device test |
 
 ## Decisions and residual risks
-See ADR-0009. This frontend is intentionally a direct SDL presentation layer, not a second gameplay engine. Typed recording, Android wrapper/touch UX, clean-machine packaging, full audio content, and human playtest balance remain future work.
+See ADR-0009. This frontend is intentionally a direct SDL presentation layer, not a second gameplay engine. Typed recording, release signing, clean-machine packaging, composed audio, physical Android validation, and human playtest balance remain future work.

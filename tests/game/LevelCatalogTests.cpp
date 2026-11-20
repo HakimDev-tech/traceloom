@@ -62,8 +62,6 @@ TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
     ASSERT_TRUE(world.Advance().Succeeded());
     EXPECT_TRUE(world.Get(plate)->active);
     EXPECT_TRUE(world.Get(door)->open);
-    EXPECT_TRUE(world.Get(plate)->active);
-    EXPECT_TRUE(world.Get(door)->open);
     SaveData save{world.Snapshot(), echoes.Snapshot()};
     std::vector<std::uint8_t> bytes;
     ASSERT_EQ(SerializeSave(save, bytes), SaveError::None);

@@ -80,28 +80,51 @@ constexpr std::array<std::uint8_t, 7> Glyph(char input) noexcept {
     }
 }
 bool gHighContrast=false;
+#if defined(__ANDROID__)
+template<class T> class JniLocalRef final {
+public:
+    JniLocalRef(JNIEnv* env,T reference) noexcept:env_{env},reference_{reference}{}
+    ~JniLocalRef(){if(reference_)env_->DeleteLocalRef(reference_);}
+    JniLocalRef(const JniLocalRef&)=delete;
+    JniLocalRef& operator=(const JniLocalRef&)=delete;
+    [[nodiscard]] T get() const noexcept{return reference_;}
+    [[nodiscard]] explicit operator bool() const noexcept{return reference_!=nullptr;}
+private:
+    JNIEnv* env_{};
+    T reference_{};
+};
+#endif
 void Haptic(int durationMs) noexcept {
 #if defined(__ANDROID__)
-    JNIEnv* env=SDL_GetAndroidJNIEnv();jobject activity=SDL_GetAndroidActivity();
-    if(!env||!activity)return;
+    JNIEnv* env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    if(!env)return;
     const auto clearException=[env](){if(env->ExceptionCheck())env->ExceptionClear();};
-    jclass activityClass=env->GetObjectClass(activity);if(!activityClass){clearException();return;}
-    const jmethodID getSystemService=env->GetMethodID(activityClass,"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;");
-    if(!getSystemService){clearException();env->DeleteLocalRef(activityClass);return;}
-    jstring serviceName=env->NewStringUTF("vibrator");if(!serviceName){clearException();env->DeleteLocalRef(activityClass);return;}
-    jobject vibrator=env->CallObjectMethod(activity,getSystemService,serviceName);clearException();env->DeleteLocalRef(serviceName);env->DeleteLocalRef(activityClass);
-    if(!vibrator)return;
-    jclass vibratorClass=env->GetObjectClass(vibrator);if(!vibratorClass){clearException();env->DeleteLocalRef(vibrator);return;}
-    const jmethodID hasVibrator=env->GetMethodID(vibratorClass,"hasVibrator","()Z");
-    if(!hasVibrator||!env->CallBooleanMethod(vibrator,hasVibrator)){clearException();env->DeleteLocalRef(vibratorClass);env->DeleteLocalRef(vibrator);return;}
-    jclass effectClass=env->FindClass("android/os/VibrationEffect");if(!effectClass){clearException();env->DeleteLocalRef(vibratorClass);env->DeleteLocalRef(vibrator);return;}
-    const jmethodID createOneShot=env->GetStaticMethodID(effectClass,"createOneShot","(JI)Landroid/os/VibrationEffect;");
-    const jmethodID vibrate=env->GetMethodID(vibratorClass,"vibrate","(Landroid/os/VibrationEffect;)V");
-    if(!createOneShot||!vibrate){clearException();env->DeleteLocalRef(effectClass);env->DeleteLocalRef(vibratorClass);env->DeleteLocalRef(vibrator);return;}
-    const jobject effect=env->CallStaticObjectMethod(effectClass,createOneShot,static_cast<jlong>(std::clamp(durationMs,8,45)),static_cast<jint>(-1));
+    JniLocalRef<jobject> activity{env,static_cast<jobject>(SDL_GetAndroidActivity())};
+    if(!activity)return;
+    JniLocalRef<jclass> activityClass{env,env->GetObjectClass(activity.get())};
+    if(!activityClass){clearException();return;}
+    const jmethodID getSystemService=env->GetMethodID(activityClass.get(),"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;");
+    if(!getSystemService){clearException();return;}
+    JniLocalRef<jstring> serviceName{env,env->NewStringUTF("vibrator")};
+    if(!serviceName){clearException();return;}
+    JniLocalRef<jobject> vibrator{env,env->CallObjectMethod(activity.get(),getSystemService,serviceName.get())};
     clearException();
-    if(effect){env->CallVoidMethod(vibrator,vibrate,effect);clearException();env->DeleteLocalRef(effect);}
-    env->DeleteLocalRef(effectClass);env->DeleteLocalRef(vibratorClass);env->DeleteLocalRef(vibrator);
+    if(!vibrator)return;
+    JniLocalRef<jclass> vibratorClass{env,env->GetObjectClass(vibrator.get())};
+    if(!vibratorClass){clearException();return;}
+    const jmethodID hasVibrator=env->GetMethodID(vibratorClass.get(),"hasVibrator","()Z");
+    if(!hasVibrator){clearException();return;}
+    const jboolean available=env->CallBooleanMethod(vibrator.get(),hasVibrator);
+    clearException();
+    if(available!=JNI_TRUE)return;
+    JniLocalRef<jclass> effectClass{env,env->FindClass("android/os/VibrationEffect")};
+    if(!effectClass){clearException();return;}
+    const jmethodID createOneShot=env->GetStaticMethodID(effectClass.get(),"createOneShot","(JI)Landroid/os/VibrationEffect;");
+    const jmethodID vibrate=env->GetMethodID(vibratorClass.get(),"vibrate","(Landroid/os/VibrationEffect;)V");
+    if(!createOneShot||!vibrate){clearException();return;}
+    JniLocalRef<jobject> effect{env,env->CallStaticObjectMethod(effectClass.get(),createOneShot,static_cast<jlong>(std::clamp(durationMs,8,45)),static_cast<jint>(-1))};
+    clearException();
+    if(effect){env->CallVoidMethod(vibrator.get(),vibrate,effect.get());clearException();}
 #else
     (void)durationMs;
 #endif

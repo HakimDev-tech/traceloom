@@ -32,15 +32,14 @@ Native C++20 + SDL3 was selected over Godot/GDExtension for this integration; se
 - The AVD provisioning workflow now uses an explicit AVD home/path and captures boot diagnostics; the smoke script exercises Credits/Options/back navigation and First Thread completion. These changes have not yet been executed successfully.
 - No physical Android device was available; haptics and lifecycle behavior on hardware remain untested.
 
-## Post-validation review fixes (unverified on latest head)
+## Post-validation review fixes (latest head unverified)
 - Saving is blocked during an active recording rehearsal because TLES does not persist the frontend recorder state.
 - Android touch input no longer routes synthetic mouse-down events through the menu a second time; mobile taps are handled through finger events only.
-- The SDL input adapter now accepts at most one live-player command per fixed tick, preventing rapid keyboard/touch events from batching multiple grid moves into one simulation tick.
-- Android touch input now hit-tests the exact rectangles used to draw the controls, eliminating broad tap regions that could trigger adjacent actions; directional hitboxes were narrowed to remove overlap.
-- Touch geometry is centralized as normalized layout data consumed by rendering and touch input. The hit-test uses half-open rectangles so shared boundaries cannot activate two adjacent controls. New headless tests cover compact/standard bounds, overlap, and boundary semantics; added to CTest, execution pending CI recovery.
-- A standalone C++20 harness compiling the touch-layout helper with `-Wall -Wextra -Werror -pedantic` passed bounds, pairwise non-overlap and half-open boundary checks. This does not replace the project build or CTest.
-- Touch control geometry is now normalized and shared by frontend rendering and touch hit-testing. New headless regression tests check standard/compact layout bounds, pairwise overlap, and hit-test edge semantics; registered in CTest, execution pending CI recovery.
-- These fixes are committed after the `5f929f0` CI evidence and have not yet been validated. Latest attempts include Build/Test run 198 and Android run 94 were both rerun; both attempts failed again with no job steps/logs. Quality Follow-up run 127 was also rerun and failed without steps or logs. The latest head includes the touch-layout refactor and regression tests. All three workflows continue to fail before exposing job steps; job-log retrieval returns BlobNotFound. Root cause remains unknown, and no local build was possible in this environment.
+- The SDL input adapter accepts at most one live-player command per fixed tick, preventing rapid keyboard/touch events from batching multiple grid moves into one simulation tick.
+- Touch hit-testing now uses the same normalized layout as rendering. Half-open hitboxes prevent adjacent controls from sharing an ambiguous boundary.
+- Added CTest regression coverage for standard/compact bounds, pairwise overlap, and half-open hit-test edges.
+- A standalone C++20 harness compiled the helper with `-Wall -Wextra -Werror -pedantic` and passed geometry/boundary checks. This is not a full application build or CTest run.
+- Latest workflow evidence: Build/Test #216, Android #111 and Quality Follow-up #144 failed without exposed job steps. Job log downloads return BlobNotFound; reruns fail at the same stage. The runner/workflow cause remains undiagnosed. No full local build was possible.
 
 ## Residual release gaps
 - Android build/emulator validation on the latest commit and physical-device testing.

@@ -251,8 +251,8 @@ public:
                 if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)HandleKey(event.key.key);
                 if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT)HandleClick(event.button.x,event.button.y);
                 if(event.type==SDL_EVENT_FINGER_DOWN)HandleTouch(event.tfinger.x,event.tfinger.y);
-                if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)pending_.clear();
-                if(event.type==SDL_EVENT_WINDOW_MINIMIZED&&screen_==Screen::Playing){screen_=Screen::Pause;selected_=0;pending_.clear();}
+                if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){pending_.clear();if(screen_==Screen::Playing){screen_=Screen::Pause;selected_=0;}}
+                if((event.type==SDL_EVENT_WINDOW_MINIMIZED||event.type==SDL_EVENT_WINDOW_HIDDEN)&&screen_==Screen::Playing){screen_=Screen::Pause;selected_=0;pending_.clear();}
             }
             const Uint64 now=SDL_GetTicks();const auto elapsed=static_cast<std::uint32_t>(std::min<Uint64>(now-previous,500));previous=now;
             if(screen_==Screen::Playing){accumulator+=elapsed;while(accumulator>=kTickMilliseconds){accumulator-=kTickMilliseconds;Step();if(screen_!=Screen::Playing)break;}}

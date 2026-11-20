@@ -20,7 +20,7 @@ enum class TouchAction : unsigned char {
 [[nodiscard]] constexpr std::array<NormalizedRect, 7> TouchControlLayout(bool compact) noexcept {
     return {{
         {0.04F, compact ? 0.78F : 0.72F, compact ? 0.11F : 0.13F, compact ? 0.15F : 0.16F},
-        {compact ? 0.27F : 0.28F, compact ? 0.78F : 0.72F, compact ? 0.11F : 0.13F, compact ? 0.15F : 0.16F},
+        {compact ? 0.27F : 0.28F, compact ? 0.78F : 0.72F, compact ? 0.15F : 0.13F, compact ? 0.15F : 0.16F},
         {compact ? 0.15F : 0.17F, compact ? 0.62F : 0.60F, compact ? 0.12F : 0.11F, 0.14F},
         {compact ? 0.15F : 0.17F, compact ? 0.85F : 0.86F, compact ? 0.12F : 0.11F, 0.12F},
         {compact ? 0.73F : 0.75F, compact ? 0.77F : 0.76F, compact ? 0.22F : 0.18F, 0.18F},

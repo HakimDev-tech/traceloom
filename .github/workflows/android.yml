@@ -80,7 +80,16 @@ jobs:
         timeout-minutes: 5
         run: |
           tap() { adb shell input tap "$1" "$2"; sleep 0.18; }
-          # Main menu -> chapter select -> first puzzle.
+          # Exercise credits/options touch navigation and persisted settings.
+          tap 960 531
+          sleep 1
+          tap 960 1024
+          tap 960 465
+          tap 960 452
+          tap 960 580
+          # Chapter select back button, then enter the first puzzle.
+          tap 960 399
+          tap 960 1024
           tap 960 399
           sleep 1
           tap 960 220

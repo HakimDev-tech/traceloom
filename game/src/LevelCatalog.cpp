@@ -67,7 +67,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             result.push_back(MakeLevel(1, "FIRST THREAD", width, 11, {2, 2}, {14, 8},
                 "Record an Echo on the pressure plate. Cross the gate while it stays held.",
                 "Record: move EAST x3, SOUTH x1. Wait for the Echo to hold the plate, then cross.",
-                std::move(walls), std::move(p)));
+                Divider(width, 5, gates), std::move(p)));
         }
         {
             constexpr std::uint32_t width = 18;
@@ -111,7 +111,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             result.push_back(MakeLevel(3, "CONVERGENCE", width, 12, {2, 2}, {17, 9},
                 "Keep the Echo's gate open and activate the second gate. Reach the far exit.",
                 "Wait for the Echo on the plate. Toggle the second gate, then route through its opening.",
-                Divider(width, 5, gates), std::move(p)));
+                std::move(walls), std::move(p)));
         }
         return result;
     }();

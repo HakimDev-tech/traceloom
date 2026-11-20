@@ -92,7 +92,7 @@ WorldError EchoSystem::Advance(World& world) {
         echo.cursor = nextCursors[index];
         if (echo.replay.GetStatus().state == recording::ReplayState::Completed)
             echo.state = EchoState::Completed;
-        if (echo.state == EchoState::Completed || echo.state == EchoState::Stopped) {
+        if (echo.state == EchoState::Stopped) {
             auto* actor = world.Get(echo.actor);
             if (actor) actor->enabled = false;
         }

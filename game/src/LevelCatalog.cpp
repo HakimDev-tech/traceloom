@@ -67,11 +67,15 @@ std::span<const LevelDefinition> Campaign() noexcept {
             result.push_back(MakeLevel(1, "FIRST THREAD", width, 11, {2, 2}, {14, 8},
                 "Record an Echo on the pressure plate. Cross the gate while it stays held.",
                 "Record: move EAST x3, SOUTH x1. Wait for the Echo to hold the plate, then cross.",
-                Divider(width, 5, gates), std::move(p)));
+                std::move(walls), std::move(p)));
         }
         {
             constexpr std::uint32_t width = 18;
-            const std::uint32_t gates[]{8, 12};
+            const std::uint32_t gates[]{8};
+            const std::uint32_t secondGate[]{12};
+            auto walls=Divider(width,6,gates);
+            auto lowerWalls=Divider(width,8,secondGate);
+            walls.insert(walls.end(),lowerWalls.begin(),lowerWalls.end());
             std::vector<LevelPlacement> p;
             p.push_back({Actor({2, 2}, ActorKind::Player), {}});
             const auto plateDoor = p.size();
@@ -79,25 +83,29 @@ std::span<const LevelDefinition> Campaign() noexcept {
             auto plate = Mechanism({4, 3}, MechanismKind::PressurePlate);
             p.push_back({plate, plateDoor});
             const auto switchDoor = p.size();
-            p.push_back({Mechanism({12, 6}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({12, 8}, MechanismKind::Door, true), {}});
             auto sw = Mechanism({6, 2}, MechanismKind::Switch);
             p.push_back({sw, switchDoor});
             p.push_back({Mechanism({15, 9}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(2, "DUAL SIGNAL", width, 12, {2, 2}, {15, 9},
                 "Hold the first gate with an Echo, then switch on the second gate.",
                 "Wait for the Echo to hold the plate. Then toggle the switch before crossing.",
-                Divider(width, 6, gates), std::move(p)));
+                std::move(walls), std::move(p)));
         }
         {
             constexpr std::uint32_t width = 20;
-            const std::uint32_t gates[]{7, 11};
+            const std::uint32_t gates[]{7};
+            const std::uint32_t secondGate[]{14};
+            auto walls=Divider(width,5,gates);
+            auto lowerWalls=Divider(width,8,secondGate);
+            walls.insert(walls.end(),lowerWalls.begin(),lowerWalls.end());
             std::vector<LevelPlacement> p;
             p.push_back({Actor({2, 2}, ActorKind::Player), {}});
             const auto plateDoor = p.size();
             p.push_back({Mechanism({7, 5}, MechanismKind::Door, true), {}});
             p.push_back({Mechanism({4, 3}, MechanismKind::PressurePlate), plateDoor});
             const auto switchDoor = p.size();
-            p.push_back({Mechanism({11, 5}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({14, 8}, MechanismKind::Door, true), {}});
             p.push_back({Mechanism({5, 2}, MechanismKind::Switch), switchDoor});
             p.push_back({Mechanism({17, 9}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(3, "CONVERGENCE", width, 12, {2, 2}, {17, 9},

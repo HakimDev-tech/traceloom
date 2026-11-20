@@ -14,7 +14,7 @@ public:[[nodiscard]]recording::RecordingError Start(simulation::SimulationState 
 private:recording::RecordingSession session_{};EntityId actor_{};
 };
 class EchoSystem final{
-public:[[nodiscard]]EchoResult Spawn(World&,const recording::RecordingData&,Cell);[[nodiscard]]WorldError Advance(World&);[[nodiscard]]EchoError Stop(World&,EntityId)noexcept;[[nodiscard]]EchoError Reset(World&,EntityId);[[nodiscard]]std::size_t Count()const noexcept{return echoes_.size();}[[nodiscard]]std::vector<EchoSnapshot>Snapshot()const;[[nodiscard]]EchoError Restore(World&,const std::vector<EchoSnapshot>&);
+public:[[nodiscard]]EchoResult Spawn(World&,const recording::RecordingData&,Cell);[[nodiscard]]WorldError Advance(World&,AdvanceResult* result=nullptr);[[nodiscard]]EchoError Stop(World&,EntityId)noexcept;[[nodiscard]]EchoError Reset(World&,EntityId);[[nodiscard]]std::size_t Count()const noexcept{return echoes_.size();}[[nodiscard]]std::vector<EchoSnapshot>Snapshot()const;[[nodiscard]]EchoError Restore(World&,const std::vector<EchoSnapshot>&);
 private:struct Controller final{EntityId actor{};Cell spawnCell{};recording::RecordingData tape{};recording::Replay replay{};std::size_t cursor{0};EchoState state{EchoState::Running};};[[nodiscard]]static bool ValidTape(const recording::RecordingData&)noexcept;std::vector<Controller>echoes_{};
 };
 }

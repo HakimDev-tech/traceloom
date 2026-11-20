@@ -361,17 +361,19 @@ private:
             if(queued!=WorldError::None){message_="COMMAND REJECTED";messageTicks_=16;continue;}
             if(recording_){const auto rec=recorder_.Record(command,world_.Tick());if(rec!=tle::recording::RecordingError::None){message_="RECORDING ERROR";messageTicks_=24;}}
         }
+        AdvanceResult simulationResult{};
         if(recording_){
-            const auto step=world_.Advance();
-            if(!step.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
+            simulationResult=world_.Advance();
+            if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }else if(echoes_.Count()!=0){
-            const auto step=echoes_.Advance(world_);
+            const auto step=echoes_.Advance(world_,&simulationResult);
             if(step!=WorldError::None){message_="ECHO ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }else{
-            const auto step=world_.Advance();
-            if(!step.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
+            simulationResult=world_.Advance();
+            if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }
         pending_.clear();
+        if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;}
         if(recordStopRequested_){recordStopRequested_=false;FinishTrack();return;}
         if(messageTicks_>0)--messageTicks_;
         const auto*player=world_.Get(player_);

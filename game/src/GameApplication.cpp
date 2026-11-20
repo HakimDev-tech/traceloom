@@ -480,6 +480,9 @@ private:
             else if(action==3){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}
             else if(action==4){screen_=previousScreen_;selected_=0;}
             break;
+        case Screen::Credits:
+            if(action==0){screen_=Screen::Main;selected_=0;}
+            break;
         case Screen::Win:
             if(action==0){
                 if(currentLevel_+1<content::Campaign().size()&&currentLevel_+1<profile_.Data().unlocked)

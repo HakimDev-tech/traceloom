@@ -102,3 +102,4 @@ Remaining: Android build/emulator and hardware validation, Windows packaging on 
   - Simulation microbenchmark: five repetitions of 100,000 ticks — mean **0.003890 s**, **25,709,357 ticks/s**.
 - These measurements indicate the deterministic simulation and four-Echo gameplay workload are comfortably faster than real-time tick requirements in this sandbox, but do not establish renderer/frame performance or target-device performance.
 - The fuzz targets remain unexecuted here: Clang/libFuzzer is not installed, and the binary corpus files could not be transferred through the connector. This limitation is explicit; no fuzz coverage is claimed.
+- Repeated a real executable startup/loop/shutdown smoke using SDL's dummy video/audio drivers and a controlled SDL quit event: game process returned **exit code 0**. This verifies initialization and clean controlled shutdown in this sandbox only; it is not UI navigation or human gameplay validation.

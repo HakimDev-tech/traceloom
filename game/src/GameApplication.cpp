@@ -101,9 +101,9 @@ void CenterText(SDL_Renderer* renderer,std::string_view text,float center,float 
 }
 SDL_FRect ButtonRect(int x,int y,int w,int h) { return {static_cast<float>(x),static_cast<float>(y),static_cast<float>(w),static_cast<float>(h)}; }
 bool CompactUi(int height) noexcept { return height < 700; }
-int MainMenuTop(int height) noexcept { return height < 700 ? 145 : height < 700 ? 190 : 310; }
-int MainMenuStep(int height) noexcept { return height < 700 ? 43 : height < 700 ? 50 : 66; }
-int MainMenuButtonHeight(int height) noexcept { return height < 700 ? 36 : height < 700 ? 40 : 46; }
+int MainMenuTop(int height) noexcept { return height < 600 ? 145 : height < 700 ? 190 : 310; }
+int MainMenuStep(int height) noexcept { return height < 600 ? 43 : height < 700 ? 50 : 66; }
+int MainMenuButtonHeight(int height) noexcept { return height < 600 ? 36 : height < 700 ? 40 : 46; }
 int MainMenuButtonWidth(int width) noexcept { return std::max(220, std::min(340, width - 40)); }
 int LevelListTop(int height) noexcept { return height < 700 ? 70 : 180; }
 int LevelListStep(int height) noexcept { return height < 700 ? 76 : 116; }

@@ -176,13 +176,13 @@ public:
     void Initialize() {
         if(!SDL_InitSubSystem(SDL_INIT_AUDIO))return;
         SDL_AudioSpec desired{SDL_AUDIO_F32,1,48000};
-        device_=SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&desired);
-        if(device_!=0)SDL_ResumeAudioDevice(device_);
+        stream_=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&desired,nullptr,nullptr);
+        if(stream_)SDL_ResumeAudioStreamDevice(stream_);
     }
-    ~Audio(){if(device_)SDL_CloseAudioDevice(device_);}
+    ~Audio(){if(stream_)SDL_DestroyAudioStream(stream_);}
     void SetVolume(std::uint8_t v)noexcept{volume_=static_cast<float>(v)/100.0F;}
     void Tone(float hz,float seconds,float strength=0.22F) {
-        if(!device_||volume_<=0.0F)return;
+        if(!stream_||volume_<=0.0F)return;
         const std::size_t samples=static_cast<std::size_t>(48000.0F*seconds);
         std::vector<float> data(samples);
         for(std::size_t i=0;i<samples;++i){
@@ -190,10 +190,10 @@ public:
             const float fade=std::min(1.0F,static_cast<float>(i)/480.0F)*std::min(1.0F,static_cast<float>(samples-i)/1200.0F);
             data[i]=std::sin(6.283185307F*hz*t)*strength*volume_*fade;
         }
-        (void)SDL_QueueAudio(device_,data.data(),static_cast<Uint32>(data.size()*sizeof(float)));
+        (void)SDL_PutAudioStreamData(stream_,data.data(),static_cast<int>(data.size()*sizeof(float)));
     }
     void Ambient() {
-        if(!device_||volume_<=0.0F||SDL_GetQueuedAudioSize(device_)>12000U)return;
+        if(!stream_||volume_<=0.0F||SDL_GetAudioStreamQueued(stream_)>12000)return;
         constexpr std::size_t samples=6000;
         std::array<float,samples> data{};
         for(std::size_t i=0;i<samples;++i){
@@ -201,10 +201,10 @@ public:
             const float fade=0.35F+0.65F*std::sin(3.14159265F*static_cast<float>(i)/static_cast<float>(samples));
             data[i]=(std::sin(6.283185307F*110.0F*t)+0.4F*std::sin(6.283185307F*164.81F*t))*0.015F*volume_*fade;
         }
-        (void)SDL_QueueAudio(device_,data.data(),static_cast<Uint32>(data.size()*sizeof(float)));
+        (void)SDL_PutAudioStreamData(stream_,data.data(),static_cast<int>(data.size()*sizeof(float)));
     }
 private:
-    SDL_AudioDeviceID device_{0};
+    SDL_AudioStream* stream_{nullptr};
     float volume_{0.55F};
 };
 

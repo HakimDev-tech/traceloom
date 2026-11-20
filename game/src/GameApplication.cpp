@@ -584,9 +584,22 @@ private:
         int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
         const float x=nx*static_cast<float>(width),y=ny*static_cast<float>(height);
         if(screen_!=Screen::Playing){HandleClick(x,y);return;}
-        if(x>static_cast<float>(width)*0.90F&&y<static_cast<float>(height)*0.18F){screen_=Screen::Pause;selected_=0;pending_.clear();return;}
-        if(x>static_cast<float>(width)*0.72F&&y>static_cast<float>(height)*0.52F){if(y<static_cast<float>(height)*0.72F){if(recording_)recordStopRequested_=true;else StartTrack();}else Queue(CommandKind::Interact);return;}
-        if(x<static_cast<float>(width)*0.42F&&y>static_cast<float>(height)*0.60F){if(x<static_cast<float>(width)*0.18F)Queue(CommandKind::Move,Direction::West);else if(x>static_cast<float>(width)*0.28F)Queue(CommandKind::Move,Direction::East);else if(y<static_cast<float>(height)*0.76F)Queue(CommandKind::Move,Direction::North);else Queue(CommandKind::Move,Direction::South);}
+        const auto buttons=TouchControlRects(width,height);
+        const auto inside=[x,y](const SDL_FRect& rect){return x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;};
+        for(std::size_t i=0;i<buttons.size();++i){
+            if(!inside(buttons[i]))continue;
+            switch(i){
+            case 0:Queue(CommandKind::Move,Direction::West);break;
+            case 1:Queue(CommandKind::Move,Direction::East);break;
+            case 2:Queue(CommandKind::Move,Direction::North);break;
+            case 3:Queue(CommandKind::Move,Direction::South);break;
+            case 4:Queue(CommandKind::Interact);break;
+            case 5:if(recording_)recordStopRequested_=true;else StartTrack();break;
+            case 6:screen_=Screen::Pause;selected_=0;pending_.clear();break;
+            default:break;
+            }
+            return;
+        }
     }
     int Hit(float x,float y)const {
         int width=1200,height=780;SDL_GetWindowSize(window_,&width,&height);
@@ -672,12 +685,21 @@ private:
         Logo(renderer_,22,17,1);Text(renderer_,"TRACELOOM",52,18,2,kText);
         Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-200),20,2,kMuted);
     }
-    void DrawTouchControls(int width,int height) {
+    std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
         const float w=static_cast<float>(width),h=static_cast<float>(height);
         const bool compact=h<600;
-        const SDL_FRect buttons[]={{w*0.04F,h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},{w*(compact?0.27F:0.28F),h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},{w*(compact?0.15F:0.17F),h*(compact?0.62F:0.60F),w*0.12F,h*0.14F},{w*(compact?0.15F:0.17F),h*(compact?0.85F:0.86F),w*0.12F,h*0.12F},{w*(compact?0.73F:0.75F),h*(compact?0.77F:0.76F),w*(compact?0.22F:0.18F),h*0.18F},{w*(compact?0.73F:0.75F),h*(compact?0.59F:0.55F),w*(compact?0.22F:0.18F),h*(compact?0.17F:0.16F)},{w*0.90F,h*0.05F,w*0.08F,h*0.10F}};
+        return {{{w*0.04F,h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},
+                 {w*(compact?0.27F:0.28F),h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},
+                 {w*(compact?0.15F:0.17F),h*(compact?0.62F:0.60F),w*0.12F,h*0.14F},
+                 {w*(compact?0.15F:0.17F),h*(compact?0.85F:0.86F),w*0.12F,h*0.12F},
+                 {w*(compact?0.73F:0.75F),h*(compact?0.77F:0.76F),w*(compact?0.22F:0.18F),h*0.18F},
+                 {w*(compact?0.73F:0.75F),h*(compact?0.59F:0.55F),w*(compact?0.22F:0.18F),h*(compact?0.17F:0.16F)},
+                 {w*0.90F,h*0.05F,w*0.08F,h*0.10F}}};
+    }
+    void DrawTouchControls(int width,int height) {
+        const auto buttons=TouchControlRects(width,height);
         const char*labels[]={"LEFT","RIGHT","UP","DOWN","INTERACT","RECORD","PAUSE"};
-        for(std::size_t i=0;i<7;++i){Fill(renderer_,buttons[i],Color{11,22,34,230});Outline(renderer_,buttons[i],i==4?kGold:i==5?kDanger:kEcho);CenterText(renderer_,labels[i],buttons[i].x+buttons[i].w/2,buttons[i].y+buttons[i].h/2-5,1,kText);}
+        for(std::size_t i=0;i<buttons.size();++i){Fill(renderer_,buttons[i],Color{11,22,34,230});Outline(renderer_,buttons[i],i==4?kGold:i==5?kDanger:kEcho);CenterText(renderer_,labels[i],buttons[i].x+buttons[i].w/2,buttons[i].y+buttons[i].h/2-5,1,kText);}
     }
     void Render() {
         int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);

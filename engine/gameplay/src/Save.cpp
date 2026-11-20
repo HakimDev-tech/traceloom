@@ -174,8 +174,8 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             return SaveError::InvalidSnapshot;
         const Collider echoCollider{true, false, true, 2, 0xffffffffU};
         for (const auto& slot : world.slots)
-            if (slot.alive && IsSolid(slot.entity) && slot.entity.position == echo.spawnCell &&
-                MasksOverlap(echoCollider, slot.entity.collider)) return SaveError::InvalidSnapshot;
+            if (slot.alive && IsSolid(slot.entity) && slot.entity.actor != ActorKind::Player &&
+                slot.entity.position == echo.spawnCell && MasksOverlap(echoCollider, slot.entity.collider)) return SaveError::InvalidSnapshot;
         const auto cursor = static_cast<std::size_t>(std::count_if(echo.tape.commands.begin(), echo.tape.commands.end(),
             [&echo](const auto& command) { return command.command.targetTick <= echo.replayTick; }));
         if (cursor != echo.commandCursor || (echo.state == EchoState::Running && echo.replayTick != world.tick) ||

@@ -14,6 +14,8 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -107,7 +109,7 @@ void Background(SDL_Renderer* renderer,int width,int height) {
     Fill(renderer,{0,0,static_cast<float>(width),static_cast<float>(height)},kInk);
     for(int y=0;y<height;y+=4) {
         const auto shade=static_cast<std::uint8_t>(18+(y*9/std::max(height,1)));
-        Fill(renderer,{0,static_cast<float>(y),static_cast<float>(width),3},Color{shade,shade+3U,shade+12U});
+        Fill(renderer,{0,static_cast<float>(y),static_cast<float>(width),3},Color{shade,static_cast<std::uint8_t>(shade+3U),static_cast<std::uint8_t>(shade+12U)});
     }
     for(int x=40;x<width;x+=96) Fill(renderer,{static_cast<float>(x),80,1,static_cast<float>(height-120)},Color{30,40,54});
 }
@@ -160,7 +162,7 @@ private:
         std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)),{});
         if(bytes.size()!=15||bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=kProfileVersion||
            Get32(bytes,11)!=Crc32(std::span<const std::uint8_t>(bytes).first(11)))return;
-        if(bytes[5]<1||bytes[5]>3||bytes[6]>2||bytes[8]>100||bytes[9]>1||bytes[10]>1)return;
+        if(bytes[5]<1||bytes[5]>3||bytes[6]>2||bytes[7]>7||bytes[8]>100||bytes[9]>1||bytes[10]>1||bytes[6]>=bytes[5])return;
         data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=bytes[7];data_.volume=bytes[8];
         data_.fullscreen=bytes[9]!=0;data_.highContrast=bytes[10]!=0;
     }
@@ -217,11 +219,11 @@ public:
         audio_.Initialize();audio_.SetVolume(profile_.Data().volume);
         if(profile_.Data().fullscreen)(void)SDL_SetWindowFullscreen(window_,true);
         LoadLevel(profile_.Data().lastLevel,false);
-        bool running=true;Uint64 previous=SDL_GetTicks();std::uint32_t accumulator=0;
-        while(running){
+        Uint64 previous=SDL_GetTicks();std::uint32_t accumulator=0;
+        while(running_){
             SDL_Event event{};
             while(SDL_PollEvent(&event)){
-                if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)running=false;
+                if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)running_=false;
                 if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)HandleKey(event.key.key);
                 if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT)HandleClick(event.button.x,event.button.y);
                 if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST)pending_.clear();
@@ -237,7 +239,7 @@ public:
     }
 private:
     void LoadLevel(std::size_t index,bool trySave) {
-        const auto campaign=content::Campaign();if(index>=campaign.size())index=0;
+        const auto campaign=content::Campaign();if(index>=campaign.size()||index>=profile_.Data().unlocked)index=0;
         currentLevel_=index;profile_.Mutable().lastLevel=static_cast<std::uint8_t>(index);profile_.Save();
         tracks_.clear();recording_=false;pending_.clear();selected_=0;
         const auto result=InitializeLevel(campaign[index].data);
@@ -334,7 +336,7 @@ private:
     }
     void LoadGame() {
         SaveData save{};
-        if(LoadFile(profile_.SavePath(),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;return;}
+        if(LoadFile(profile_.SavePath(),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
         player_={};tracks_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});
@@ -467,13 +469,13 @@ private:
     void Render() {
         int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
         Background(renderer_,width,height);
-        if(screen_==Screen::Playing){DrawBoard(width,height);return;}
-        if(screen_==Screen::Pause){DrawBoard(width,height);Fill(renderer_,{static_cast<float>(width/2-230),140,460,520},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(width/2-230),140,460,520},kAccent);CenterText(renderer_,"PAUSED",static_cast<float>(width)/2,170,4,kText);const char*labels[]{"RESUME","RESTART LEVEL","SAVE GAME","LOAD GAME","OPTIONS","MAIN MENU"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-180,230+i*56,360,42),labels[i],selected_==i);return;}
-        if(screen_==Screen::Main){Logo(renderer_,width/2-140,122,4);CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,165,5,kText);CenterText(renderer_,"A PUZZLE OF TIME, MEMORY AND MOTION",static_cast<float>(width)/2,225,2,kAccent);const char*labels[]{"CONTINUE","LEVEL SELECT","OPTIONS","CREDITS","QUIT"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-170,310+i*66,340,46),labels[i],selected_==i);CenterText(renderer_,"RECORD A PATH. LET IT BECOME YOUR PARTNER.",static_cast<float>(width)/2,height-48,1,kMuted);return;}
-        if(screen_==Screen::Levels){CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,92,4,kText);const auto levels=content::Campaign();for(std::size_t i=0;i<levels.size();++i){const bool unlocked=i<profile_.Data().unlocked;const auto y=180+static_cast<int>(i)*116;Fill(renderer_,ButtonRect(130,y,width-260,88),unlocked?kPanel:Color{18,24,34});Outline(renderer_,ButtonRect(130,y,width-260,88),selected_==static_cast<int>(i)?kAccent:Color{48,67,87});Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",160,static_cast<float>(y+22),3,unlocked?kAccent:kMuted);Text(renderer_,levels[i].data.name,260,static_cast<float>(y+22),3,kText);Text(renderer_,levels[i].objective,260,static_cast<float>(y+54),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(width-450));}CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,height-52,2,kMuted);return;}
-        if(screen_==Screen::Options){CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,145,4,kText);const char*labels[]{"FULLSCREEN","VOLUME -","VOLUME +","HIGH CONTRAST","BACK"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-220,300+i*64,440,48),labels[i],selected_==i);Text(renderer_,profile_.Data().fullscreen?"ON":"OFF",static_cast<float>(width/2+135),314,2,kAccent);Text(renderer_,"MASTER "+std::to_string(profile_.Data().volume)+"%",static_cast<float>(width/2+130),378,2,kAccent);Text(renderer_,profile_.Data().highContrast?"ON":"OFF",static_cast<float>(width/2+135),506,2,kAccent);CenterText(renderer_,"F11 TOGGLE FULLSCREEN  |  ARROWS SELECT",static_cast<float>(width)/2,height-48,1,kMuted);return;}
-        if(screen_==Screen::Credits){CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,160,4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,235,2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,330,2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,380,2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,430,1,kMuted);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,height-60,2,kMuted);return;}
-        if(screen_==Screen::Win){CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,180,4,kAccent);CenterText(renderer_,content::Campaign()[currentLevel_].data.name,static_cast<float>(width)/2,250,3,kText);CenterText(renderer_,"YOU AND YOUR ECHOES FOUND A WAY",static_cast<float>(width)/2,310,2,kMuted);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-200,500+i*62,400,48),labels[i],selected_==i,i==0&&(currentLevel_+1>=content::Campaign().size()||currentLevel_+1>=profile_.Data().unlocked));return;}
+        if(screen_==Screen::Playing){DrawBoard(width,height);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Pause){DrawBoard(width,height);Fill(renderer_,{static_cast<float>(width/2-230),140,460,520},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(width/2-230),140,460,520},kAccent);CenterText(renderer_,"PAUSED",static_cast<float>(width)/2,170,4,kText);const char*labels[]{"RESUME","RESTART LEVEL","SAVE GAME","LOAD GAME","OPTIONS","MAIN MENU"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-180,230+i*56,360,42),labels[i],selected_==i);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Main){Logo(renderer_,width/2-140,122,4);CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,165,5,kText);CenterText(renderer_,"A PUZZLE OF TIME, MEMORY AND MOTION",static_cast<float>(width)/2,225,2,kAccent);const char*labels[]{"CONTINUE","LEVEL SELECT","OPTIONS","CREDITS","QUIT"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-170,310+i*66,340,46),labels[i],selected_==i);CenterText(renderer_,"RECORD A PATH. LET IT BECOME YOUR PARTNER.",static_cast<float>(width)/2,height-48,1,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Levels){CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,92,4,kText);const auto levels=content::Campaign();for(std::size_t i=0;i<levels.size();++i){const bool unlocked=i<profile_.Data().unlocked;const auto y=180+static_cast<int>(i)*116;Fill(renderer_,ButtonRect(130,y,width-260,88),unlocked?kPanel:Color{18,24,34});Outline(renderer_,ButtonRect(130,y,width-260,88),selected_==static_cast<int>(i)?kAccent:Color{48,67,87});Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",160,static_cast<float>(y+22),3,unlocked?kAccent:kMuted);Text(renderer_,levels[i].data.name,260,static_cast<float>(y+22),3,kText);Text(renderer_,levels[i].objective,260,static_cast<float>(y+54),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(width-450));}CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,height-52,2,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Options){CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,145,4,kText);const char*labels[]{"FULLSCREEN","VOLUME -","VOLUME +","HIGH CONTRAST","BACK"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-220,300+i*64,440,48),labels[i],selected_==i);Text(renderer_,profile_.Data().fullscreen?"ON":"OFF",static_cast<float>(width/2+135),314,2,kAccent);Text(renderer_,"MASTER "+std::to_string(profile_.Data().volume)+"%",static_cast<float>(width/2+130),378,2,kAccent);Text(renderer_,profile_.Data().highContrast?"ON":"OFF",static_cast<float>(width/2+135),506,2,kAccent);CenterText(renderer_,"F11 TOGGLE FULLSCREEN  |  ARROWS SELECT",static_cast<float>(width)/2,height-48,1,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Credits){CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,160,4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,235,2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,330,2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,380,2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,430,1,kMuted);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,height-60,2,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Win){CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,180,4,kAccent);CenterText(renderer_,content::Campaign()[currentLevel_].data.name,static_cast<float>(width)/2,250,3,kText);CenterText(renderer_,"YOU AND YOUR ECHOES FOUND A WAY",static_cast<float>(width)/2,310,2,kMuted);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-200,500+i*62,400,48),labels[i],selected_==i,i==0&&(currentLevel_+1>=content::Campaign().size()||currentLevel_+1>=profile_.Data().unlocked));SDL_RenderPresent(renderer_);return;}
     }
     SDL_Renderer*renderer_{};SDL_Window*window_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
     ProfileStore profile_{};Audio audio_{};World world_{};EchoSystem echoes_{};EntityId player_{};WorldSnapshot initialSnapshot_{};

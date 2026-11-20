@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** C1–C5 engine foundation and quality baseline are integrated. C6 introduces the SDL3 playable desktop frontend, campaign levels, recording/Echo rehearsal loop, menus, progression and TLES save/load. This branch is undergoing CI validation; Android arm64 Gradle/APK packaging is scaffolded and CI validation is pending; emulator/device playtests, clean-machine packaging and release polish remain open.
+> **Development status:** C1–C5 engine foundation and quality baseline are integrated. C6 introduces the SDL3 playable desktop frontend, campaign levels, recording/Echo rehearsal loop, menus, progression and TLES save/load. The integrated branch has already produced passing desktop CI and an arm64 APK in the previous validation commit. The latest input-buffer and benchmark additions are being revalidated. Emulator/device playtests, clean-machine installation and release polish remain open.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022

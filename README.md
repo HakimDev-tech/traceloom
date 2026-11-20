@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** C1–C5 engine foundation and quality baseline are integrated. C6 introduces the SDL3 playable desktop frontend, campaign levels, recording/Echo rehearsal loop, menus, progression and TLES save/load. The integrated branch has already produced passing desktop CI and an arm64 APK in the previous validation commit. The latest input-buffer and benchmark additions are being revalidated. Emulator/device playtests, clean-machine installation and release polish remain open.
+> **Development status:** C1–C5 are integrated. C6 adds an SDL3 native playable frontend, three puzzle chapters, recording and multi-Echo cooperation, progression, per-level TLES saves, menus/options, touch controls and Android packaging. C6 current-head CI, Android emulator touch playthrough and Windows package checks are pending; no release-ready or physical-device validation is claimed.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
@@ -53,7 +53,9 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - Rehearsal recording, staged tracks (up to four), concurrent Echo playback
 - Completed Echoes remain enabled and stationary so pressure plates stay held
 - Procedural original tile/actor/mechanism graphics, pixel UI and synthesized ambient/SFX
-- Profile plus TLES gameplay save/load
+- Versioned profile plus per-level TLES gameplay save/load
+- Restart/load/return-to-menu confirmation prompts; high-contrast mode
+- Android touch controls and emulator smoke workflow (validation pending)
 - See docs/gameplay/GDD_C6.md and docs/architecture/INTEGRATION_C6.md
 
 ## Chantier 4 systems
@@ -74,7 +76,7 @@ The Chantier 5 PR validation passed all nine jobs: Windows/MSVC and Ubuntu/GCC D
 Quality docs: `docs/quality/QUALITY_STRATEGY.md`, `TESTING_GUIDE.md`, `VALIDATION_MATRIX.md`, `SECURITY_AUDIT.md`, `FUZZING_GUIDE.md`, `PERFORMANCE.md`, and `docs/architecture/ARCHITECTURE_REVIEW.md`.
 
 ## Run the game
-Build with a game-enabled preset, then run the traceloom_game executable. Controls: WASD/arrows move, E/F/Space interact, R records/finalizes an Echo track, Esc/P pauses, X restarts, F11 fullscreen. See docs/engine/GAMEPLAY_C6.md. Android APK: run android-project/scripts/build-android.sh with ANDROID_HOME set; see docs/engine/BUILDING.md. Touch controls are included; lifecycle/background transitions pause gameplay.
+Build with a game-enabled preset, then run the traceloom_game executable. Controls: WASD/arrows move, E/F/Space interact, R records/finalizes an Echo track, Esc/P pauses, X requests a restart confirmation, F11 fullscreen. Android uses on-screen directional, interact, record and pause buttons. See docs/engine/GAMEPLAY_C6.md. Android APK: run android-project/scripts/build-android.sh with ANDROID_HOME set; see docs/engine/BUILDING.md. Touch controls are included; lifecycle/background transitions pause gameplay.
 
 ## Docs
 `docs/engine/BUILDING.md`, `CONVENTIONS.md`, `SIMULATION.md`, `RECORDING_REPLAY.md`, `GAMEPLAY_SYSTEMS.md`, `SAVE_FORMAT.md`, `docs/architecture/FOUNDATION.md`, and `docs/decisions/`.

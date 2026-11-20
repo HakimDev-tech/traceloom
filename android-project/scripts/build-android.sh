@@ -21,14 +21,15 @@ if [[ -z "$SDKMANAGER" ]]; then
     echo "sdkmanager was not found under $SDK/cmdline-tools." >&2
     exit 2
 fi
-"$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.25.1"
+"$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.28.1"
 
 if [[ ! -d "$SDL_DIR/.git" ]]; then
-    mkdir -p "$(dirname "$SDL_DIR")"
-    git clone https://github.com/libsdl-org/SDL.git "$SDL_DIR"
+    mkdir -p "$SDL_DIR"
+    git -C "$SDL_DIR" init
+    git -C "$SDL_DIR" remote add origin https://github.com/libsdl-org/SDL.git
 fi
 git -C "$SDL_DIR" fetch --depth 1 origin "$SDL_PIN"
-git -C "$SDL_DIR" checkout --detach "$SDL_PIN"
+git -C "$SDL_DIR" checkout --detach FETCH_HEAD
 
 if [[ ! -x "$GRADLE_DIR/bin/gradle" ]]; then
     mkdir -p "$ROOT/.tools"

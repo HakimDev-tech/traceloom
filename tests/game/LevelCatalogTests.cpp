@@ -1,5 +1,6 @@
 #include "traceloom/LevelCatalog.hpp"
 #include "tle/gameplay/Echo.hpp"
+#include "tle/gameplay/Save.hpp"
 
 #include <gtest/gtest.h>
 
@@ -61,5 +62,22 @@ TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
     ASSERT_TRUE(world.Advance().Succeeded());
     EXPECT_TRUE(world.Get(plate)->active);
     EXPECT_TRUE(world.Get(door)->open);
+    EXPECT_TRUE(world.Get(plate)->active);
+    EXPECT_TRUE(world.Get(door)->open);
+    SaveData save{world.Snapshot(), echoes.Snapshot()};
+    std::vector<std::uint8_t> bytes;
+    ASSERT_EQ(SerializeSave(save, bytes), SaveError::None);
+    SaveData decoded{};
+    ASSERT_EQ(DeserializeSave(bytes, decoded), SaveError::None);
+    auto fresh = InitializeLevel(level.data);
+    ASSERT_TRUE(fresh.Succeeded());
+    EchoSystem restoredEchoes;
+    ASSERT_EQ(RestoreSave(fresh.world, restoredEchoes, decoded), SaveError::None);
+    EXPECT_TRUE(fresh.world.Get(plate)->active);
+    EXPECT_TRUE(fresh.world.Get(door)->open);
+    const auto restored = fresh.world.Get(spawned.actor);
+    ASSERT_NE(restored, nullptr);
+    EXPECT_TRUE(restored->enabled);
+    EXPECT_EQ(restoredEchoes.Snapshot().front().state, EchoState::Completed);
 }
 }

@@ -32,7 +32,10 @@ TEST(TouchControlLayout, CompactControlsRemainInBoundsAndDisjoint) {
 TEST(TouchControlLayout, HitTestUsesHalfOpenEdgesAndRejectsOutside) {
     const NormalizedRect rect{0.2F, 0.3F, 0.1F, 0.2F};
     EXPECT_TRUE(Contains(rect, 0.2F, 0.3F));
-    EXPECT_FALSE(Contains(rect, 0.3F, 0.5F));\n    EXPECT_FALSE(Contains(rect, 0.2F, 0.5F));\n    EXPECT_FALSE(Contains(rect, 0.3F, 0.3F));\n    EXPECT_TRUE(Contains(rect, 0.299F, 0.499F));
+    EXPECT_FALSE(Contains(rect, 0.3F, 0.5F));
+    EXPECT_FALSE(Contains(rect, 0.2F, 0.5F));
+    EXPECT_FALSE(Contains(rect, 0.3F, 0.3F));
+    EXPECT_TRUE(Contains(rect, 0.299F, 0.499F));
     EXPECT_FALSE(Contains(rect, 0.31F, 0.5F));
     EXPECT_FALSE(Contains(rect, 0.3F, 0.51F));
 }

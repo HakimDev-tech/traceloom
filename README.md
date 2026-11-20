@@ -52,7 +52,7 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - Three handcrafted TLE LevelData puzzles with progression and unlocks
 - Rehearsal recording, staged tracks (up to four), concurrent Echo playback
 - Completed Echoes remain enabled and stationary so pressure plates stay held
-- Procedural original tile/actor/mechanism graphics, pixel UI and synthesized ambient/SFX
+- Procedural original tile/actor/mechanism graphics, pixel UI, four original synthesized themes, ambient/SFX
 - Versioned profile plus per-level TLES gameplay save/load
 - Restart/load/return-to-menu confirmation prompts; high-contrast mode
 - Android touch controls and emulator smoke workflow (validation pending)

@@ -1,5 +1,5 @@
 #include "tle/gameplay/Echo.hpp"
-#include "traceloom/content/LevelCatalog.hpp"
+#include "traceloom/LevelCatalog.hpp"
 
 #include <chrono>
 #include <cstdint>

@@ -159,7 +159,7 @@ Remaining release gates: recover usable GitHub Actions job diagnostics; validate
 
 ## Validation continuation — current branch snapshot and current-head CI (20 Nov 2026)
 
-- Re-verified PR #7 immediately before this update: open, Draft, not merged; head remains `fed287a2f383aa790bfe44b8c26a065f3027ae5e` on `feature/chantier-6-game-integration`.
+- Re-verified PR #7 immediately before the documentation-only update: open, Draft, not merged; the pre-update head was `fed287a2f383aa790bfe44b8c26a065f3027ae5e` on `feature/chantier-6-game-integration`. This status update is commit `5b0f590129c1157b8beba2d021f52c46d95a083e`; it changes documentation only.
 - The persistent Linux sandbox retained source and build directories but not the `.git` directory. I therefore did not treat it as a complete Git checkout. To establish source correspondence, computed Git blob IDs with `git hash-object` and compared them with GitHub Contents API blob IDs for five files on the branch; all five matched exactly:
   - `CMakeLists.txt`: `78107791a3f19cb4cfc13d27abf11fd76109bf0b`.
   - `tests/unit/SaveTests.cpp`: `e420dbf12a642c3ffe72b097fe7784226ec918c6`.

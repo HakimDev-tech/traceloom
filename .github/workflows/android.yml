@@ -31,22 +31,44 @@ jobs:
         run: cd android-project && ../.tools/gradle-8.9/bin/gradle --no-daemon -PtargetAbi=x86_64 assembleDebug
       - name: Install emulator and Android 35 x86_64 image
         run: |
+          set -euo pipefail
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 5 -type f -name sdkmanager | sort | tail -n 1)"
           AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 5 -type f -name avdmanager | sort | tail -n 1)"
+          test -n "$SDKMANAGER"
+          test -n "$AVDMANAGER"
           "$SDKMANAGER" --install "emulator" "system-images;android-35;google_apis;x86_64"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
-          echo "no" | "$AVDMANAGER" create avd --name traceloom-ci --package "system-images;android-35;google_apis;x86_64" --device pixel_2 --force
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "no" | "$AVDMANAGER" create avd --name traceloom-ci --path "$ANDROID_AVD_HOME/traceloom-ci.avd" --package "system-images;android-35;google_apis;x86_64" --device pixel_2 --force
+          test -f "$ANDROID_AVD_HOME/traceloom-ci.ini"
+          "$AVDMANAGER" list avd
       - name: Boot emulator and launch TRACELOOM
-        timeout-minutes: 10
+        timeout-minutes: 8
         run: |
-          "$ANDROID_HOME/emulator/emulator" -avd traceloom-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
-          adb wait-for-device
-          for attempt in $(seq 1 60); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then break; fi
+          set -euo pipefail
+          test -f "$ANDROID_AVD_HOME/traceloom-ci.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd traceloom-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -memory 2048 -cores 2 > emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          adb start-server
+          timeout 120 adb wait-for-device
+          for attempt in $(seq 1 36); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Emulator process exited before boot completed."
+              cat emulator.log
+              exit 1
+            fi
             sleep 5
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" != "1" ]; then
+            echo "Android emulator boot timed out."
+            cat emulator.log
+            adb logcat -b all -d > android-boot-logcat.txt || true
+            exit 1
+          fi
           adb shell wm size 1920x1080
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 1

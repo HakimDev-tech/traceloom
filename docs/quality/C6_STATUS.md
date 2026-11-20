@@ -143,3 +143,9 @@ Remaining release gates: recover usable GitHub Actions job diagnostics; validate
 - Full clean Debug CTest after adding the tests: **133 registered, 132 passed, 1 environment-specific skip, 0 failed**.
 - Full ASan/UBSan CTest after adding the tests: **133 registered, 132 passed, 1 environment-specific skip, 0 failed**; no sanitizer findings.
 - No production gameplay or persistence code changed: the audit confirmed that `RestoreSave` already stages both objects and commits them only after validation. The change closes a regression-test gap rather than claiming a newly discovered runtime defect.
+
+## CI status after restoration-test commit — 20 Nov 2026
+
+- Test commit `3d4db08f6f940f8fd36c11ba260f3d65d15dd03e` triggered Build and test #234 (`44805638417`), Quality follow-up #163 (`44805638419`) and Android build #130 (`44805638542`).
+- All three workflows concluded failure. Their jobs—including Ubuntu GCC, GCC static analyzer, Clang ASan/UBSan, Windows MSVC, Clang libFuzzer, quality benchmarks and Android arm64—again expose `steps: null` and `logs_url: null`.
+- No step-level source/build failure can be attributed from this metadata. The local clean build and test evidence above remains the available Linux proof; it does not override the unresolved CI result.

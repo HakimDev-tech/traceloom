@@ -7,6 +7,10 @@
 #include "tle/simulation/SimulationState.hpp"
 
 #include <SDL3/SDL.h>
+#if defined(__ANDROID__)
+#include <SDL3/SDL_android.h>
+#include <jni.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -76,6 +80,32 @@ constexpr std::array<std::uint8_t, 7> Glyph(char input) noexcept {
     }
 }
 bool gHighContrast=false;
+void Haptic(int durationMs) noexcept {
+#if defined(__ANDROID__)
+    JNIEnv* env=SDL_GetAndroidJNIEnv();jobject activity=SDL_GetAndroidActivity();
+    if(!env||!activity)return;
+    const auto clearException=[env](){if(env->ExceptionCheck())env->ExceptionClear();};
+    jclass activityClass=env->GetObjectClass(activity);if(!activityClass){clearException();return;}
+    const jmethodID getSystemService=env->GetMethodID(activityClass,"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;");
+    if(!getSystemService){clearException();env->DeleteLocalRef(activityClass);return;}
+    jstring serviceName=env->NewStringUTF("vibrator");if(!serviceName){clearException();env->DeleteLocalRef(activityClass);return;}
+    jobject vibrator=env->CallObjectMethod(activity,getSystemService,serviceName);clearException();env->DeleteLocalRef(serviceName);env->DeleteLocalRef(activityClass);
+    if(!vibrator)return;
+    jclass vibratorClass=env->GetObjectClass(vibrator);if(!vibratorClass){clearException();env->DeleteLocalRef(vibrator);return;}
+    const jmethodID hasVibrator=env->GetMethodID(vibratorClass,"hasVibrator","()Z");
+    if(!hasVibrator||!env->CallBooleanMethod(vibrator,hasVibrator)){clearException();env->DeleteLocalRef(vibratorClass);env->DeleteLocalRef(vibrator);return;}
+    jclass effectClass=env->FindClass("android/os/VibrationEffect");if(!effectClass){clearException();env->DeleteLocalRef(vibratorClass);env->DeleteLocalRef(vibrator);return;}
+    const jmethodID createOneShot=env->GetStaticMethodID(effectClass,"createOneShot","(JI)Landroid/os/VibrationEffect;");
+    const jmethodID vibrate=env->GetMethodID(vibratorClass,"vibrate","(Landroid/os/VibrationEffect;)V");
+    if(!createOneShot||!vibrate){clearException();env->DeleteLocalRef(effectClass);env->DeleteLocalRef(vibratorClass);env->DeleteLocalRef(vibrator);return;}
+    const jobject effect=env->CallStaticObjectMethod(effectClass,createOneShot,static_cast<jlong>(std::clamp(durationMs,8,45)),static_cast<jint>(-1));
+    clearException();
+    if(effect){env->CallVoidMethod(vibrator,vibrate,effect);clearException();env->DeleteLocalRef(effect);}
+    env->DeleteLocalRef(effectClass);env->DeleteLocalRef(vibratorClass);env->DeleteLocalRef(vibrator);
+#else
+    (void)durationMs;
+#endif
+}
 void SetColor(SDL_Renderer* renderer, Color color) { if(gHighContrast){const unsigned sum=static_cast<unsigned>(color.r)+color.g+color.b;if(sum<180U)color={0,0,0,color.a};else if(sum<390U)color={45,62,78,color.a};else color={255,255,255,color.a};}(void)SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a); }
 void Fill(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderFillRect(renderer,&rect); }
 void Outline(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderRect(renderer,&rect); }
@@ -358,7 +388,7 @@ private:
         trackStart_=player->position;
         const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
         if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;return;}
-        recording_=true;message_="RECORDING TRACK";messageTicks_=20;audio_.Tone(880.0F,0.08F);
+        recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Tone(880.0F,0.08F);
     }
     void FinishTrack() {
         const auto error=recorder_.Finalize(world_.Tick());
@@ -368,12 +398,13 @@ private:
             message_="EMPTY OR INVALID TRACK";messageTicks_=36;return;
         }
         tracks_.push_back({*tape,trackStart_});
-        recording_=false;RebuildWithTracks();
+        recording_=false;Haptic(24);RebuildWithTracks();
         message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Tone(660.0F,0.14F);
     }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
         if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
         pending_.push_back({kind,direction});
+        Haptic(kind==CommandKind::Interact?18:10);
         audio_.Tone(kind==CommandKind::Interact?540.0F:260.0F,kind==CommandKind::Interact?0.06F:0.025F,0.12F);
     }
     void Step() {
@@ -396,7 +427,7 @@ private:
             if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }
         pending_.clear();
-        if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;}
+        if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;Haptic(32);}
         if(recordStopRequested_){recordStopRequested_=false;FinishTrack();return;}
         if(messageTicks_>0)--messageTicks_;
         const auto*player=world_.Get(player_);
@@ -409,7 +440,7 @@ private:
         profile_.Mutable().completedMask=static_cast<std::uint8_t>(profile_.Data().completedMask|(1U<<currentLevel_));
         if(currentLevel_+1<content::Campaign().size())
             profile_.Mutable().unlocked=std::max(profile_.Data().unlocked,static_cast<std::uint8_t>(currentLevel_+2));
-        profile_.Save();
+        profile_.Save();Haptic(40);
     }
     void SaveGame() {
         if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
@@ -518,7 +549,7 @@ private:
     }
     void HandleClick(float x,float y) {
         const int action=Hit(x,y);
-        if(action>=0)Activate(action);
+        if(action>=0){Haptic(8);Activate(action);}
     }
     void HandleTouch(float nx,float ny) {
         int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);

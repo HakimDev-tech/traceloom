@@ -99,6 +99,20 @@ float TextWidth(std::string_view text,int scale) { return static_cast<float>(tex
 void CenterText(SDL_Renderer* renderer,std::string_view text,float center,float y,int scale,Color color) {
     Text(renderer,text,center-TextWidth(text,scale)*0.5F,y,scale,color);
 }
+void WrappedText(SDL_Renderer* renderer,std::string_view text,float x,float y,int scale,Color color,float maxWidth,int maxLines=2) {
+    const int maxChars=std::max(1,static_cast<int>(maxWidth/(6.0F*static_cast<float>(scale))));
+    std::string line;std::size_t cursor=0;int drawn=0;
+    while(cursor<text.size()){
+        while(cursor<text.size()&&text[cursor]==' ')++cursor;
+        if(cursor>=text.size())break;
+        const auto end=text.find(' ',cursor);const auto word=text.substr(cursor,end==std::string_view::npos?text.size()-cursor:end-cursor);
+        if(line.empty())line.assign(word);
+        else if(static_cast<int>(line.size()+1+word.size())<=maxChars){line.push_back(' ');line.append(word);}
+        else{Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);++drawn;line.assign(word);if(drawn>=maxLines){if(line.size()>3)line.resize(std::min(line.size(),static_cast<std::size_t>(maxChars-3)));line.append("...");Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);return;}}
+        cursor=end==std::string_view::npos?text.size():end+1;
+    }
+    if(!line.empty()&&drawn<maxLines)Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);
+}
 SDL_FRect ButtonRect(int x,int y,int w,int h) { return {static_cast<float>(x),static_cast<float>(y),static_cast<float>(w),static_cast<float>(h)}; }
 bool CompactUi(int height) noexcept { return height < 700; }
 int MainMenuTop(int height) noexcept { return height < 600 ? 145 : height < 700 ? 190 : 310; }
@@ -548,8 +562,8 @@ private:
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+12),82,1,kAccent);
             Text(renderer_,level.data.name,static_cast<float>(panelX+12),100,1,kText);
             Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+12),122,1,kGold);
-            Text(renderer_,level.objective,static_cast<float>(panelX+12),138,1,kText,panelTextWidth);
-            Text(renderer_,level.hint,static_cast<float>(panelX+12),154,1,kMuted,panelTextWidth);
+            WrappedText(renderer_,level.objective,static_cast<float>(panelX+12),138,1,kText,panelTextWidth,2);
+            WrappedText(renderer_,level.hint,static_cast<float>(panelX+12),154,1,kMuted,panelTextWidth,2);
             Text(renderer_,"TRACKS "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+12),174,1,kEcho);
             Text(renderer_,recording_?"REC ●":"REC OFF",static_cast<float>(panelX+12),190,1,recording_?kDanger:kMuted);
             Text(renderer_,"ECHOES",static_cast<float>(panelX+12),208,1,kEcho);
@@ -565,8 +579,8 @@ private:
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent);
             Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText);
             Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+18),174,2,kGold);
-            Text(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(panelW-42));
-            Text(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(panelW-42));
+            WrappedText(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(panelW-42),2);
+            WrappedText(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(panelW-42),2);
             Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
             Text(renderer_,recording_?"REC ●":"REC OFF",static_cast<float>(panelX+18),290,2,recording_?kDanger:kMuted);
             Text(renderer_,"R  RECORD / FINISH TRACK",static_cast<float>(panelX+18),330,1,kText);

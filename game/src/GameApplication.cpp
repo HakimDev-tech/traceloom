@@ -150,8 +150,6 @@ void WrappedText(SDL_Renderer* renderer,std::string_view text,float x,float y,in
     }
     if(!line.empty()&&drawn<maxLines)Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);
 }
-    if(!line.empty()&&drawn<maxLines)Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);
-}
 SDL_FRect ButtonRect(int x,int y,int w,int h) { return {static_cast<float>(x),static_cast<float>(y),static_cast<float>(w),static_cast<float>(h)}; }
 bool CompactUi(int height) noexcept { return height < 700; }
 int MainMenuTop(int height) noexcept { return height < 600 ? 145 : height < 700 ? 190 : 310; }

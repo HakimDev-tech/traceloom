@@ -1,0 +1,85 @@
+# TRACELOOM — Game Design Document (C6)
+
+**Version:** 0.1 — integration build  
+**Genre:** deterministic grid-based temporal puzzle  
+**Target:** Windows desktop first; Android remains an integration target, not yet release-validated.
+
+## Product promise
+TRACELOOM asks players to solve spatial puzzles by recording a path and letting that path become an Echo. Completed Echoes remain at their final cell, so they can hold pressure plates, keep mechanisms active, and cooperate with the live player.
+
+## Core loop
+1. Inspect the board, mechanisms, and exit.
+2. Press **R** to record a track; move and interact during the rehearsal.
+3. Press **R** again to finalize. The world resets to tick zero and all recorded tracks replay from their recorded starting cell.
+4. Use the live player to perform a different route or interaction while Echoes replay.
+5. Reach the exit tile to complete the level.
+6. Add another track if needed (up to four), or restart and experiment.
+
+Tracks are recorded from a clean level simulation and replay concurrently. This is a deliberate track-staging workflow: each track starts from the same initial world/tick, and the player is reset to the start when tracks are assembled.
+
+## Rules
+- Movement is orthogonal, one cell per accepted command.
+- Movement is queued for the next deterministic TLE tick; wall-clock time only schedules presentation ticks.
+- Interact (E, F, or Space) targets the nearest interactable mechanism within range, using TLE's deterministic distance/EntityId ordering.
+- Doors block movement while closed.
+- Switches toggle their linked door state.
+- Pressure plates activate when an enabled actor occupies their cell. Completed Echoes are stationary and remain enabled; stopped Echoes are disabled.
+- Exit triggers activate on actor occupancy. The live player must reach the goal.
+- A track can contain movement and untargeted interaction actions. TLE TLER v1 retains its existing action encoding.
+- Four tracks maximum.
+
+## Controls
+| Action | Windows keyboard |
+|---|---|
+| Move | WASD or arrow keys |
+| Interact | E, F, or Space |
+| Record / finalize track | R |
+| Pause | Esc or P |
+| Restart level | X |
+| Fullscreen | F11 |
+| Menu navigation | Arrow keys/W/S, Enter/Space |
+| Volume | Options, left/right or +/- |
+| High contrast | Options, C |
+
+## Campaign
+### 1 — First Thread
+A pressure plate opens a single barrier. Record an Echo moving onto the plate and leave it there; then cross the barrier with the live player.
+
+### 2 — Dual Signal
+An Echo holds a pressure-plate gate. The live player toggles a separate switch-operated gate, then traverses the two openings.
+
+### 3 — Convergence
+A pressure-plate gate and a switch gate form a final two-mechanism route. Echo timing and live-player interaction must be coordinated.
+
+Campaign completion unlocks the next level and is stored in the profile. The profile and TLES gameplay save are separate files.
+
+## UX flow
+Main menu → Continue / Level Select / Options / Credits → Gameplay HUD → Pause → Resume / Restart / Save / Load / Options / Main Menu → Victory → Next / Replay / Level Select.
+
+The HUD shows chapter, objective, track count, recording status, controls, Echo states, current tick, and temporary status messages.
+
+## Art direction
+Original procedural SDL vector/primitive art: deep slate board, alternating floor cells, inset wall texture, gold live-player marker, cyan Echo, mint active mechanisms, amber switches, red closed doors, and a warm exit. A compact 5×7 bitmap typeface is used for UI. No third-party image assets are included.
+
+## Audio
+The frontend synthesizes low-volume ambient tones and short original UI/action tones in real time; volume is configurable. This is functional sound feedback, not a composed soundtrack. Sound/music content and richer mixing remain a release-quality gap.
+
+## Persistence
+- profile.bin: unlock state, last chapter, completed bitmask, volume, fullscreen, contrast; version byte and CRC32; atomically replaced.
+- gameplay.tles: TLE world snapshot and Echo snapshots, using the existing bounded, versioned TLES codec and atomic save path.
+- Continue attempts to restore the last gameplay save. A new level clears the active gameplay state but preserves campaign progress.
+
+## Success criteria for this integration build
+- Three LevelData definitions validate and initialize.
+- Record/finalize/replay works through the actual frontend.
+- Completed Echo pressure-plate occupancy is stable across ticks.
+- Each chapter can be traversed with the described mechanism sequence.
+- Menu, pause, options, save/load, progression and victory paths are implemented.
+- Desktop CI builds and headless campaign/Echo tests pass.
+
+## Known scope limits
+- No physical Android test, Android package, or Windows clean-machine test is claimed.
+- No authored soundtrack; audio is synthesized.
+- No controller support, key remapping, level editor, localization, cloud saves, analytics, or achievements.
+- Current campaign is three compact handcrafted puzzles; difficulty and UX require human playtesting.
+- Echo recording remains the existing TLER v1 ValueDelta action adapter; a typed gameplay tape format is not part of this change.

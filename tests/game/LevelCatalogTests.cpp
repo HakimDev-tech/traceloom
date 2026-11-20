@@ -147,6 +147,7 @@ TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
     ASSERT_NE(restored, nullptr);
     EXPECT_TRUE(restored->enabled);
     EXPECT_EQ(restoredEchoes.Snapshot().front().state, EchoState::Completed);
+}
 
 TEST(Campaign, FirstThreadFullSolutionKeepsEchoPlateOpenAndReachesGoal) {
     const auto& level=traceloom::content::Campaign().front();

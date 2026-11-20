@@ -21,6 +21,7 @@ if [[ -z "$SDKMANAGER" ]]; then
     echo "sdkmanager was not found under $SDK/cmdline-tools." >&2
     exit 2
 fi
+yes | "$SDKMANAGER" --licenses >/dev/null || true
 "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.28.1"
 
 if [[ ! -d "$SDL_DIR/.git" ]]; then

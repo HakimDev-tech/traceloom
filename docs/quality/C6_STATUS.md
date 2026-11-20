@@ -7,7 +7,7 @@
 - Rehearsal recording, staged tracks (up to four), concurrent Echo playback and completed-Echo pressure-plate hold semantics.
 - Full headless solution tests for all three puzzles; First Thread is also tested through the live-player route to the goal.
 - TLES gameplay save/load and a CRC/versioned atomic campaign profile; gameplay saves are isolated per level.
-- Procedural original tile, actor, mechanism, pixel UI and synthesized ambient/action audio; high-contrast setting is applied.
+- Procedural original tile, actor, mechanism, pixel UI, four original synthesized themes (menu/gameplay/pause/victory), ambience and action cues; high-contrast setting is applied.
 - Windows Release packaging workflow.
 - Android Gradle/NDK project, arm64 Release APK and x86_64 emulator smoke build. CI attempts a touch-driven First Thread playthrough and retains screenshot/log evidence.
 - Release gameplay benchmark: four Echoes, 5,000 replay commands each, 100,000 world ticks.
@@ -26,7 +26,7 @@ SDL3 native C++20 was selected over Godot/GDExtension for this integration; see 
 - Physical Android device playtest and clean-machine Windows install.
 - Human playtesting, difficulty/balance, and broader softlock exploration.
 - Render/frame pacing profiling on target hardware.
-- No composed soundtrack; current audio is synthesized functional ambience and cues.
+- Audio is synthesized procedurally rather than delivered as recorded/music assets; no separate audio buses.
 - No gamepad, remapping, localization, cloud saves, analytics, achievements, or level editor.
 - Three compact puzzles only; the campaign is an integration slice, not a commercial-length game.
 - Android Release APK signing with a release keystore is not configured.

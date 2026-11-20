@@ -23,7 +23,7 @@ Starting another track repeats rehearsal from a clean world without spawning pre
 The renderer reads positions and active/open flags from World. A high-contrast palette option is available. Rejected commands are reported through temporary HUD feedback; the EchoSystem exposes the tick result to the frontend. Presentation animation/audio/haptics do not alter simulation state.
 
 ## Save/load
-SaveGame serializes `SaveData{WorldSnapshot, EchoSnapshot[]}` through TLES. Gameplay saves use a separate file per campaign level to avoid restoring a snapshot into the wrong LevelData. Load restores World and EchoSystem transactionally, then resolves the live Player EntityId and staged tape list. Profile progression is separate.
+SaveGame serializes `SaveData{WorldSnapshot, EchoSnapshot[]}` through TLES. Gameplay saves use a separate file per campaign level to avoid restoring a snapshot into the wrong LevelData. Load restores World and EchoSystem transactionally, then resolves the live Player EntityId and staged tape list. Profile progression is separate. Saving is rejected while a rehearsal is active because its in-progress recorder is transient frontend state and is not serialized; finalize or restart the track before saving.
 
 ## Automated gameplay evidence
 `tests/game/LevelCatalogTests.cpp` validates all campaign definitions and deterministic solutions for Dual Signal and Convergence (including both plate-held gates and the final switch); First Thread is tested through Echo plate hold, save/restore and a complete live-player route to the goal. The Android workflow is configured for a touch playthrough and completion log marker, but latest Android runner validation is pending. Full softlock analysis and human playtests remain required.

@@ -78,3 +78,17 @@ Native C++20 + SDL3 was selected over Godot/GDExtension for this integration; se
 - Commit `8bce1da` changes `ProfileStore::Load()` to verify that `profile.bin` is exactly 15 bytes before reading it into a fixed-size array. The previous implementation read the entire file into a dynamically sized vector before rejecting incorrect sizes, allowing a malformed/oversized profile file to cause unnecessary memory allocation.
 - This is a source-reviewed defensive fix. Compilation and a regression test are still unverified because the latest CI jobs fail before steps and no authenticated local checkout/build environment is available.
 - Commit-triggered runs: Build/Test #224 (`44794745393`), Android #120 (`44794745405`), Quality Follow-up #153 (`44794745363`); all again have no step/log metadata.
+
+
+## Execution-environment correction — 20 Nov 2026
+The previous statements that a full repository build/CTest could not be run are superseded by this validation.
+
+- A remote Linux sandbox was provisioned (Amazon Linux 2023, 2 vCPU, 4 GiB RAM). The private branch source was materialized from GitHub API text blobs; four binary fuzz-corpus files were not transferable through the text-only connector, so fuzz-corpus execution is not claimed.
+- GCC 14.2.1, CMake 3.31.6 and Ninja were installed. SDL3 configured and built; the full TRACELOOM desktop executable and registered tests compiled successfully. X11/Wayland development dependencies were installed; SDL X11 XScreenSaver was disabled because that optional development package was unavailable in the sandbox.
+- Full desktop CTest: **131/131 passed**, with one environment-specific test skipped. The skip is `AtomicFile.FailedWritePreservesExistingFile`: the sandbox filesystem allows writes despite chmod removing directory write bits. The test now probes that behavior and skips only when the filesystem does not enforce the permission restriction; this prevents a false failure while preserving the test on normal filesystems.
+- Full desktop build and tests were repeated with AddressSanitizer + UndefinedBehaviorSanitizer: **131/131 passed**, one environment-specific skip, no sanitizer findings.
+- An ASan launch/controlled-quit smoke test uncovered a genuine use-after-free: `SDL_Quit()` destroyed the audio stream before `Audio::~Audio()` called `SDL_DestroyAudioStream()`. Commit `bf6a1d2` scopes `Game` so its audio stream is destroyed before SDL shutdown. The same controlled quit then completed with exit code 0 and no ASan/UBSan report.
+- The desktop SDL platform smoke test passed in both normal and sanitizer builds. This is not a substitute for Windows, Android, physical-device or human playtesting.
+- Latest GitHub Actions runs on the current branch still report failure before usable job steps/logs: Build/Test #228, Android #124, Quality Follow-up #157. Job steps remain unavailable and log downloads return `BlobNotFound`; the runner-side cause is not confirmed. No CI checks were weakened.
+
+Remaining: Android build/emulator and hardware validation, Windows packaging on the current head, human playtesting, fuzz-corpus validation, and investigation of GitHub Actions runner/log provisioning.

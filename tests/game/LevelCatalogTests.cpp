@@ -34,6 +34,8 @@ void VerifyMultiMechanismSolution(std::size_t levelIndex, const std::vector<Live
     };
     EchoSystem echoes;
     ASSERT_TRUE(echoes.Spawn(world,tape,level.playerStart).Succeeded());
+    for(int echoTick=0;echoTick<3;++echoTick)ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_TRUE(world.Get(plate)->active);EXPECT_TRUE(world.Get(plateDoor)->open);
     for(std::size_t tick=0;tick<actions.size();++tick){
         const auto action=actions[tick];
         GameplayCommand command{world.Tick()+1,1,action.first,player,{},action.second};

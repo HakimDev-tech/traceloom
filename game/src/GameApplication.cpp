@@ -688,7 +688,7 @@ private:
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
         const float w=static_cast<float>(width),h=static_cast<float>(height);
         const bool compact=h<600;
-        return {{{w*0.04F,h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},
+        return {{{w*0.04F,h*(compact?0.78F:0.72F),w*(compact?0.11F:0.13F),h*(compact?0.15F:0.16F)},
                  {w*(compact?0.27F:0.28F),h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},
                  {w*(compact?0.15F:0.17F),h*(compact?0.62F:0.60F),w*(compact?0.12F:0.11F),h*0.14F},
                  {w*(compact?0.15F:0.17F),h*(compact?0.85F:0.86F),w*(compact?0.12F:0.11F),h*0.12F},

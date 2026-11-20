@@ -35,6 +35,7 @@ Native C++20 + SDL3 was selected over Godot/GDExtension for this integration; se
 ## Post-validation review fixes (unverified on latest head)
 - Saving is blocked during an active recording rehearsal because TLES does not persist the frontend recorder state.
 - Android touch input no longer routes synthetic mouse-down events through the menu a second time; mobile taps are handled through finger events only.
+- The SDL input adapter now accepts at most one live-player command per fixed tick, preventing rapid keyboard/touch events from batching multiple grid moves into one simulation tick.
 - These fixes are committed after the `5f929f0` CI evidence and have not yet been validated on the latest head. The current GitHub Actions runner startup/log retrieval issue remains unresolved.
 
 ## Residual release gaps

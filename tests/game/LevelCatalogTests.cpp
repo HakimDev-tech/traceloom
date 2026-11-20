@@ -13,7 +13,10 @@ TEST(Campaign, AllDefinitionsValidateAndInitialize) {
         EXPECT_EQ(ValidateLevel(level.data), LevelError::None) << level.data.name;
         const auto initialized = InitializeLevel(level.data);
         ASSERT_TRUE(initialized.Succeeded()) << level.data.name;
-        EntityId player{};\n        for(const auto id:initialized.world.Entities()){const auto*entity=initialized.world.Get(id);if(entity&&entity->actor==ActorKind::Player){player=id;break;}}\n        ASSERT_TRUE(player.IsValid());\n        EXPECT_TRUE(initialized.world.CanOccupy(level.playerStart,player));
+        EntityId player{};
+        for(const auto id:initialized.world.Entities()){const auto*entity=initialized.world.Get(id);if(entity&&entity->actor==ActorKind::Player){player=id;break;}}
+        ASSERT_TRUE(player.IsValid());
+        EXPECT_TRUE(initialized.world.CanOccupy(level.playerStart,player));
         EXPECT_FALSE(initialized.world.IsBlocked(level.goal));
     }
 }

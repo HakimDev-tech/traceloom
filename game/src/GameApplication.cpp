@@ -208,7 +208,8 @@ private:
     float volume_{0.55F};
 };
 
-enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Options, Credits, Win };
+enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Options, Credits, Win, Confirm };
+enum class ConfirmAction : std::uint8_t { None, RestartLevel, LoadSave, MainMenu };
 struct Track final { tle::recording::RecordingData tape{}; Cell spawn{}; };
 struct Pending final { CommandKind kind{CommandKind::Move}; Direction direction{Direction::North}; };
 struct RectHit final { SDL_FRect rect{}; int action{0}; };
@@ -357,23 +358,25 @@ private:
         if(screen_==Screen::Options){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)screen_=previousScreen_;else if(key==SDLK_F11)ToggleFullscreen();else if(key==SDLK_LEFT||key==SDLK_MINUS){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}else if(key==SDLK_RIGHT||key==SDLK_EQUALS){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}else if(key==SDLK_C){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}return;}
         if(screen_==Screen::Credits){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)screen_=Screen::Main;return;}
         if(screen_==Screen::Pause){MenuKey(key,6);return;}
+        if(screen_==Screen::Confirm){MenuKey(key,2);return;}
         if(screen_==Screen::Win){if(key==SDLK_RETURN||key==SDLK_SPACE){if(currentLevel_+1<content::Campaign().size()&&currentLevel_+1<profile_.Data().unlocked)LoadLevel(currentLevel_+1,false);else screen_=Screen::Levels;}else if(key==SDLK_ESCAPE)screen_=Screen::Main;return;}
         if(screen_!=Screen::Playing)return;
         if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Tone(420.0F,0.07F);return;}
         if(key==SDLK_R){if(recording_)recordStopRequested_=true;else StartTrack();return;}
         if(key==SDLK_F11){ToggleFullscreen();return;}
-        if(key==SDLK_X){LoadLevel(currentLevel_,false);return;}
+        if(key==SDLK_X){AskConfirmation(ConfirmAction::RestartLevel);return;}
         if(key==SDLK_E||key==SDLK_SPACE||key==SDLK_F)Queue(CommandKind::Interact);
         else if(key==SDLK_W||key==SDLK_UP)Queue(CommandKind::Move,Direction::North);
         else if(key==SDLK_D||key==SDLK_RIGHT)Queue(CommandKind::Move,Direction::East);
         else if(key==SDLK_S||key==SDLK_DOWN)Queue(CommandKind::Move,Direction::South);
         else if(key==SDLK_A||key==SDLK_LEFT)Queue(CommandKind::Move,Direction::West);
     }
+    void AskConfirmation(ConfirmAction action){confirmAction_=action;screen_=Screen::Confirm;selected_=0;}
     void MenuKey(SDL_Keycode key,int count) {
         if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
         else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%count;
         else if(key==SDLK_RETURN||key==SDLK_SPACE)Activate(selected_);
-        else if(key==SDLK_ESCAPE){if(screen_==Screen::Pause)screen_=Screen::Playing;else screen_=Screen::Main;}
+        else if(key==SDLK_ESCAPE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
     }
     void Activate(int action) {
         switch(screen_){
@@ -389,11 +392,19 @@ private:
             break;
         case Screen::Pause:
             if(action==0)screen_=Screen::Playing;
-            else if(action==1)LoadLevel(currentLevel_,false);
+            else if(action==1)AskConfirmation(ConfirmAction::RestartLevel);
             else if(action==2)SaveGame();
-            else if(action==3)LoadGame();
+            else if(action==3)AskConfirmation(ConfirmAction::LoadSave);
             else if(action==4){previousScreen_=Screen::Pause;screen_=Screen::Options;selected_=0;}
-            else if(action==5)screen_=Screen::Main;
+            else if(action==5)AskConfirmation(ConfirmAction::MainMenu);
+            break;
+        case Screen::Confirm:
+            if(action==0){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}
+            else if(action==1){const auto pending=confirmAction_;confirmAction_=ConfirmAction::None;selected_=0;
+                if(pending==ConfirmAction::RestartLevel)LoadLevel(currentLevel_,false);
+                else if(pending==ConfirmAction::MainMenu)screen_=Screen::Main;
+                else if(pending==ConfirmAction::LoadSave){screen_=Screen::Pause;LoadGame();}
+            }
             break;
         case Screen::Options:
             if(action==0)ToggleFullscreen();
@@ -428,6 +439,7 @@ private:
         if(screen_==Screen::Levels){for(int i=0;i<3;++i)if(y>=180+i*116&&y<268+i*116&&x>=130&&x<=width-130)return i;}
         if(screen_==Screen::Pause){for(int i=0;i<6;++i)if(y>=230+i*56&&y<272+i*56&&x>=width/2-180&&x<=width/2+180)return i;}
         if(screen_==Screen::Options){for(int i=0;i<5;++i)if(y>=300+i*64&&y<348+i*64&&x>=width/2-220&&x<=width/2+220)return i;}
+        if(screen_==Screen::Confirm){const int cy=height/2;if(y>=cy+20&&y<cy+60){if(x>=width/2-180&&x<width/2-20)return 0;if(x>=width/2+20&&x<width/2+180)return 1;}}
         if(screen_==Screen::Win){for(int i=0;i<3;++i)if(y>=500+i*62&&y<548+i*62&&x>=width/2-200&&x<=width/2+200)return i;}
         return -1;
     }
@@ -492,6 +504,7 @@ private:
         Background(renderer_,width,height);
         if(screen_==Screen::Playing){DrawBoard(width,height);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Pause){DrawBoard(width,height);Fill(renderer_,{static_cast<float>(width/2-230),140,460,520},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(width/2-230),140,460,520},kAccent);CenterText(renderer_,"PAUSED",static_cast<float>(width)/2,170,4,kText);const char*labels[]{"RESUME","RESTART LEVEL","SAVE GAME","LOAD GAME","OPTIONS","MAIN MENU"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-180,230+i*56,360,42),labels[i],selected_==i);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Confirm){DrawBoard(width,height);const int cx=width/2,cy=height/2;Fill(renderer_,{static_cast<float>(cx-220),static_cast<float>(cy-110),440,220},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(cx-220),static_cast<float>(cy-110),440,220},kDanger);const char*title=confirmAction_==ConfirmAction::RestartLevel?"RESTART THIS LEVEL?":confirmAction_==ConfirmAction::LoadSave?"LOAD SAVED GAME?":"RETURN TO MAIN MENU?";CenterText(renderer_,title,static_cast<float>(cx),static_cast<float>(cy-65),2,kText);Button(renderer_,ButtonRect(cx-180,cy+20,160,40),"CANCEL",selected_==0);Button(renderer_,ButtonRect(cx+20,cy+20,160,40),"CONFIRM",selected_==1);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Main){Logo(renderer_,width/2-140,122,4);CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,165,5,kText);CenterText(renderer_,"A PUZZLE OF TIME, MEMORY AND MOTION",static_cast<float>(width)/2,225,2,kAccent);const char*labels[]{"CONTINUE","LEVEL SELECT","OPTIONS","CREDITS","QUIT"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-170,310+i*66,340,46),labels[i],selected_==i);CenterText(renderer_,"RECORD A PATH. LET IT BECOME YOUR PARTNER.",static_cast<float>(width)/2,height-48,1,kMuted);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Levels){CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,92,4,kText);const auto levels=content::Campaign();for(std::size_t i=0;i<levels.size();++i){const bool unlocked=i<profile_.Data().unlocked;const auto y=180+static_cast<int>(i)*116;Fill(renderer_,ButtonRect(130,y,width-260,88),unlocked?kPanel:Color{18,24,34});Outline(renderer_,ButtonRect(130,y,width-260,88),selected_==static_cast<int>(i)?kAccent:Color{48,67,87});Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",160,static_cast<float>(y+22),3,unlocked?kAccent:kMuted);Text(renderer_,levels[i].data.name,260,static_cast<float>(y+22),3,kText);Text(renderer_,levels[i].objective,260,static_cast<float>(y+54),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(width-450));}CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,height-52,2,kMuted);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Options){CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,145,4,kText);const char*labels[]{"FULLSCREEN","VOLUME -","VOLUME +","HIGH CONTRAST","BACK"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-220,300+i*64,440,48),labels[i],selected_==i);Text(renderer_,profile_.Data().fullscreen?"ON":"OFF",static_cast<float>(width/2+135),314,2,kAccent);Text(renderer_,"MASTER "+std::to_string(profile_.Data().volume)+"%",static_cast<float>(width/2+130),378,2,kAccent);Text(renderer_,profile_.Data().highContrast?"ON":"OFF",static_cast<float>(width/2+135),506,2,kAccent);CenterText(renderer_,"F11 TOGGLE FULLSCREEN  |  ARROWS SELECT",static_cast<float>(width)/2,height-48,1,kMuted);SDL_RenderPresent(renderer_);return;}
@@ -501,7 +514,7 @@ private:
     SDL_Renderer*renderer_{};SDL_Window*window_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
     ProfileStore profile_{};Audio audio_{};World world_{};EchoSystem echoes_{};EntityId player_{};WorldSnapshot initialSnapshot_{};
     std::vector<Track>tracks_{};GameplayRecorder recorder_{};Cell trackStart_{};bool recording_{false},recordStopRequested_{false};
-    std::vector<Pending>pending_{};std::size_t currentLevel_{0};int selected_{0};std::uint64_t order_{1};std::string message_{};int messageTicks_{0};
+    std::vector<Pending>pending_{};std::size_t currentLevel_{0};int selected_{0};ConfirmAction confirmAction_{ConfirmAction::None};std::uint64_t order_{1};std::string message_{};int messageTicks_{0};
 };
 
 } // namespace

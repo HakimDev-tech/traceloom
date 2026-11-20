@@ -20,7 +20,8 @@ recording::RecordingError GameplayRecorder::Record(const GameplayCommand&command
 recording::RecordingError GameplayRecorder::Finalize(simulation::Tick finalTick){if(!actor_.IsValid())return recording::RecordingError::InvalidState;return session_.Finalize(finalTick);}
 bool EchoSystem::ValidTape(const recording::RecordingData&t)noexcept{if(recording::Validate(t)!=recording::RecordingError::None)return false;for(const auto&c:t.commands)if(c.command.delta<1||c.command.delta>5)return false;return true;}
 EchoResult EchoSystem::Spawn(World&w,const recording::RecordingData&t,Cell cell){if(!ValidTape(t))return{EchoError::InvalidRecording,{}};if(echoes_.size()>=kMaxEchoes)return{EchoError::Limit,{}};if(t.initialState.GetTick()!=w.Tick())return{EchoError::InvalidRecording,{}};World candidateWorld=w;EchoSystem candidate=*this;EntityDescriptor d{};d.position=cell;d.actor=ActorKind::Echo;d.canInteract=true;d.interactionRange=1;d.collider={true,false,true,2,0xffffffffU};const auto spawn=candidateWorld.Spawn(d);if(spawn.error!=WorldError::None)return{EchoError::WorldFailure,{}};if(!EchoCellAllowed(candidateWorld,cell,spawn.id))return{EchoError::WorldFailure,{}};Controller c{};c.actor=spawn.id;c.spawnCell=cell;c.tape=t;if(c.replay.Start(c.tape)!=recording::ReplayError::None){(void)candidateWorld.Destroy(c.actor);return{EchoError::ReplayFailure,{}};}if(c.replay.GetStatus().state==recording::ReplayState::Completed)c.state=EchoState::Completed;candidate.echoes_.push_back(std::move(c));std::sort(candidate.echoes_.begin(),candidate.echoes_.end(),[](const auto&a,const auto&b){return a.actor<b.actor;});w=std::move(candidateWorld);*this=std::move(candidate);return{EchoError::None,spawn.id};}
-WorldError EchoSystem::Advance(World& world) {
+WorldError EchoSystem::Advance(World& world,AdvanceResult* result) {
+    if(result)*result={};
     if (world.Tick() == std::numeric_limits<std::uint64_t>::max()) return WorldError::TickOverflow;
     const auto before = world.Snapshot();
     const auto previousTick = world.Tick();
@@ -64,6 +65,7 @@ WorldError EchoSystem::Advance(World& world) {
     }
 
     const auto worldStep = world.Advance();
+    if(result)*result=worldStep;
     if (!worldStep.Succeeded()) {
         (void)world.Restore(before);
         return worldStep.error;

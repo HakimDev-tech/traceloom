@@ -41,10 +41,10 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd traceloom-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
           adb wait-for-device
           for attempt in $(seq 1 60); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1" ]; then break; fi
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then break; fi
             sleep 5
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1"
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
           adb shell wm size 1920x1080
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 1
@@ -80,6 +80,7 @@ jobs:
           grep -q "TRACELOOM_LEVEL_COMPLETE:1" android-smoke-logcat.txt
           adb exec-out screencap -p > android-smoke.png
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: traceloom-android-arm64-apk

@@ -16,7 +16,7 @@ SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
 export ANDROID_HOME="$SDK"
 export ANDROID_SDK_ROOT="$SDK"
 
-SDKMANAGER="$(find "$SDK/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
+SDKMANAGER="$(find "$SDK/cmdline-tools" -maxdepth 5 -type f -name sdkmanager 2>/dev/null | sort | tail -n 1)"
 if [[ -z "$SDKMANAGER" ]]; then
     echo "sdkmanager was not found under $SDK/cmdline-tools." >&2
     exit 2

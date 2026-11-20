@@ -464,6 +464,9 @@ private:
         profile_.Save();Haptic(40);
     }
     void SaveGame() {
+        // A rehearsal is transient frontend state: the recorder/tape is not part
+        // of TLES. Refuse to serialize a partial rehearsal as a resumable game.
+        if(recording_){message_="FINISH RECORDING BEFORE SAVE";messageTicks_=36;return;}
         if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
         SaveData save{world_.Snapshot(),echoes_.Snapshot()};
         if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Tone(720.0F,0.09F);}

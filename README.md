@@ -47,7 +47,16 @@ ctest --preset core-tests
 ```
 Headless preset builds/tests core, simulation, recording, gameplay, input and save/load.
 
-## C6 — integrated game\n- Main menu, level select, options, credits, gameplay HUD, pause, victory flow\n- Three handcrafted TLE LevelData puzzles with progression and unlocks\n- Rehearsal recording, staged tracks (up to four), concurrent Echo playback\n- Completed Echoes remain stationary and can hold pressure plates\n- Procedural original tile/actor/mechanism graphics, pixel UI and synthesized ambient/SFX\n- Profile plus TLES gameplay save/load\n- See docs/gameplay/GDD_C6.md and docs/architecture/INTEGRATION_C6.md\n\n## Chantier 4 systems
+## C6 — integrated game
+- Main menu, level select, options, credits, gameplay HUD, pause, victory flow
+- Three handcrafted TLE LevelData puzzles with progression and unlocks
+- Rehearsal recording, staged tracks (up to four), concurrent Echo playback
+- Completed Echoes remain enabled and stationary so pressure plates stay held
+- Procedural original tile/actor/mechanism graphics, pixel UI and synthesized ambient/SFX
+- Profile plus TLES gameplay save/load
+- See docs/gameplay/GDD_C6.md and docs/architecture/INTEGRATION_C6.md
+
+## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries
 - switch, door, pressure plate, trigger
@@ -64,7 +73,10 @@ The Chantier 5 PR validation passed all nine jobs: Windows/MSVC and Ubuntu/GCC D
 
 Quality docs: `docs/quality/QUALITY_STRATEGY.md`, `TESTING_GUIDE.md`, `VALIDATION_MATRIX.md`, `SECURITY_AUDIT.md`, `FUZZING_GUIDE.md`, `PERFORMANCE.md`, and `docs/architecture/ARCHITECTURE_REVIEW.md`.
 
-## Run the game\nBuild with a game-enabled preset, then run the traceloom_game executable. Controls: WASD/arrows move, E/F/Space interact, R records/finalizes an Echo track, Esc/P pauses, X restarts, F11 fullscreen. See docs/engine/GAMEPLAY_C6.md.\n\n## Docs
+## Run the game
+Build with a game-enabled preset, then run the traceloom_game executable. Controls: WASD/arrows move, E/F/Space interact, R records/finalizes an Echo track, Esc/P pauses, X restarts, F11 fullscreen. See docs/engine/GAMEPLAY_C6.md.
+
+## Docs
 `docs/engine/BUILDING.md`, `CONVENTIONS.md`, `SIMULATION.md`, `RECORDING_REPLAY.md`, `GAMEPLAY_SYSTEMS.md`, `SAVE_FORMAT.md`, `docs/architecture/FOUNDATION.md`, and `docs/decisions/`.
 
 ## License

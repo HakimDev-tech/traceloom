@@ -32,6 +32,11 @@ Native C++20 + SDL3 was selected over Godot/GDExtension for this integration; se
 - The AVD provisioning workflow now uses an explicit AVD home/path and captures boot diagnostics; the smoke script exercises Credits/Options/back navigation and First Thread completion. These changes have not yet been executed successfully.
 - No physical Android device was available; haptics and lifecycle behavior on hardware remain untested.
 
+## Post-validation review fixes (unverified on latest head)
+- Saving is blocked during an active recording rehearsal because TLES does not persist the frontend recorder state.
+- Android touch input no longer routes synthetic mouse-down events through the menu a second time; mobile taps are handled through finger events only.
+- These fixes are committed after the `5f929f0` CI evidence and have not yet been validated on the latest head. The current GitHub Actions runner startup/log retrieval issue remains unresolved.
+
 ## Residual release gaps
 - Android build/emulator validation on the latest commit and physical-device testing.
 - Human playtesting, difficulty/balance and broader softlock exploration.

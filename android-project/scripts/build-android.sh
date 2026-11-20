@@ -6,6 +6,7 @@ ANDROID_DIR="$ROOT/android-project"
 SDL_DIR="$ANDROID_DIR/app/jni/SDL"
 SDL_PIN="f00dc919ca35b9756316e86c4777392de442f9b2"
 GRADLE_VERSION="8.9"
+GRADLE_SHA256="d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab"
 GRADLE_DIR="$ROOT/.tools/gradle-$GRADLE_VERSION"
 
 if [[ -z "${ANDROID_HOME:-}" && -z "${ANDROID_SDK_ROOT:-}" ]]; then
@@ -36,6 +37,7 @@ if [[ ! -x "$GRADLE_DIR/bin/gradle" ]]; then
     mkdir -p "$ROOT/.tools"
     archive="$ROOT/.tools/gradle-$GRADLE_VERSION-bin.zip"
     curl --fail --location --retry 3 "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" --output "$archive"
+    echo "$GRADLE_SHA256  $archive" | sha256sum --check
     unzip -q -o "$archive" -d "$ROOT/.tools"
 fi
 

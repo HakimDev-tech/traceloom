@@ -585,19 +585,17 @@ private:
         int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
         const float x=nx*static_cast<float>(width),y=ny*static_cast<float>(height);
         if(screen_!=Screen::Playing){HandleClick(x,y);return;}
-        const auto buttons=TouchControlRects(width,height);
-        const auto inside=[x,y](const SDL_FRect& rect){return x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;};
-        for(std::size_t i=0;i<buttons.size();++i){
-            if(!inside(buttons[i]))continue;
-            switch(i){
-            case 0:Queue(CommandKind::Move,Direction::West);break;
-            case 1:Queue(CommandKind::Move,Direction::East);break;
-            case 2:Queue(CommandKind::Move,Direction::North);break;
-            case 3:Queue(CommandKind::Move,Direction::South);break;
-            case 4:Queue(CommandKind::Interact);break;
-            case 5:if(recording_)recordStopRequested_=true;else StartTrack();break;
-            case 6:screen_=Screen::Pause;selected_=0;pending_.clear();break;
-            default:break;
+        const auto layout=ui::TouchControlLayout(height<600);
+        for(std::size_t i=0;i<layout.size();++i){
+            if(!ui::Contains(layout[i],nx,ny))continue;
+            switch(static_cast<ui::TouchAction>(i)){
+            case ui::TouchAction::Left:Queue(CommandKind::Move,Direction::West);break;
+            case ui::TouchAction::Right:Queue(CommandKind::Move,Direction::East);break;
+            case ui::TouchAction::Up:Queue(CommandKind::Move,Direction::North);break;
+            case ui::TouchAction::Down:Queue(CommandKind::Move,Direction::South);break;
+            case ui::TouchAction::Interact:Queue(CommandKind::Interact);break;
+            case ui::TouchAction::Record:if(recording_)recordStopRequested_=true;else StartTrack();break;
+            case ui::TouchAction::Pause:screen_=Screen::Pause;selected_=0;pending_.clear();break;
             }
             return;
         }

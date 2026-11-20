@@ -1,0 +1,133 @@
+name: Android build
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: traceloom-android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android-release:
+    name: Android arm64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Show Java and SDK environment
+        run: |
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+      - name: Build Android Release
+        run: |
+          chmod +x android-project/scripts/build-android.sh
+          android-project/scripts/build-android.sh
+      - name: Build x86_64 emulator debug APK
+        run: cd android-project && ../.tools/gradle-8.9/bin/gradle --no-daemon -PtargetAbi=x86_64 assembleDebug
+      - name: Install emulator and Android 35 x86_64 image
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 5 -type f -name sdkmanager | sort | tail -n 1)"
+          AVDMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 5 -type f -name avdmanager | sort | tail -n 1)"
+          test -n "$SDKMANAGER"
+          test -n "$AVDMANAGER"
+          "$SDKMANAGER" --install "emulator" "system-images;android-35;google_apis;x86_64"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "no" | "$AVDMANAGER" create avd --name traceloom-ci --path "$ANDROID_AVD_HOME/traceloom-ci.avd" --package "system-images;android-35;google_apis;x86_64" --device pixel_2 --force
+          test -f "$ANDROID_AVD_HOME/traceloom-ci.ini"
+          "$AVDMANAGER" list avd
+      - name: Boot emulator and launch TRACELOOM
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_AVD_HOME/traceloom-ci.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd traceloom-ci -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data -memory 2048 -cores 2 > emulator.log 2>&1 &
+          EMULATOR_PID=$!
+          adb start-server
+          if ! timeout 120 adb wait-for-device; then echo 'ADB device wait timed out'; cat emulator.log; adb logcat -b all -d > android-boot-logcat.txt || true; exit 1; fi
+          for attempt in $(seq 1 36); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Emulator process exited before boot completed."
+              cat emulator.log
+              exit 1
+            fi
+            sleep 5
+          done
+          if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" != "1" ]; then
+            echo "Android emulator boot timed out."
+            cat emulator.log
+            adb logcat -b all -d > android-boot-logcat.txt || true
+            exit 1
+          fi
+          adb shell wm size 1920x1080
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 1
+          adb install -r android-project/app/build/outputs/apk/debug/app-debug.apk
+          adb shell am start -n com.hklabs.traceloom/org.libsdl.app.SDLActivity
+          sleep 5
+          adb shell pidof com.hklabs.traceloom
+      - name: Touch-play First Thread to completion
+        timeout-minutes: 5
+        run: |
+          tap() { adb shell input tap "$1" "$2"; sleep 0.18; }
+          # Exercise credits/options touch navigation and persisted settings.
+          tap 960 531
+          sleep 1
+          tap 960 1024
+          tap 960 465
+          tap 960 452
+          tap 960 580
+          # Chapter select back button, then enter the first puzzle.
+          tap 960 399
+          tap 960 1024
+          tap 960 399
+          sleep 1
+          tap 960 220
+          sleep 1
+          # Record an Echo: 3 steps east and 1 south to the pressure plate.
+          tap 1613 670
+          tap 672 864
+          tap 672 864
+          tap 672 864
+          tap 442 994
+          tap 1613 670
+          sleep 1
+          # The Echo holds the gate; move the live player through the gate to the exit.
+          for i in 1 2 3 4 5; do tap 672 864; done
+          for i in 1 2; do tap 442 994; done
+          tap 672 864
+          for i in 1 2 3 4; do tap 442 994; done
+          for i in 1 2 3 4 5 6; do tap 672 864; done
+          sleep 2
+          adb logcat -d > android-smoke-logcat.txt
+          grep -q "TRACELOOM_LEVEL_COMPLETE:1" android-smoke-logcat.txt
+          adb exec-out screencap -p > android-smoke.png
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: traceloom-android-arm64-apk
+          path: android-project/app/build/outputs/apk/release/*.apk
+          retention-days: 14
+      - name: Upload Android emulator smoke evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: traceloom-android-emulator-evidence
+          path: |
+            android-smoke.png
+            android-smoke-logcat.txt
+            android-boot-logcat.txt
+            emulator.log
+          if-no-files-found: warn
+          retention-days: 14

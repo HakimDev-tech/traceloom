@@ -160,7 +160,8 @@ SaveError ValidateSave(const SaveData& save) noexcept {
         if (echo.actor.index >= world.slots.size() || !world.slots[echo.actor.index].alive ||
             world.slots[echo.actor.index].generation != echo.actor.generation ||
             world.slots[echo.actor.index].entity.actor != ActorKind::Echo ||
-            world.slots[echo.actor.index].entity.enabled != (echo.state == EchoState::Running) ||
+            (echo.state == EchoState::Running && !world.slots[echo.actor.index].entity.enabled) ||
+            (echo.state == EchoState::Stopped && world.slots[echo.actor.index].entity.enabled) ||
             echo.replayTick > world.tick ||
             echo.spawnCell.x < 0 || echo.spawnCell.y < 0 ||
             static_cast<std::uint32_t>(echo.spawnCell.x) >= world.width ||
@@ -173,8 +174,8 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             return SaveError::InvalidSnapshot;
         const Collider echoCollider{true, false, true, 2, 0xffffffffU};
         for (const auto& slot : world.slots)
-            if (slot.alive && IsSolid(slot.entity) && slot.entity.position == echo.spawnCell &&
-                MasksOverlap(echoCollider, slot.entity.collider)) return SaveError::InvalidSnapshot;
+            if (slot.alive && IsSolid(slot.entity) && slot.entity.actor != ActorKind::Player &&
+                slot.entity.position == echo.spawnCell && MasksOverlap(echoCollider, slot.entity.collider)) return SaveError::InvalidSnapshot;
         const auto cursor = static_cast<std::size_t>(std::count_if(echo.tape.commands.begin(), echo.tape.commands.end(),
             [&echo](const auto& command) { return command.command.targetTick <= echo.replayTick; }));
         if (cursor != echo.commandCursor || (echo.state == EchoState::Running && echo.replayTick != world.tick) ||

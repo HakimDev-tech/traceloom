@@ -81,6 +81,32 @@ jobs:
         run: cmake --build --preset windows-release --parallel 2
       - name: Test
         run: ctest --preset windows-release
+      - name: Package Windows release
+        shell: pwsh
+        run: |
+          $package = "build/package/traceloom-windows"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item "build/windows-release/game/Release/traceloom_game.exe" -Destination $package
+          Copy-Item "build/windows-release/game/Release/SDL3.dll" -Destination $package
+          Copy-Item "README.md" -Destination $package
+          Copy-Item "LICENSE" -Destination $package
+          Copy-Item "docs/engine/GAMEPLAY_C6.md" -Destination $package
+      - name: Launch packaged Windows game smoke test
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "build/package/traceloom-windows/traceloom_game.exe").Path
+          $process = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 5
+          if ($process.HasExited) {
+            throw "TRACELOOM exited during launch smoke test with code $($process.ExitCode)"
+          }
+          Stop-Process -Id $process.Id -Force
+      - name: Upload Windows release package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: traceloom-windows-release
+          path: build/package/traceloom-windows/
+          retention-days: 14
 
   static-analysis:
     name: GCC static analyzer / headless

@@ -24,11 +24,31 @@ jobs:
       - name: Build benchmark
         run: cmake --build build/benchmark --target tle_simulation_benchmark --parallel 2
       - name: Execute benchmark and preserve raw results
-        run: ./build/benchmark/tle_simulation_benchmark 100000 | tee benchmark-results.txt
+        run: set -o pipefail; ./build/benchmark/tle_simulation_benchmark 100000 | tee benchmark-results.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: simulation-benchmark-${{ runner.os }}-${{ github.sha }}
           path: benchmark-results.txt
+          retention-days: 90
+
+  gameplay-benchmark:
+    name: Release gameplay benchmark (4 Echoes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure benchmark-only build
+        run: cmake -S . -B build/gameplay-benchmark -G Ninja -DCMAKE_BUILD_TYPE=Release -DTLE_BUILD_GAME=OFF -DTLE_BUILD_TESTS=OFF -DTLE_BUILD_BENCHMARKS=ON
+      - name: Build benchmark
+        run: cmake --build build/gameplay-benchmark --target tle_gameplay_benchmark --parallel 2
+      - name: Run and preserve measurements
+        run: set -o pipefail; ./build/gameplay-benchmark/tle_gameplay_benchmark | tee gameplay-benchmark.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gameplay-benchmark-${{ github.sha }}
+          path: gameplay-benchmark.txt
           retention-days: 90
 
   determinism-linux:

@@ -1,0 +1,776 @@
+#include "tle/platform/Application.hpp"
+#include "traceloom/LevelCatalog.hpp"
+#include "traceloom/TouchControlLayout.hpp"
+
+#include "tle/core/AtomicFile.hpp"
+#include "tle/gameplay/Echo.hpp"
+#include "tle/gameplay/Save.hpp"
+#include "tle/simulation/SimulationState.hpp"
+
+#include <SDL3/SDL.h>
+#if defined(__ANDROID__)
+#include <SDL3/SDL_system.h>
+#include <jni.h>
+#endif
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace traceloom {
+namespace {
+using namespace tle::gameplay;
+
+constexpr int kWindowWidth = 1200;
+constexpr int kWindowHeight = 780;
+constexpr std::uint32_t kTickMilliseconds = 125;
+constexpr std::size_t kMaxTracks = kMaxEchoes;
+constexpr std::uint8_t kProfileVersion = 1;
+
+struct Color final { std::uint8_t r, g, b, a{255}; };
+constexpr Color kInk{13, 19, 31}, kPanel{21, 31, 47};
+constexpr Color kText{224, 234, 241}, kMuted{123, 149, 168}, kAccent{66, 221, 192};
+constexpr Color kGold{255, 185, 91}, kDanger{239, 101, 114}, kEcho{84, 208, 255};
+
+using WindowPtr = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
+using RendererPtr = std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)>;
+
+constexpr std::array<std::uint8_t, 7> Glyph(char input) noexcept {
+    const char c = input >= 'a' && input <= 'z' ? static_cast<char>(input - 'a' + 'A') : input;
+    switch (c) {
+    case 'A': return {14,17,17,31,17,17,17}; case 'B': return {30,17,17,30,17,17,30};
+    case 'C': return {14,17,16,16,16,17,14}; case 'D': return {30,17,17,17,17,17,30};
+    case 'E': return {31,16,16,30,16,16,31}; case 'F': return {31,16,16,30,16,16,16};
+    case 'G': return {14,17,16,23,17,17,15}; case 'H': return {17,17,17,31,17,17,17};
+    case 'I': return {14,4,4,4,4,4,14}; case 'J': return {7,2,2,2,18,18,12};
+    case 'K': return {17,18,20,24,20,18,17}; case 'L': return {16,16,16,16,16,16,31};
+    case 'M': return {17,27,21,21,17,17,17}; case 'N': return {17,25,21,19,17,17,17};
+    case 'O': return {14,17,17,17,17,17,14}; case 'P': return {30,17,17,30,16,16,16};
+    case 'Q': return {14,17,17,17,21,18,13}; case 'R': return {30,17,17,30,20,18,17};
+    case 'S': return {15,16,16,14,1,1,30}; case 'T': return {31,4,4,4,4,4,4};
+    case 'U': return {17,17,17,17,17,17,14}; case 'V': return {17,17,17,17,17,10,4};
+    case 'W': return {17,17,17,21,21,21,10}; case 'X': return {17,17,10,4,10,17,17};
+    case 'Y': return {17,17,10,4,4,4,4}; case 'Z': return {31,1,2,4,8,16,31};
+    case '0': return {14,17,19,21,25,17,14}; case '1': return {4,12,4,4,4,4,14};
+    case '2': return {14,17,1,2,4,8,31}; case '3': return {30,1,1,14,1,1,30};
+    case '4': return {2,6,10,18,31,2,2}; case '5': return {31,16,16,30,1,1,30};
+    case '6': return {14,16,16,30,17,17,14}; case '7': return {31,1,2,4,8,8,8};
+    case '8': return {14,17,17,14,17,17,14}; case '9': return {14,17,17,15,1,1,14};
+    case ':': return {0,4,4,0,4,4,0}; case '.': return {0,0,0,0,0,6,6};
+    case ',': return {0,0,0,0,6,6,4}; case '!': return {4,4,4,4,4,0,4};
+    case '?': return {14,17,1,2,4,0,4}; case '-': return {0,0,0,31,0,0,0};
+    case '+': return {0,4,4,31,4,4,0}; case '/': return {1,2,2,4,8,8,16};
+    case 39: return {4,4,8,0,0,0,0}; case '(': return {2,4,8,8,8,4,2};
+    case ')': return {8,4,2,2,2,4,8}; case '[': return {14,8,8,8,8,8,14};
+    case ']': return {14,2,2,2,2,2,14}; case '_': return {0,0,0,0,0,0,31};
+    case '=': return {0,31,0,31,0,0,0}; case '#': return {10,31,10,10,31,10,0};
+    case ' ': return {0,0,0,0,0,0,0}; default: return {31,17,21,21,21,17,31};
+    }
+}
+bool gHighContrast=false;
+#if defined(__ANDROID__)
+template<class T> class JniLocalRef final {
+public:
+    JniLocalRef(JNIEnv* env,T reference) noexcept:env_{env},reference_{reference}{}
+    ~JniLocalRef(){if(reference_)env_->DeleteLocalRef(reference_);}
+    JniLocalRef(const JniLocalRef&)=delete;
+    JniLocalRef& operator=(const JniLocalRef&)=delete;
+    [[nodiscard]] T get() const noexcept{return reference_;}
+    [[nodiscard]] explicit operator bool() const noexcept{return reference_!=nullptr;}
+private:
+    JNIEnv* env_{};
+    T reference_{};
+};
+#endif
+void Haptic(int durationMs) noexcept {
+#if defined(__ANDROID__)
+    JNIEnv* env=static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    if(!env)return;
+    const auto clearException=[env](){if(env->ExceptionCheck())env->ExceptionClear();};
+    JniLocalRef<jobject> activity{env,static_cast<jobject>(SDL_GetAndroidActivity())};
+    if(!activity)return;
+    JniLocalRef<jclass> activityClass{env,env->GetObjectClass(activity.get())};
+    if(!activityClass){clearException();return;}
+    const jmethodID getSystemService=env->GetMethodID(activityClass.get(),"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;");
+    if(!getSystemService){clearException();return;}
+    JniLocalRef<jstring> serviceName{env,env->NewStringUTF("vibrator")};
+    if(!serviceName){clearException();return;}
+    JniLocalRef<jobject> vibrator{env,env->CallObjectMethod(activity.get(),getSystemService,serviceName.get())};
+    clearException();
+    if(!vibrator)return;
+    JniLocalRef<jclass> vibratorClass{env,env->GetObjectClass(vibrator.get())};
+    if(!vibratorClass){clearException();return;}
+    const jmethodID hasVibrator=env->GetMethodID(vibratorClass.get(),"hasVibrator","()Z");
+    if(!hasVibrator){clearException();return;}
+    const jboolean available=env->CallBooleanMethod(vibrator.get(),hasVibrator);
+    clearException();
+    if(available!=JNI_TRUE)return;
+    JniLocalRef<jclass> effectClass{env,env->FindClass("android/os/VibrationEffect")};
+    if(!effectClass){clearException();return;}
+    const jmethodID createOneShot=env->GetStaticMethodID(effectClass.get(),"createOneShot","(JI)Landroid/os/VibrationEffect;");
+    const jmethodID vibrate=env->GetMethodID(vibratorClass.get(),"vibrate","(Landroid/os/VibrationEffect;)V");
+    if(!createOneShot||!vibrate){clearException();return;}
+    JniLocalRef<jobject> effect{env,env->CallStaticObjectMethod(effectClass.get(),createOneShot,static_cast<jlong>(std::clamp(durationMs,8,45)),static_cast<jint>(-1))};
+    clearException();
+    if(effect){env->CallVoidMethod(vibrator.get(),vibrate,effect.get());clearException();}
+#else
+    (void)durationMs;
+#endif
+}
+void SetColor(SDL_Renderer* renderer, Color color) { if(gHighContrast){const unsigned sum=static_cast<unsigned>(color.r)+color.g+color.b;if(sum<180U)color={0,0,0,color.a};else if(sum<390U)color={45,62,78,color.a};else color={255,255,255,color.a};}(void)SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a); }
+void Fill(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderFillRect(renderer,&rect); }
+void Outline(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderRect(renderer,&rect); }
+void Text(SDL_Renderer* renderer, std::string_view text, float x, float y, int scale, Color color, float maxWidth=10000.0F) {
+    const float advance=6.0F*static_cast<float>(scale);
+    float cursor=x;
+    SetColor(renderer,color);
+    for (const char ch : text) {
+        if (cursor+5.0F*static_cast<float>(scale)>x+maxWidth) break;
+        const auto glyph=Glyph(ch);
+        for (int row=0;row<7;++row) for(int col=0;col<5;++col)
+            if ((glyph[static_cast<std::size_t>(row)]&(1U<<(4-col)))!=0U) {
+                SDL_FRect pixel{cursor+static_cast<float>(col*scale),y+static_cast<float>(row*scale),
+                    static_cast<float>(scale),static_cast<float>(scale)};
+                (void)SDL_RenderFillRect(renderer,&pixel);
+            }
+        cursor+=advance;
+    }
+}
+float TextWidth(std::string_view text,int scale) { return static_cast<float>(text.size())*6.0F*static_cast<float>(scale); }
+void CenterText(SDL_Renderer* renderer,std::string_view text,float center,float y,int scale,Color color) {
+    Text(renderer,text,center-TextWidth(text,scale)*0.5F,y,scale,color);
+}
+void WrappedText(SDL_Renderer* renderer,std::string_view text,float x,float y,int scale,Color color,float maxWidth,int maxLines=2) {
+    const int maxChars=std::max(1,static_cast<int>(maxWidth/(6.0F*static_cast<float>(scale))));
+    std::string line;std::size_t cursor=0;int drawn=0;
+    while(cursor<text.size()){
+        while(cursor<text.size()&&text[cursor]==' ')++cursor;
+        if(cursor>=text.size())break;
+        const auto endWord=text.find(' ',cursor);const auto word=text.substr(cursor,endWord==std::string_view::npos?text.size()-cursor:endWord-cursor);
+        if(line.empty())line.assign(word);
+        else if(static_cast<int>(line.size()+1+word.size())<=maxChars){line.push_back(' ');line.append(word);}
+        else{
+            if(drawn+1>=maxLines){
+                if(maxChars>=3){if(line.size()>static_cast<std::size_t>(maxChars-3))line.resize(static_cast<std::size_t>(maxChars-3));line.append("...");}
+                else if(line.size()>static_cast<std::size_t>(maxChars))line.resize(static_cast<std::size_t>(maxChars));
+                Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);return;
+            }
+            Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);++drawn;line.assign(word);
+        }
+        cursor=endWord==std::string_view::npos?text.size():endWord+1;
+    }
+    if(!line.empty()&&drawn<maxLines)Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);
+}
+SDL_FRect ButtonRect(int x,int y,int w,int h) { return {static_cast<float>(x),static_cast<float>(y),static_cast<float>(w),static_cast<float>(h)}; }
+bool CompactUi(int height) noexcept { return height < 700; }
+int MainMenuTop(int height) noexcept { return height < 600 ? 145 : height < 700 ? 190 : 310; }
+int MainMenuStep(int height) noexcept { return height < 600 ? 43 : height < 700 ? 50 : 66; }
+int MainMenuButtonHeight(int height) noexcept { return height < 600 ? 36 : height < 700 ? 40 : 46; }
+int MainMenuButtonWidth(int width) noexcept { return std::max(220, std::min(340, width - 40)); }
+int LevelListTop(int height) noexcept { return height < 700 ? 70 : 180; }
+int LevelListStep(int height) noexcept { return height < 700 ? 76 : 116; }
+int LevelCardHeight(int height) noexcept { return height < 700 ? 54 : 88; }
+int OptionsTop(int height) noexcept { return height < 700 ? 90 : 300; }
+int OptionsStep(int height) noexcept { return height < 700 ? 42 : 64; }
+int OptionsButtonHeight(int height) noexcept { return height < 700 ? 34 : 48; }
+int PausePanelTop(int height) noexcept { return height < 700 ? height / 2 - 160 : 140; }
+int PausePanelHeight(int height) noexcept { return height < 700 ? 320 : 520; }
+int PauseButtonTop(int height) noexcept { return height < 700 ? height / 2 - 100 : 230; }
+int PauseButtonStep(int height) noexcept { return height < 700 ? 40 : 56; }
+int PauseButtonHeight(int height) noexcept { return height < 700 ? 34 : 42; }
+int WinButtonTop(int height) noexcept { return height < 700 ? height * 60 / 100 : 500; }
+int WinButtonStep(int height) noexcept { return height < 700 ? 40 : 62; }
+int WinButtonHeight(int height) noexcept { return height < 700 ? 32 : 48; }
+void Button(SDL_Renderer* renderer,SDL_FRect rect,std::string_view label,bool selected,bool disabled=false) {
+    Fill(renderer,rect,disabled?Color{22,29,39}:selected?Color{32,63,73}:kPanel);
+    Outline(renderer,rect,selected?kAccent:Color{49,68,87});
+    if(selected&&!disabled) Fill(renderer,{rect.x+4,rect.y+4,4,rect.h-8},kAccent);
+    CenterText(renderer,label,rect.x+rect.w/2,rect.y+rect.h/2-7,2,disabled?kMuted:selected?kText:kMuted);
+}
+void Background(SDL_Renderer* renderer,int width,int height) {
+    Fill(renderer,{0,0,static_cast<float>(width),static_cast<float>(height)},kInk);
+    for(int y=0;y<height;y+=4) {
+        const auto shade=static_cast<std::uint8_t>(18+(y*9/std::max(height,1)));
+        Fill(renderer,{0,static_cast<float>(y),static_cast<float>(width),3},Color{shade,static_cast<std::uint8_t>(shade+3U),static_cast<std::uint8_t>(shade+12U)});
+    }
+    for(int x=40;x<width;x+=96) Fill(renderer,{static_cast<float>(x),80,1,static_cast<float>(height-120)},Color{30,40,54});
+}
+void Logo(SDL_Renderer* renderer,float x,float y,int scale) {
+    Fill(renderer,{x,y+8,12*static_cast<float>(scale),12*static_cast<float>(scale)},kAccent);
+    Fill(renderer,{x+4*static_cast<float>(scale),y,12*static_cast<float>(scale),12*static_cast<float>(scale)},kEcho);
+    Fill(renderer,{x+8*static_cast<float>(scale),y+4*static_cast<float>(scale),12*static_cast<float>(scale),12*static_cast<float>(scale)},kGold);
+}
+std::uint32_t Crc32(std::span<const std::uint8_t> bytes) {
+    std::uint32_t crc=0xffffffffU;
+    for(const auto byte:bytes){crc^=byte;for(unsigned bit=0;bit<8;++bit)crc=(crc>>1U)^(0xedb88320U&(0U-(crc&1U)));}
+    return ~crc;
+}
+void Put32(std::vector<std::uint8_t>& out,std::uint32_t v){for(unsigned i=0;i<4;++i)out.push_back(static_cast<std::uint8_t>(v>>(8U*i)));}
+std::uint32_t Get32(std::span<const std::uint8_t> bytes,std::size_t pos){return static_cast<std::uint32_t>(bytes[pos])|(static_cast<std::uint32_t>(bytes[pos+1])<<8U)|(static_cast<std::uint32_t>(bytes[pos+2])<<16U)|(static_cast<std::uint32_t>(bytes[pos+3])<<24U);}
+struct Profile final {
+    std::uint8_t unlocked{1};
+    std::uint8_t lastLevel{0};
+    std::uint8_t completedMask{0};
+    std::uint8_t volume{55};
+    bool fullscreen{false};
+    bool highContrast{false};
+};
+class ProfileStore final {
+public:
+    bool Initialize() {
+        char* raw=SDL_GetPrefPath("HK Labs","TRACELOOM");
+        if(!raw)return false;
+        root_=std::filesystem::path(raw);
+        SDL_free(raw);
+        std::error_code ec;
+        std::filesystem::create_directories(root_,ec);
+        if(ec){root_.clear();return false;}
+        initialized_=true;
+        Load();
+        return true;
+    }
+    bool Ready()const noexcept{return initialized_;}
+    const Profile& Data()const noexcept{return data_;}
+    Profile& Mutable()noexcept{return data_;}
+    std::filesystem::path SavePath(std::size_t level)const{return root_/("gameplay-level-"+std::to_string(level+1)+".tles");}
+    void Save() {
+        if(!initialized_)return;
+        std::vector<std::uint8_t> bytes{'T','L','P','R',kProfileVersion,data_.unlocked,data_.lastLevel,data_.completedMask,data_.volume,
+            static_cast<std::uint8_t>(data_.fullscreen),static_cast<std::uint8_t>(data_.highContrast)};
+        Put32(bytes,Crc32(bytes));
+        (void)tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
+    }
+private:
+    void Load() {
+        std::ifstream file(root_/"profile.bin",std::ios::binary);
+        if(!file)return;
+        // The profile format is fixed-size (15 bytes). Reject oversized or
+        // truncated files before allocating/reading untrusted disk contents.
+        file.seekg(0,std::ios::end);
+        if(file.tellg()!=std::streampos{15})return;
+        file.seekg(0,std::ios::beg);
+        std::array<std::uint8_t,15> bytes{};
+        if(!file.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return;
+        if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=kProfileVersion||
+           Get32(bytes,11)!=Crc32(std::span<const std::uint8_t>(bytes).first(11)))return;
+        if(bytes[5]<1||bytes[5]>3||bytes[6]>2||bytes[7]>7||bytes[8]>100||bytes[9]>1||bytes[10]>1||bytes[6]>=bytes[5])return;
+        data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=bytes[7];data_.volume=bytes[8];
+        data_.fullscreen=bytes[9]!=0;data_.highContrast=bytes[10]!=0;
+    }
+    std::filesystem::path root_{};
+    Profile data_{};
+    bool initialized_{false};
+};
+
+class Audio final {
+public:
+    enum class Theme : std::uint8_t { Menu, Gameplay, Pause, Victory };
+    void Initialize() {
+        if(!SDL_InitSubSystem(SDL_INIT_AUDIO))return;
+        SDL_AudioSpec desired{SDL_AUDIO_F32,1,48000};
+        stream_=SDL_OpenAudioDeviceStream(std::numeric_limits<SDL_AudioDeviceID>::max(),&desired,nullptr,nullptr);
+        if(stream_)SDL_ResumeAudioStreamDevice(stream_);
+    }
+    ~Audio(){if(stream_)SDL_DestroyAudioStream(stream_);}
+    void SetVolume(std::uint8_t v)noexcept{volume_=static_cast<float>(v)/100.0F;}
+    void SetTheme(Theme theme)noexcept{
+        if(theme==theme_)return;
+        theme_=theme;musicCursor_=0;musicPhase_=0.0F;
+        if(stream_)SDL_ClearAudioStream(stream_);
+    }
+    void Music(){
+        constexpr std::size_t samples=6000;
+        constexpr int sampleRate=48000;
+        constexpr float tau=6.283185307F;
+        const auto chunkBytes=static_cast<int>(samples*sizeof(float));
+        // SDL_GetAudioStreamQueued returns bytes. Keep at most roughly two chunks
+        // queued so refill cadence remains stable and the melody does not starve.
+        if(!stream_||volume_<=0.0F||SDL_GetAudioStreamQueued(stream_)>chunkBytes)return;
+        std::array<float,samples> data{};
+        constexpr std::array<float,8> menu{220.0F,329.63F,440.0F,392.0F,246.94F,370.0F,493.88F,440.0F};
+        constexpr std::array<float,8> gameplay{110.0F,164.81F,220.0F,196.0F,98.0F,146.83F,196.0F,174.61F};
+        constexpr std::array<float,8> pause{110.0F,130.81F,164.81F,130.81F,98.0F,116.54F,146.83F,116.54F};
+        constexpr std::array<float,8> victory{440.0F,554.37F,659.25F,880.0F,659.25F,554.37F,440.0F,659.25F};
+        const auto&notes=theme_==Theme::Gameplay?gameplay:theme_==Theme::Pause?pause:theme_==Theme::Victory?victory:menu;
+        const float hz=notes[(musicCursor_/(sampleRate/4U))%notes.size()];
+        for(std::size_t i=0;i<samples;++i){
+            const auto sample=musicCursor_+i;
+            const float t=static_cast<float>(sample)/static_cast<float>(sampleRate);
+            const float lead=std::sin(musicPhase_)+0.18F*std::sin(musicPhase_*2.0F);
+            musicPhase_+=tau*hz/static_cast<float>(sampleRate);
+            if(musicPhase_>=tau)musicPhase_-=tau;
+            // A quiet two-tone bed is mixed into the same chunk instead of
+            // competing with the melody for the SDL stream queue.
+            const float bed=std::sin(tau*82.41F*t)+0.35F*std::sin(tau*110.0F*t);
+            data[i]=(lead*0.022F+bed*0.006F)*volume_;
+        }
+        (void)SDL_PutAudioStreamData(stream_,data.data(),chunkBytes);
+        musicCursor_+=samples;
+    }
+    void Tone(float hz,float seconds,float strength=0.22F) {
+        if(!stream_||volume_<=0.0F)return;
+        const std::size_t samples=static_cast<std::size_t>(48000.0F*seconds);
+        std::vector<float> data(samples);
+        for(std::size_t i=0;i<samples;++i){
+            const float t=static_cast<float>(i)/48000.0F;
+            const float fade=std::min(1.0F,static_cast<float>(i)/480.0F)*std::min(1.0F,static_cast<float>(samples-i)/1200.0F);
+            data[i]=std::sin(6.283185307F*hz*t)*strength*volume_*fade;
+        }
+        (void)SDL_PutAudioStreamData(stream_,data.data(),static_cast<int>(data.size()*sizeof(float)));
+    }
+private:
+    SDL_AudioStream* stream_{nullptr};
+    float volume_{0.55F};
+    Theme theme_{Theme::Menu};
+    std::uint64_t musicCursor_{0};
+    float musicPhase_{0.0F};
+};
+
+enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Options, Credits, Win, Confirm };
+enum class ConfirmAction : std::uint8_t { None, RestartLevel, LoadSave, MainMenu };
+struct Track final { tle::recording::RecordingData tape{}; Cell spawn{}; };
+struct Pending final { CommandKind kind{CommandKind::Move}; Direction direction{Direction::North}; };
+struct RectHit final { SDL_FRect rect{}; int action{0}; };
+
+class Game final {
+public:
+    explicit Game(SDL_Renderer* renderer,SDL_Window* window):renderer_(renderer),window_(window){}
+    int Run() {
+        if(!profile_.Initialize())std::cerr<<"Could not create user profile directory; progress will remain session-only.\n";
+        gHighContrast=profile_.Data().highContrast;
+        audio_.Initialize();audio_.SetVolume(profile_.Data().volume);
+        if(profile_.Data().fullscreen)(void)SDL_SetWindowFullscreen(window_,true);
+        LoadLevel(profile_.Data().lastLevel,false);
+        screen_=Screen::Main;
+        Uint64 previous=SDL_GetTicks();std::uint32_t accumulator=0;
+        while(running_){
+            SDL_Event event{};
+            while(SDL_PollEvent(&event)){
+                if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)running_=false;
+                if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)HandleKey(event.key.key);
+                // Android SDL may synthesize mouse events from finger input; route mobile taps only once through finger events.
+                if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&std::string_view(SDL_GetPlatform())!="Android")HandleClick(event.button.x,event.button.y);
+                if(event.type==SDL_EVENT_FINGER_DOWN)HandleTouch(event.tfinger.x,event.tfinger.y);
+                if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){pending_.clear();if(screen_==Screen::Playing){screen_=Screen::Pause;selected_=0;}}
+                if((event.type==SDL_EVENT_WINDOW_MINIMIZED||event.type==SDL_EVENT_WINDOW_HIDDEN)&&screen_==Screen::Playing){screen_=Screen::Pause;selected_=0;pending_.clear();}
+            }
+            const Uint64 now=SDL_GetTicks();const auto elapsed=static_cast<std::uint32_t>(std::min<Uint64>(now-previous,500));previous=now;
+            if(screen_==Screen::Playing){accumulator+=elapsed;while(accumulator>=kTickMilliseconds){accumulator-=kTickMilliseconds;Step();if(screen_!=Screen::Playing)break;}}
+            else accumulator=0;
+            Render();
+            audio_.SetTheme(screen_==Screen::Playing?Audio::Theme::Gameplay:screen_==Screen::Pause||screen_==Screen::Confirm?Audio::Theme::Pause:screen_==Screen::Win?Audio::Theme::Victory:Audio::Theme::Menu);
+            audio_.Music();
+            SDL_Delay(8);
+        }
+        return 0;
+    }
+private:
+    void LoadLevel(std::size_t index,bool trySave) {
+        const auto campaign=content::Campaign();if(index>=campaign.size()||index>=profile_.Data().unlocked)index=0;
+        currentLevel_=index;profile_.Mutable().lastLevel=static_cast<std::uint8_t>(index);profile_.Save();
+        tracks_.clear();recording_=false;pending_.clear();selected_=0;
+        const auto result=InitializeLevel(campaign[index].data);
+        if(!result.Succeeded()){screen_=Screen::Main;return;}
+        world_=result.world;echoes_=EchoSystem{};player_={};
+        for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
+        initialSnapshot_=world_.Snapshot();
+        if(trySave&&profile_.Ready()&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
+            SaveData saved{};
+            if(LoadFile(profile_.SavePath(currentLevel_),saved)==SaveError::None&&RestoreSave(world_,echoes_,saved)==SaveError::None){
+                for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
+                for(const auto&echo:echoes_.Snapshot())tracks_.push_back({echo.tape,echo.spawnCell});
+            }
+        }
+        screen_=Screen::Playing;
+    }
+    void RebuildWithTracks() {
+        const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
+        if(!result.Succeeded()){screen_=Screen::Main;return;}
+        world_=result.world;echoes_=EchoSystem{};pending_.clear();
+        for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
+        for(const auto&track:tracks_){
+            const auto spawned=echoes_.Spawn(world_,track.tape,track.spawn);
+            if(!spawned.Succeeded()){std::cerr<<"Echo creation failed.\n";tracks_.clear();echoes_=EchoSystem{};break;}
+        }
+        screen_=Screen::Playing;recording_=false;recorder_=GameplayRecorder{};
+    }
+    void StartTrack() {
+        if(tracks_.size()>=kMaxTracks){message_="TRACK LIMIT REACHED";messageTicks_=24;return;}
+        const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
+        if(!result.Succeeded())return;
+        world_=result.world;echoes_=EchoSystem{};pending_.clear();
+        for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
+        const auto*player=world_.Get(player_);if(!player)return;
+        trackStart_=player->position;
+        const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
+        if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;return;}
+        recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Tone(880.0F,0.08F);
+    }
+    void FinishTrack() {
+        const auto error=recorder_.Finalize(world_.Tick());
+        const auto*tape=recorder_.GetRecording();
+        if(error!=tle::recording::RecordingError::None||!tape||tape->commands.empty()){
+            recording_=false;recorder_=GameplayRecorder{};RebuildWithTracks();
+            message_="EMPTY OR INVALID TRACK";messageTicks_=36;return;
+        }
+        tracks_.push_back({*tape,trackStart_});
+        recording_=false;Haptic(24);RebuildWithTracks();
+        message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Tone(660.0F,0.14F);
+    }
+    void Queue(CommandKind kind,Direction direction=Direction::North) {
+        if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
+        // The fixed-step adapter consumes one player command per tick. Without
+        // this guard, rapid key/touch events can be batched into the same tick,
+        // allowing several grid moves to execute at once.
+        if(!pending_.empty()){message_="ONE ACTION PER TICK";messageTicks_=12;return;}
+        pending_.push_back({kind,direction});
+        Haptic(kind==CommandKind::Interact?18:10);
+        audio_.Tone(kind==CommandKind::Interact?540.0F:260.0F,kind==CommandKind::Interact?0.06F:0.025F,0.12F);
+    }
+    void Step() {
+        order_=1;
+        for(const auto&pending:pending_){
+            GameplayCommand command{world_.Tick()+1,order_++,pending.kind,player_,{},pending.direction};
+            const auto queued=world_.Queue(command);
+            if(queued!=WorldError::None){message_="COMMAND REJECTED";messageTicks_=16;continue;}
+            if(recording_){const auto rec=recorder_.Record(command,world_.Tick());if(rec!=tle::recording::RecordingError::None){message_="RECORDING ERROR";messageTicks_=24;}}
+        }
+        AdvanceResult simulationResult{};
+        if(recording_){
+            simulationResult=world_.Advance();
+            if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
+        }else if(echoes_.Count()!=0){
+            const auto step=echoes_.Advance(world_,&simulationResult);
+            if(step!=WorldError::None){message_="ECHO ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
+        }else{
+            simulationResult=world_.Advance();
+            if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
+        }
+        pending_.clear();
+        if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;Haptic(32);}
+        if(recordStopRequested_){recordStopRequested_=false;FinishTrack();return;}
+        if(messageTicks_>0)--messageTicks_;
+        const auto*player=world_.Get(player_);
+        if(player&&!recording_&&player->position==content::Campaign()[currentLevel_].goal){CompleteLevel();}
+    }
+    void CompleteLevel() {
+        SDL_Log("TRACELOOM_LEVEL_COMPLETE:%zu",currentLevel_+1);
+        audio_.SetTheme(Audio::Theme::Victory);
+        screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
+        profile_.Mutable().completedMask=static_cast<std::uint8_t>(profile_.Data().completedMask|(1U<<currentLevel_));
+        if(currentLevel_+1<content::Campaign().size())
+            profile_.Mutable().unlocked=std::max(profile_.Data().unlocked,static_cast<std::uint8_t>(currentLevel_+2));
+        profile_.Save();Haptic(40);
+    }
+    void SaveGame() {
+        // A rehearsal is transient frontend state: the recorder/tape is not part
+        // of TLES. Refuse to serialize a partial rehearsal as a resumable game.
+        if(recording_){message_="FINISH RECORDING BEFORE SAVE";messageTicks_=36;return;}
+        if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
+        SaveData save{world_.Snapshot(),echoes_.Snapshot()};
+        if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Tone(720.0F,0.09F);}
+        else message_="SAVE FAILED";
+        messageTicks_=36;
+    }
+    void LoadGame() {
+        if(!profile_.Ready()){message_="LOAD UNAVAILABLE";messageTicks_=36;return;}
+        SaveData save{};
+        if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
+        player_={};tracks_.clear();
+        for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
+        for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});
+        screen_=Screen::Playing;message_="SAVE RESTORED";messageTicks_=36;
+    }
+    void ToggleFullscreen() {
+        const bool next=!profile_.Data().fullscreen;
+        if(SDL_SetWindowFullscreen(window_,next)){profile_.Mutable().fullscreen=next;profile_.Save();}
+    }
+    void HandleKey(SDL_Keycode key) {
+        if(screen_==Screen::Main){MenuKey(key,5);return;}
+        if(screen_==Screen::Levels){MenuKey(key,static_cast<int>(content::Campaign().size())+1);return;}
+        if(screen_==Screen::Options){
+            if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=previousScreen_;selected_=0;}
+            else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+4)%5;
+            else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%5;
+            else if(key==SDLK_RETURN||key==SDLK_SPACE)Activate(selected_);
+            else if(key==SDLK_F11)ToggleFullscreen();
+            else if(key==SDLK_LEFT||key==SDLK_MINUS){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}
+            else if(key==SDLK_RIGHT||key==SDLK_EQUALS){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}
+            else if(key==SDLK_C){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}
+            return;
+        }
+        if(screen_==Screen::Credits){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=Screen::Main;selected_=0;}return;}
+        if(screen_==Screen::Pause){MenuKey(key,6);return;}
+        if(screen_==Screen::Confirm){MenuKey(key,2);return;}
+        if(screen_==Screen::Win){MenuKey(key,3);return;}
+        if(screen_!=Screen::Playing)return;
+        if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Tone(420.0F,0.07F);return;}
+        if(key==SDLK_R){if(recording_)recordStopRequested_=true;else StartTrack();return;}
+        if(key==SDLK_F11){ToggleFullscreen();return;}
+        if(key==SDLK_X){AskConfirmation(ConfirmAction::RestartLevel);return;}
+        if(key==SDLK_E||key==SDLK_SPACE||key==SDLK_F)Queue(CommandKind::Interact);
+        else if(key==SDLK_W||key==SDLK_UP)Queue(CommandKind::Move,Direction::North);
+        else if(key==SDLK_D||key==SDLK_RIGHT)Queue(CommandKind::Move,Direction::East);
+        else if(key==SDLK_S||key==SDLK_DOWN)Queue(CommandKind::Move,Direction::South);
+        else if(key==SDLK_A||key==SDLK_LEFT)Queue(CommandKind::Move,Direction::West);
+    }
+    void AskConfirmation(ConfirmAction action){confirmAction_=action;screen_=Screen::Confirm;selected_=0;}
+    void MenuKey(SDL_Keycode key,int count) {
+        if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
+        else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%count;
+        else if(key==SDLK_RETURN||key==SDLK_SPACE)Activate(selected_);
+        else if(key==SDLK_ESCAPE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
+    }
+    void Activate(int action) {
+        switch(screen_){
+        case Screen::Main:
+            if(action==0)LoadLevel(profile_.Data().lastLevel,true);
+            else if(action==1){screen_=Screen::Levels;selected_=0;}
+            else if(action==2){previousScreen_=Screen::Main;screen_=Screen::Options;selected_=0;}
+            else if(action==3)screen_=Screen::Credits;
+            else if(action==4)running_=false;
+            break;
+        case Screen::Levels:
+            if(action<static_cast<int>(content::Campaign().size())&&action<profile_.Data().unlocked)LoadLevel(static_cast<std::size_t>(action),false);
+            else if(action==static_cast<int>(content::Campaign().size())){screen_=Screen::Main;selected_=0;}
+            break;
+        case Screen::Pause:
+            if(action==0)screen_=Screen::Playing;
+            else if(action==1)AskConfirmation(ConfirmAction::RestartLevel);
+            else if(action==2)SaveGame();
+            else if(action==3)AskConfirmation(ConfirmAction::LoadSave);
+            else if(action==4){previousScreen_=Screen::Pause;screen_=Screen::Options;selected_=0;}
+            else if(action==5)AskConfirmation(ConfirmAction::MainMenu);
+            break;
+        case Screen::Confirm:
+            if(action==0){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}
+            else if(action==1){const auto pending=confirmAction_;confirmAction_=ConfirmAction::None;selected_=0;
+                if(pending==ConfirmAction::RestartLevel)LoadLevel(currentLevel_,false);
+                else if(pending==ConfirmAction::MainMenu)screen_=Screen::Main;
+                else if(pending==ConfirmAction::LoadSave){screen_=Screen::Pause;LoadGame();}
+            }
+            break;
+        case Screen::Options:
+            if(action==0)ToggleFullscreen();
+            else if(action==1){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}
+            else if(action==2){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}
+            else if(action==3){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}
+            else if(action==4){screen_=previousScreen_;selected_=0;}
+            break;
+        case Screen::Credits:
+            if(action==0){screen_=Screen::Main;selected_=0;}
+            break;
+        case Screen::Win:
+            if(action==0){
+                if(currentLevel_+1<content::Campaign().size()&&currentLevel_+1<profile_.Data().unlocked)
+                    LoadLevel(currentLevel_+1,false);
+            }else if(action==1)LoadLevel(currentLevel_,false);
+            else if(action==2)screen_=Screen::Levels;
+            break;
+        default:break;
+        }
+    }
+    void HandleClick(float x,float y) {
+        const int action=Hit(x,y);
+        if(action>=0){Haptic(8);Activate(action);}
+    }
+    void HandleTouch(float nx,float ny) {
+        int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
+        const float x=nx*static_cast<float>(width),y=ny*static_cast<float>(height);
+        if(screen_!=Screen::Playing){HandleClick(x,y);return;}
+        const auto layout=ui::TouchControlLayout(height<600);
+        for(std::size_t i=0;i<layout.size();++i){
+            if(!ui::Contains(layout[i],nx,ny))continue;
+            switch(static_cast<ui::TouchAction>(i)){
+            case ui::TouchAction::Left:Queue(CommandKind::Move,Direction::West);break;
+            case ui::TouchAction::Right:Queue(CommandKind::Move,Direction::East);break;
+            case ui::TouchAction::Up:Queue(CommandKind::Move,Direction::North);break;
+            case ui::TouchAction::Down:Queue(CommandKind::Move,Direction::South);break;
+            case ui::TouchAction::Interact:Queue(CommandKind::Interact);break;
+            case ui::TouchAction::Record:if(recording_)recordStopRequested_=true;else StartTrack();break;
+            case ui::TouchAction::Pause:screen_=Screen::Pause;selected_=0;pending_.clear();break;
+            }
+            return;
+        }
+    }
+    int Hit(float x,float y)const {
+        int width=1200,height=780;SDL_GetWindowSize(window_,&width,&height);
+        const auto inside=[x,y](int left,int top,int right,int bottom,bool includeRight=true){
+            const float leftF=static_cast<float>(left),topF=static_cast<float>(top);
+            const float rightF=static_cast<float>(right),bottomF=static_cast<float>(bottom);
+            return x>=leftF&&(includeRight?x<=rightF:x<rightF)&&y>=topF&&y<bottomF;
+        };
+        if(screen_==Screen::Main){
+            const int top=MainMenuTop(height),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);
+            for(int i=0;i<5;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+        }
+        if(screen_==Screen::Levels){
+            const int top=LevelListTop(height),step=LevelListStep(height),cardH=LevelCardHeight(height),margin=height<700?20:130;
+            for(int i=0;i<3;++i)if(inside(margin,top+i*step,width-margin,top+i*step+cardH))return i;
+            if(inside(width/2-100,height-(height<700?54:80),width/2+100,height-(height<700?18:32)))return 3;
+        }
+        if(screen_==Screen::Pause){
+            const int top=PauseButtonTop(height),step=PauseButtonStep(height),buttonH=PauseButtonHeight(height),buttonW=std::min(360,width-60);
+            for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+        }
+        if(screen_==Screen::Options){
+            const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(440,width-30);
+            for(int i=0;i<5;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+        }
+        if(screen_==Screen::Confirm){
+            const int cy=height/2,buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;
+            if(inside(width/2-buttonW-gap/2,cy+20,width/2-gap/2,cy+20+buttonH,false))return 0;
+            if(inside(width/2+gap/2,cy+20,width/2+gap/2+buttonW,cy+20+buttonH,false))return 1;
+        }
+        if(screen_==Screen::Credits&&inside(width/2-100,height-80,width/2+100,height-32))return 0;
+        if(screen_==Screen::Win){
+            const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);
+            for(int i=0;i<3;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+        }
+        return -1;
+    }
+    void DrawBoard(int width,int height) {
+        const auto&level=content::Campaign()[currentLevel_];
+        const int minCell=height<700?16:24;
+        const int cell=std::clamp(std::min((height-170)/static_cast<int>(level.data.height),(width-440)/static_cast<int>(level.data.width)),minCell,42);
+        const float cellF=static_cast<float>(cell);
+        const int ox=36,oy=96;
+        Fill(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{19,28,41});
+        for(int y=0;y<static_cast<int>(level.data.height);++y)for(int x=0;x<static_cast<int>(level.data.width);++x){
+            const SDL_FRect tile{static_cast<float>(ox+x*cell),static_cast<float>(oy+y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
+            Fill(renderer_,tile,((x+y)%2)==0?Color{33,45,60}:Color{29,40,54});
+            Fill(renderer_,{tile.x+2,tile.y+2,tile.w-4,2},Color{42,58,72});
+            if(world_.IsBlocked({x,y})){Fill(renderer_,tile,Color{11,16,25});Outline(renderer_,tile,Color{45,61,76});Fill(renderer_,{tile.x+4,tile.y+4,tile.w-8,tile.h-8},Color{22,31,43});}
+        }
+        for(const auto id:world_.Entities()){
+            const auto*e=world_.Get(id);if(!e)continue;
+            const SDL_FRect tile{static_cast<float>(ox+e->position.x*cell),static_cast<float>(oy+e->position.y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
+            if(e->mechanism==MechanismKind::Door){Fill(renderer_,tile,e->open?Color{30,95,80}:Color{122,54,63});Outline(renderer_,tile,e->open?kAccent:kDanger);Fill(renderer_,{tile.x+cellF*0.28F,tile.y+3,tile.w*0.44F,tile.h-6},e->open?Color{60,150,125}:Color{170,75,82});Text(renderer_,e->open?"O":"X",tile.x+tile.w/2-5,tile.y+tile.h/2-7,2,kText);}
+            else if(e->mechanism==MechanismKind::Switch){Fill(renderer_,tile,Color{65,61,49});Outline(renderer_,tile,kGold);Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.48F,tile.w*0.6F,tile.h*0.18F},e->active?kAccent:kGold);Fill(renderer_,{tile.x+cellF*0.46F,tile.y+cellF*0.2F,tile.w*0.13F,tile.h*0.5F},Color{225,217,187});}
+            else if(e->mechanism==MechanismKind::PressurePlate){Fill(renderer_,tile,Color{38,62,76});Outline(renderer_,tile,e->active?kAccent:kEcho);Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{67,106,127});if(e->active){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
+            else if(e->mechanism==MechanismKind::Trigger){Fill(renderer_,tile,Color{46,60,64});Outline(renderer_,tile,kGold);Fill(renderer_,{tile.x+cellF*0.28F,tile.y+cellF*0.28F,tile.w*0.44F,tile.h*0.44F},Color{94,125,95});Outline(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},kGold);}
+            if(e->actor==ActorKind::Player){Fill(renderer_,{tile.x+cellF*0.24F,tile.y+cellF*0.22F,tile.w*0.52F,tile.h*0.58F},kGold);Outline(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.18F,tile.w*0.6F,tile.h*0.66F},Color{255,227,165});Fill(renderer_,{tile.x+cellF*0.33F,tile.y+cellF*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);Fill(renderer_,{tile.x+cellF*0.55F,tile.y+cellF*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);}
+            else if(e->actor==ActorKind::Echo){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.008F);const auto alpha=static_cast<std::uint8_t>(100.0F+130.0F*pulse);Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.2F,tile.w*0.6F,tile.h*0.6F},Color{38,126,160});Outline(renderer_,{tile.x+cellF*0.1F,tile.y+cellF*0.1F,tile.w*0.8F,tile.h*0.8F},Color{kEcho.r,kEcho.g,kEcho.b,alpha});Fill(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},Color{130,231,255});}
+        }
+        Outline(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{54,81,102});
+        const int panelX=ox+cell*static_cast<int>(level.data.width)+36;
+        const bool compactGame=height<600;
+        const int panelTop=compactGame?68:80,panelH=height-panelTop-(compactGame?88:112),panelW=width-panelX-28;
+        Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
+        const float panelTextWidth=static_cast<float>(compactGame?std::max(60,panelW-150):panelW-42);
+        if(compactGame){
+            Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+12),82,1,kAccent);
+            Text(renderer_,level.data.name,static_cast<float>(panelX+12),100,1,kText);
+            Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+12),122,1,kGold);
+            WrappedText(renderer_,level.objective,static_cast<float>(panelX+12),138,1,kText,panelTextWidth,2);
+            WrappedText(renderer_,level.hint,static_cast<float>(panelX+12),154,1,kMuted,panelTextWidth,2);
+            Text(renderer_,"TRACKS "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+12),174,1,kEcho);
+            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+12),190,1,recording_&&recordBlink?kDanger:kMuted);
+            Text(renderer_,"ECHOES",static_cast<float>(panelX+12),208,1,kEcho);
+            int row=224;
+            for(const auto&track:echoes_.Snapshot()){
+                const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
+                Text(renderer_,state,static_cast<float>(panelX+12),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);
+                row+=14;
+            }
+            if(tracks_.empty())Text(renderer_,"NO TRACK",static_cast<float>(panelX+12),static_cast<float>(row),1,kMuted);
+            if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+12),static_cast<float>(height-38),1,kGold,panelTextWidth);
+        }else{
+            Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent);
+            Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText);
+            Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+18),174,2,kGold);
+            WrappedText(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(panelW-42),2);
+            WrappedText(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(panelW-42),2);
+            Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
+            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+18),290,2,recording_&&recordBlink?kDanger:kMuted);
+            Text(renderer_,"R  RECORD / FINISH TRACK",static_cast<float>(panelX+18),330,1,kText);
+            Text(renderer_,"E / SPACE  INTERACT",static_cast<float>(panelX+18),352,1,kText);
+            Text(renderer_,"WASD / ARROWS  MOVE",static_cast<float>(panelX+18),374,1,kText);
+            Text(renderer_,"ESC  PAUSE",static_cast<float>(panelX+18),396,1,kText);
+            Text(renderer_,"X  RESTART",static_cast<float>(panelX+18),418,1,kText);
+            Text(renderer_,"ECHOES",static_cast<float>(panelX+18),466,2,kEcho);
+            int row=492;
+            for(const auto&track:echoes_.Snapshot()){
+                const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
+                Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);
+                row+=20;
+            }
+            if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),static_cast<float>(row),1,kMuted);
+            if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(panelW-40));
+        }
+        if(std::string_view(SDL_GetPlatform())=="Android")DrawTouchControls(width,height);
+        Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
+        Logo(renderer_,22,17,1);Text(renderer_,"TRACELOOM",52,18,2,kText);
+        Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-200),20,2,kMuted);
+    }
+    std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
+        const bool compact=height<600;
+        const auto layout=ui::TouchControlLayout(compact);
+        std::array<SDL_FRect,7> buttons{};
+        for(std::size_t i=0;i<layout.size();++i){
+            buttons[i]={layout[i].x*static_cast<float>(width),
+                        layout[i].y*static_cast<float>(height),
+                        layout[i].width*static_cast<float>(width),
+                        layout[i].height*static_cast<float>(height)};
+        }
+        return buttons;
+    }
+    void DrawTouchControls(int width,int height) {
+        const auto buttons=TouchControlRects(width,height);
+        const char*labels[]={"LEFT","RIGHT","UP","DOWN","INTERACT","RECORD","PAUSE"};
+        for(std::size_t i=0;i<buttons.size();++i){Fill(renderer_,buttons[i],Color{11,22,34,230});Outline(renderer_,buttons[i],i==4?kGold:i==5?kDanger:kEcho);CenterText(renderer_,labels[i],buttons[i].x+buttons[i].w/2,buttons[i].y+buttons[i].h/2-5,1,kText);}
+    }
+    void Render() {
+        int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
+        Background(renderer_,width,height);
+        if(screen_==Screen::Playing){DrawBoard(width,height);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Pause){DrawBoard(width,height);const int panelW=std::min(460,width-30),panelTop=PausePanelTop(height),panelH=PausePanelHeight(height),buttonW=std::min(360,width-60),buttonTop=PauseButtonTop(height),buttonStep=PauseButtonStep(height),buttonH=PauseButtonHeight(height);Fill(renderer_,{static_cast<float>(width/2-panelW/2),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(width/2-panelW/2),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kAccent);CenterText(renderer_,"PAUSED",static_cast<float>(width)/2,static_cast<float>(panelTop+(height<700?20:30)),height<700?3:4,kText);const char*labels[]{"RESUME","RESTART LEVEL","SAVE GAME","LOAD GAME","OPTIONS","MAIN MENU"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,buttonTop+i*buttonStep,buttonW,buttonH),labels[i],selected_==i);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Confirm){DrawBoard(width,height);const int cx=width/2,cy=height/2,panelW=std::min(440,width-20),panelH=height<700?200:220,buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;Fill(renderer_,{static_cast<float>(cx-panelW/2),static_cast<float>(cy-panelH/2),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(cx-panelW/2),static_cast<float>(cy-panelH/2),static_cast<float>(panelW),static_cast<float>(panelH)},kDanger);const char*title=confirmAction_==ConfirmAction::RestartLevel?"RESTART THIS LEVEL?":confirmAction_==ConfirmAction::LoadSave?"LOAD SAVED GAME?":"RETURN TO MAIN MENU?";CenterText(renderer_,title,static_cast<float>(cx),static_cast<float>(cy-55),height<700?1:2,kText);Button(renderer_,ButtonRect(cx-buttonW-gap/2,cy+20,buttonW,buttonH),"CANCEL",selected_==0);Button(renderer_,ButtonRect(cx+gap/2,cy+20,buttonW,buttonH),"CONFIRM",selected_==1);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Main){const bool compact=CompactUi(height);const int top=MainMenuTop(height),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);Logo(renderer_,static_cast<float>(width/2-(compact?56:140)),static_cast<float>(compact?35:122),compact?2:4);CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?75:165,compact?3:5,kText);CenterText(renderer_,"A PUZZLE OF TIME, MEMORY AND MOTION",static_cast<float>(width)/2,compact?120:225,compact?1:2,kAccent);const char*labels[]{"CONTINUE","LEVEL SELECT","OPTIONS","CREDITS","QUIT"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i);if(!compact)CenterText(renderer_,"RECORD A PATH. LET IT BECOME YOUR PARTNER.",static_cast<float>(width)/2,static_cast<float>(height-48),1,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Levels){const bool compact=height<700;const int top=LevelListTop(height),step=LevelListStep(height),cardH=LevelCardHeight(height),margin=compact?20:130;CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,compact?28:92,compact?3:4,kText);const auto levels=content::Campaign();for(std::size_t i=0;i<levels.size();++i){const bool unlocked=i<profile_.Data().unlocked;const auto y=top+static_cast<int>(i)*step;Fill(renderer_,ButtonRect(margin,y,width-2*margin,cardH),unlocked?kPanel:Color{18,24,34});Outline(renderer_,ButtonRect(margin,y,width-2*margin,cardH),selected_==static_cast<int>(i)?kAccent:Color{48,67,87});Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",static_cast<float>(margin+12),static_cast<float>(y+(compact?14:22)),compact?1:3,unlocked?kAccent:kMuted);const int nameX=compact?margin+70:260;Text(renderer_,levels[i].data.name,static_cast<float>(nameX),static_cast<float>(y+(compact?10:22)),compact?1:3,kText);Text(renderer_,levels[i].objective,static_cast<float>(nameX),static_cast<float>(y+(compact?32:54)),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(width-nameX-margin-12));}Button(renderer_,ButtonRect(width/2-100,height-(compact?54:80),200,compact?36:48),"BACK",selected_==3);CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Options){const bool compact=height<700;const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(440,width-30);CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,compact?45:145,compact?3:4,kText);const char*labels[]{"FULLSCREEN","VOLUME -","VOLUME +","HIGH CONTRAST","BACK"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i);const int valueX=width/2+buttonW/2-90;Text(renderer_,profile_.Data().fullscreen?"ON":"OFF",static_cast<float>(valueX),static_cast<float>(top+14),1,kAccent);Text(renderer_,"MASTER "+std::to_string(profile_.Data().volume)+"%",static_cast<float>(valueX-10),static_cast<float>(top+step+14),1,kAccent);Text(renderer_,profile_.Data().highContrast?"ON":"OFF",static_cast<float>(valueX),static_cast<float>(top+3*step+14),1,kAccent);CenterText(renderer_,"F11 TOGGLE FULLSCREEN  |  ARROWS SELECT",static_cast<float>(width)/2,static_cast<float>(height-24),1,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?55:180,compact?3:4,kAccent);CenterText(renderer_,content::Campaign()[currentLevel_].data.name,static_cast<float>(width)/2,compact?110:250,compact?2:3,kText);CenterText(renderer_,"YOU AND YOUR ECHOES FOUND A WAY",static_cast<float>(width)/2,compact?150:310,compact?1:2,kMuted);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_,i==0&&(currentLevel_+1>=content::Campaign().size()||currentLevel_+1>=profile_.Data().unlocked));SDL_RenderPresent(renderer_);return;}
+    }
+    SDL_Renderer*renderer_{};SDL_Window*window_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
+    ProfileStore profile_{};Audio audio_{};World world_{};EchoSystem echoes_{};EntityId player_{};WorldSnapshot initialSnapshot_{};
+    std::vector<Track>tracks_{};GameplayRecorder recorder_{};Cell trackStart_{};bool recording_{false},recordStopRequested_{false};
+    std::vector<Pending>pending_{};std::size_t currentLevel_{0};int selected_{0};ConfirmAction confirmAction_{ConfirmAction::None};std::uint64_t order_{1};std::string message_{};int messageTicks_{0};
+};
+
+} // namespace
+
+int Run() {
+    if(!SDL_Init(SDL_INIT_VIDEO)){std::cerr<<"SDL init failed: "<<SDL_GetError()<<"\n";return 1;}
+    WindowPtr window{SDL_CreateWindow("TRACELOOM",kWindowWidth,kWindowHeight,SDL_WINDOW_RESIZABLE),SDL_DestroyWindow};
+    if(!window){std::cerr<<"Window creation failed: "<<SDL_GetError()<<"\n";SDL_Quit();return 2;}
+    RendererPtr renderer{SDL_CreateRenderer(window.get(),nullptr),SDL_DestroyRenderer};
+    if(!renderer){std::cerr<<"Renderer creation failed: "<<SDL_GetError()<<"\n";SDL_Quit();return 3;}
+    (void)SDL_SetRenderDrawBlendMode(renderer.get(),SDL_BLENDMODE_BLEND);
+    int result=0;
+    {
+        Game game{renderer.get(),window.get()};
+        result=game.Run();
+    } // Destroy Audio streams before SDL_Quit tears down the audio subsystem.
+    renderer.reset();window.reset();SDL_Quit();return result;
+}
+} // namespace traceloom
+
+int tle::platform::Application::Run() noexcept {
+    try { return traceloom::Run(); }
+    catch(const std::exception& error){std::cerr<<"TRACELOOM fatal: "<<error.what()<<"\n";return 4;}
+    catch(...){std::cerr<<"TRACELOOM fatal: unknown exception\n";return 4;}
+}

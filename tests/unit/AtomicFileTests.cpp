@@ -75,6 +75,19 @@ TEST(AtomicFile, FailedWritePreservesExistingFile) {
         std::filesystem::remove_all(directory, ec);
         GTEST_SKIP() << "Cannot restrict test directory permissions in this environment";
     }
+    const auto probePath = directory / "permission_probe.tmp";
+    {
+        std::ofstream probe(probePath);
+        if (probe) {
+            probe.close();
+            std::filesystem::permissions(directory, originalPermissions,
+                std::filesystem::perm_options::replace, ec);
+            ASSERT_FALSE(ec);
+            std::filesystem::remove(probePath, ec);
+            std::filesystem::remove_all(directory, ec);
+            GTEST_SKIP() << "Filesystem does not enforce directory write permissions";
+        }
+    }
     const auto result = AtomicWriteFile(path, replacement);
     std::filesystem::permissions(directory, originalPermissions, std::filesystem::perm_options::replace, ec);
     ASSERT_FALSE(ec);

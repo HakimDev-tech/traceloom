@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.25)
 
 project(TRACELOOM VERSION 0.1.0 LANGUAGES C CXX)
 
+# Static MSVC CRT for portable Windows release packages (SDL remains a DLL).
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "MSVC runtime" FORCE)
+endif()
+
 include(FetchContent)
 include(CTest)
 
@@ -48,17 +53,19 @@ endif()
 
 add_subdirectory(engine)
 
-if(TLE_BUILD_GAME)
-    add_subdirectory(game)
-endif()
+add_subdirectory(game)
 
 if(TLE_BUILD_BENCHMARKS)
     add_executable(tle_simulation_benchmark tests/performance/SimulationBenchmark.cpp)
     target_link_libraries(tle_simulation_benchmark PRIVATE tle_simulation)
-    target_compile_features(tle_simulation_benchmark PRIVATE cxx_std_20)
-    set_target_properties(tle_simulation_benchmark PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    add_executable(tle_gameplay_benchmark tests/performance/GameplayBenchmark.cpp)
+    target_link_libraries(tle_gameplay_benchmark PRIVATE tle_gameplay traceloom_content)
     include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
-    tle_enable_warnings(tle_simulation_benchmark)
+    foreach(target IN ITEMS tle_simulation_benchmark tle_gameplay_benchmark)
+        target_compile_features(${target} PRIVATE cxx_std_20)
+        set_target_properties(${target} PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+        tle_enable_warnings(${target})
+    endforeach()
 endif()
 
 if(TLE_BUILD_FUZZERS)

@@ -149,7 +149,7 @@ public:
     }
     const Profile& Data()const noexcept{return data_;}
     Profile& Mutable()noexcept{return data_;}
-    std::filesystem::path SavePath()const{return root_/"gameplay.tles";}
+    std::filesystem::path SavePath(std::size_t level)const{return root_/("gameplay-level-"+std::to_string(level+1)+".tles");}
     void Save() {
         std::vector<std::uint8_t> bytes{'T','L','P','R',kProfileVersion,data_.unlocked,data_.lastLevel,data_.completedMask,data_.volume,
             static_cast<std::uint8_t>(data_.fullscreen),static_cast<std::uint8_t>(data_.highContrast)};
@@ -218,6 +218,7 @@ public:
     explicit Game(SDL_Renderer* renderer,SDL_Window* window):renderer_(renderer),window_(window){}
     int Run() {
         if(!profile_.Initialize())std::cerr<<"Could not create user profile directory; progress will remain session-only.\n";
+        gHighContrast=profile_.Data().highContrast;
         audio_.Initialize();audio_.SetVolume(profile_.Data().volume);
         if(profile_.Data().fullscreen)(void)SDL_SetWindowFullscreen(window_,true);
         LoadLevel(profile_.Data().lastLevel,false);
@@ -252,9 +253,9 @@ private:
         world_=result.world;echoes_=EchoSystem{};player_={};
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         initialSnapshot_=world_.Snapshot();
-        if(trySave&&std::filesystem::exists(profile_.SavePath())){
+        if(trySave&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
             SaveData saved{};
-            if(LoadFile(profile_.SavePath(),saved)==SaveError::None&&RestoreSave(world_,echoes_,saved)==SaveError::None){
+            if(LoadFile(profile_.SavePath(currentLevel_),saved)==SaveError::None&&RestoreSave(world_,echoes_,saved)==SaveError::None){
                 for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
                 for(const auto&echo:echoes_.Snapshot())tracks_.push_back({echo.tape,echo.spawnCell});
             }
@@ -333,13 +334,13 @@ private:
     }
     void SaveGame() {
         SaveData save{world_.Snapshot(),echoes_.Snapshot()};
-        if(SaveFile(save,profile_.SavePath())==SaveError::None){message_="SAVE COMPLETE";audio_.Tone(720.0F,0.09F);}
+        if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Tone(720.0F,0.09F);}
         else message_="SAVE FAILED";
         messageTicks_=36;
     }
     void LoadGame() {
         SaveData save{};
-        if(LoadFile(profile_.SavePath(),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
+        if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
         player_={};tracks_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});
@@ -352,7 +353,7 @@ private:
     void HandleKey(SDL_Keycode key) {
         if(screen_==Screen::Main){MenuKey(key,5);return;}
         if(screen_==Screen::Levels){MenuKey(key,static_cast<int>(content::Campaign().size()));return;}
-        if(screen_==Screen::Options){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)screen_=previousScreen_;else if(key==SDLK_F11)ToggleFullscreen();else if(key==SDLK_LEFT||key==SDLK_MINUS){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}else if(key==SDLK_RIGHT||key==SDLK_EQUALS){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}else if(key==SDLK_C){profile_.Mutable().highContrast=!profile_.Data().highContrast;profile_.Save();}return;}
+        if(screen_==Screen::Options){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)screen_=previousScreen_;else if(key==SDLK_F11)ToggleFullscreen();else if(key==SDLK_LEFT||key==SDLK_MINUS){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}else if(key==SDLK_RIGHT||key==SDLK_EQUALS){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}else if(key==SDLK_C){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}return;}
         if(screen_==Screen::Credits){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)screen_=Screen::Main;return;}
         if(screen_==Screen::Pause){MenuKey(key,6);return;}
         if(screen_==Screen::Win){if(key==SDLK_RETURN||key==SDLK_SPACE){if(currentLevel_+1<content::Campaign().size()&&currentLevel_+1<profile_.Data().unlocked)LoadLevel(currentLevel_+1,false);else screen_=Screen::Levels;}else if(key==SDLK_ESCAPE)screen_=Screen::Main;return;}
@@ -397,7 +398,7 @@ private:
             if(action==0)ToggleFullscreen();
             else if(action==1){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}
             else if(action==2){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}
-            else if(action==3){profile_.Mutable().highContrast=!profile_.Data().highContrast;profile_.Save();}
+            else if(action==3){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}
             else if(action==4)screen_=previousScreen_;
             break;
         case Screen::Win:
@@ -421,7 +422,7 @@ private:
         if(x<static_cast<float>(width)*0.42F&&y>static_cast<float>(height)*0.60F){if(x<static_cast<float>(width)*0.18F)Queue(CommandKind::Move,Direction::West);else if(x>static_cast<float>(width)*0.28F)Queue(CommandKind::Move,Direction::East);else if(y<static_cast<float>(height)*0.76F)Queue(CommandKind::Move,Direction::North);else Queue(CommandKind::Move,Direction::South);}
     }
     int Hit(float x,float y)const {
-        const int width=1200,height=780;
+        int width=1200,height=780;SDL_GetWindowSize(window_,&width,&height);
         if(screen_==Screen::Main){for(int i=0;i<5;++i)if(y>=310+i*66&&y<356+i*66&&x>=width/2-170&&x<=width/2+170)return i;}
         if(screen_==Screen::Levels){for(int i=0;i<3;++i)if(y>=180+i*116&&y<268+i*116&&x>=130&&x<=width-130)return i;}
         if(screen_==Screen::Pause){for(int i=0;i<6;++i)if(y>=230+i*56&&y<272+i*56&&x>=width/2-180&&x<=width/2+180)return i;}

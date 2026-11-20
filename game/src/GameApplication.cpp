@@ -8,7 +8,7 @@
 
 #include <SDL3/SDL.h>
 #if defined(__ANDROID__)
-#include <SDL3/SDL_android.h>
+#include <SDL3/SDL_system.h>
 #include <jni.h>
 #endif
 

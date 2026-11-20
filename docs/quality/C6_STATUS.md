@@ -1,18 +1,35 @@
 # C6 delivery status
 
-## Implemented in the integration branch
-- SDL3 native frontend with menu, level select, options, credits, gameplay HUD, pause, win state.
-- Three validated campaign LevelData definitions.
-- Fixed-step presentation tick, command dispatch to TLE World, recording rehearsal and multi-track Echo replay.
-- Completed Echo stationary-actor semantics so pressure plates remain held.
-- Profile save and TLES gameplay save/load.
-- Procedural tile/actor/mechanism visuals and pixel UI.
-- Procedural ambient/sound feedback and volume setting.
-- Headless campaign tests cover the three LevelData definitions, solution paths for levels 2 and 3, Echo pressure-plate hold, and TLES save/restore.
-- Android Gradle project, SDLActivity source-fetch script, arm64 Release APK workflow, touch controls and background-pause behavior.\n- Four-Echo gameplay tick benchmark and CI artifact reporting.
+## Implemented
+- Native SDL3 frontend: main menu, level select, gameplay HUD, pause, options, credits, victory and confirmation modal.
+- Three handcrafted campaign puzzles with validated LevelData and progression/unlocks.
+- Fixed-step presentation loop; accepted commands enter TLE World, never UI-side movement.
+- Rehearsal recording, staged tracks (up to four), concurrent Echo playback and completed-Echo pressure-plate hold semantics.
+- Full headless solution tests for all three puzzles; First Thread is also tested through the live-player route to the goal.
+- TLES gameplay save/load and a CRC/versioned atomic campaign profile; gameplay saves are isolated per level.
+- Procedural original tile, actor, mechanism, pixel UI and synthesized ambient/action audio; high-contrast setting is applied.
+- Windows Release packaging workflow.
+- Android Gradle/NDK project, arm64 Release APK and x86_64 emulator smoke build. CI attempts a touch-driven First Thread playthrough and retains screenshot/log evidence.
+- Release gameplay benchmark: four Echoes, 5,000 replay commands each, 100,000 world ticks.
 
-## Validation not yet proven
-A previous integration commit was validated by 9/9 desktop CI jobs, 5/5 quality jobs and a successful Android arm64 APK workflow. The Windows package and APK were downloaded and structurally inspected. The latest input-buffering and gameplay-benchmark commits are undergoing a fresh validation run. Android emulator/device launch, Windows clean-machine installation, human playtesting, rendered-frame profiling, controller/remapping and authored soundtrack remain unverified or out of scope.
+## Architecture
+SDL3 native C++20 was selected over Godot/GDExtension for this integration; see ADR-0009. TLE remains authoritative for simulation, mechanisms, collision, Echo, and persistence. The frontend is a read-only render projection and command adapter.
 
-## Release readiness
-This is a playable integrated build, not a store-ready release. Desktop and Android packages have been produced, but physical playtesting, input edge cases, rendered performance and clean-machine installation remain to be verified.
+## Validation status
+- C1–C5 baseline: previously integrated with the 9-job desktop CI, 119 headless tests and quality workflows.
+- C6 CI is being rerun after fixes discovered by the first compile attempts. The latest branch commit must receive green checks before merge.
+- A prior C6 commit produced a Windows Release package and arm64 APK in CI. Current Android emulator touch playthrough and current-head package validation are pending.
+- No local build is claimed; the GitHub CI runners provide the build/test evidence.
+- The Android emulator smoke job does not replace physical-device testing.
+
+## Residual release gaps
+- Physical Android device playtest and clean-machine Windows install.
+- Human playtesting, difficulty/balance, and broader softlock exploration.
+- Render/frame pacing profiling on target hardware.
+- No composed soundtrack; current audio is synthesized functional ambience and cues.
+- No gamepad, remapping, localization, cloud saves, analytics, achievements, or level editor.
+- Three compact puzzles only; the campaign is an integration slice, not a commercial-length game.
+- Android Release APK signing with a release keystore is not configured.
+
+## Verdict
+C6 is an integrated playable build under validation, not a store-ready release. Do not mark it complete until current-head desktop CI, Android build and emulator smoke checks pass, followed by package and human-playtest review.

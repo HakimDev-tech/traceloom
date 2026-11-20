@@ -87,8 +87,8 @@ TEST(Campaign, ConvergenceSolutionCoordinatesTwoMechanisms) {
     for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
     for(int i=0;i<7;++i)actions.push_back({CommandKind::Move,Direction::East});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
     actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
     VerifyMultiMechanismSolution(2,actions);
 }
 

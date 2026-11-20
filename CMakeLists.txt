@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.25)
 
 project(TRACELOOM VERSION 0.1.0 LANGUAGES C CXX)
 
+# Static MSVC CRT for portable Windows release packages (SDL remains a DLL).
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "MSVC runtime" FORCE)
+endif()
+
 include(FetchContent)
 include(CTest)
 

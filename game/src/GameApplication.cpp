@@ -525,6 +525,7 @@ int Run() {
     if(!window){std::cerr<<"Window creation failed: "<<SDL_GetError()<<"\n";SDL_Quit();return 2;}
     RendererPtr renderer{SDL_CreateRenderer(window.get(),nullptr),SDL_DestroyRenderer};
     if(!renderer){std::cerr<<"Renderer creation failed: "<<SDL_GetError()<<"\n";SDL_Quit();return 3;}
+    (void)SDL_SetRenderDrawBlendMode(renderer.get(),SDL_BLENDMODE_BLEND);
     Game game{renderer.get(),window.get()};
     const int result=game.Run();
     renderer.reset();window.reset();SDL_Quit();return result;

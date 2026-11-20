@@ -105,12 +105,21 @@ void WrappedText(SDL_Renderer* renderer,std::string_view text,float x,float y,in
     while(cursor<text.size()){
         while(cursor<text.size()&&text[cursor]==' ')++cursor;
         if(cursor>=text.size())break;
-        const auto end=text.find(' ',cursor);const auto word=text.substr(cursor,end==std::string_view::npos?text.size()-cursor:end-cursor);
+        const auto endWord=text.find(' ',cursor);const auto word=text.substr(cursor,endWord==std::string_view::npos?text.size()-cursor:endWord-cursor);
         if(line.empty())line.assign(word);
         else if(static_cast<int>(line.size()+1+word.size())<=maxChars){line.push_back(' ');line.append(word);}
-        else{Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);++drawn;line.assign(word);if(drawn>=maxLines){if(line.size()>3)line.resize(std::min(line.size(),static_cast<std::size_t>(maxChars-3)));line.append("...");Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);return;}}
-        cursor=end==std::string_view::npos?text.size():end+1;
+        else{
+            if(drawn+1>=maxLines){
+                if(maxChars>=3){if(line.size()>static_cast<std::size_t>(maxChars-3))line.resize(static_cast<std::size_t>(maxChars-3));line.append("...");}
+                else if(line.size()>static_cast<std::size_t>(maxChars))line.resize(static_cast<std::size_t>(maxChars));
+                Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);return;
+            }
+            Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);++drawn;line.assign(word);
+        }
+        cursor=endWord==std::string_view::npos?text.size():endWord+1;
     }
+    if(!line.empty()&&drawn<maxLines)Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);
+}
     if(!line.empty()&&drawn<maxLines)Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);
 }
 SDL_FRect ButtonRect(int x,int y,int w,int h) { return {static_cast<float>(x),static_cast<float>(y),static_cast<float>(w),static_cast<float>(h)}; }

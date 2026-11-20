@@ -84,6 +84,7 @@ TEST(AtomicFile, FailedWritePreservesExistingFile) {
                 std::filesystem::perm_options::replace, ec);
             ASSERT_FALSE(ec);
             std::filesystem::remove(probePath, ec);
+            std::filesystem::remove_all(directory, ec);
             GTEST_SKIP() << "Filesystem does not enforce directory write permissions";
         }
     }

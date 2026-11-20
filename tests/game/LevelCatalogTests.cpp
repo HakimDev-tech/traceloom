@@ -79,17 +79,75 @@ TEST(Campaign, DualSignalSolutionUsesEchoAndLiveSwitch) {
     VerifyMultiMechanismSolution(1,actions);
 }
 
-TEST(Campaign, ConvergenceSolutionCoordinatesTwoMechanisms) {
+TEST(Campaign, ConvergenceRequiresTwoEchoesAndTheLiveSwitch) {
+    const auto& level=traceloom::content::Campaign()[2];
+    auto initialized=InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world=std::move(initialized.world);
+    EntityId player{},plateOne{},doorOne{},plateTwo{},doorTwo{},sw{},switchDoor{},goal{};
+    for(const auto id:world.Entities()){
+        const auto*entity=world.Get(id);
+        if(entity->actor==ActorKind::Player)player=id;
+        if(entity->mechanism==MechanismKind::PressurePlate){
+            if(entity->position.x==4){plateOne=id;doorOne=entity->linkedEntity;}
+            if(entity->position.x==12){plateTwo=id;doorTwo=entity->linkedEntity;}
+        }
+        if(entity->mechanism==MechanismKind::Switch){sw=id;switchDoor=entity->linkedEntity;}
+        if(entity->mechanism==MechanismKind::Trigger)goal=id;
+    }
+    ASSERT_TRUE(player.IsValid());ASSERT_TRUE(plateOne.IsValid());ASSERT_TRUE(doorOne.IsValid());
+    ASSERT_TRUE(plateTwo.IsValid());ASSERT_TRUE(doorTwo.IsValid());ASSERT_TRUE(sw.IsValid());
+    ASSERT_TRUE(switchDoor.IsValid());ASSERT_TRUE(goal.IsValid());
+
+    tle::recording::RecordingData firstTape{};
+    firstTape.initialState=tle::simulation::SimulationState{0,0};firstTape.finalTick=3;
+    firstTape.commands={
+        {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{3,3,static_cast<std::int64_t>(EchoAction::MoveSouth)}}
+    };
+    tle::recording::RecordingData secondTape{};
+    secondTape.initialState=tle::simulation::SimulationState{0,0};secondTape.finalTick=11;
+    for(std::uint64_t tick=1;tick<=10;++tick)
+        secondTape.commands.push_back({{tick,tick,static_cast<std::int64_t>(EchoAction::MoveEast)}});
+    secondTape.commands.push_back({{11,11,static_cast<std::int64_t>(EchoAction::MoveSouth)}});
+
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world,firstTape,level.playerStart).Succeeded());
+    ASSERT_TRUE(echoes.Spawn(world,secondTape,level.playerStart).Succeeded());
+    ASSERT_EQ(echoes.Count(),2U);
+    for(int tick=0;tick<11;++tick)ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_TRUE(world.Get(plateOne)->active);EXPECT_TRUE(world.Get(doorOne)->open);
+    EXPECT_TRUE(world.Get(plateTwo)->active);EXPECT_TRUE(world.Get(doorTwo)->open);
+    EXPECT_FALSE(world.Get(switchDoor)->open);
+
     std::vector<LiveAction> actions;
     for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
     actions.push_back({CommandKind::Interact,Direction::North});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::East});
-    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
-    for(int i=0;i<7;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<7;++i)actions.push_back({CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Move,Direction::South});
     actions.push_back({CommandKind::Move,Direction::South});
     for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
-    VerifyMultiMechanismSolution(2,actions);
+    for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
+    actions.push_back({CommandKind::Move,Direction::East});
+    for(std::size_t tick=0;tick<actions.size();++tick){
+        const auto action=actions[tick];
+        GameplayCommand command{world.Tick()+1,1,action.first,player,{},action.second};
+        ASSERT_EQ(world.Queue(command),WorldError::None);
+        ASSERT_EQ(echoes.Advance(world),WorldError::None);
+        if(action.first==CommandKind::Interact){
+            EXPECT_TRUE(world.Get(sw)->active);
+            EXPECT_TRUE(world.Get(switchDoor)->open);
+        }
+    }
+    EXPECT_EQ(world.Get(player)->position,level.goal);
+    EXPECT_TRUE(world.Get(goal)->active);
+    EXPECT_TRUE(world.Get(plateOne)->active);EXPECT_TRUE(world.Get(doorOne)->open);
+    EXPECT_TRUE(world.Get(plateTwo)->active);EXPECT_TRUE(world.Get(doorTwo)->open);
+    EXPECT_TRUE(world.Get(sw)->active);EXPECT_TRUE(world.Get(switchDoor)->open);
 }
 
 TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {

@@ -51,7 +51,7 @@ A pressure plate opens a single barrier. Record an Echo moving onto the plate an
 An Echo holds a pressure-plate gate. The live player toggles a separate switch-operated gate, then traverses the two openings.
 
 ### 3 — Convergence
-A pressure-plate gate and a switch gate form a final two-mechanism route. Echo timing and live-player interaction must be coordinated.
+Two pressure plates hold two separate barriers using independently recorded Echoes. The live player activates a third switch-operated gate, then crosses three connected regions. The two Echo routes are recorded from the clean starting world and replay together, making track staging, spatial planning, and multi-step coordination essential.
 
 Campaign completion unlocks the next level and is stored in the profile. The profile and TLES gameplay save are separate files.
 

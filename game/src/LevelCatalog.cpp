@@ -94,23 +94,29 @@ std::span<const LevelDefinition> Campaign() noexcept {
         }
         {
             constexpr std::uint32_t width = 20;
-            const std::uint32_t gates[]{7};
+            const std::uint32_t firstGate[]{7};
             const std::uint32_t secondGate[]{14};
-            auto walls=Divider(width,5,gates);
-            auto lowerWalls=Divider(width,8,secondGate);
-            walls.insert(walls.end(),lowerWalls.begin(),lowerWalls.end());
+            const std::uint32_t thirdGate[]{17};
+            auto walls=Divider(width,5,firstGate);
+            auto middleWalls=Divider(width,8,secondGate);
+            auto finalWalls=Divider(width,10,thirdGate);
+            walls.insert(walls.end(),middleWalls.begin(),middleWalls.end());
+            walls.insert(walls.end(),finalWalls.begin(),finalWalls.end());
             std::vector<LevelPlacement> p;
             p.push_back({Actor({2, 2}, ActorKind::Player), {}});
-            const auto plateDoor = p.size();
+            const auto firstPlateDoor = p.size();
             p.push_back({Mechanism({7, 5}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({4, 3}, MechanismKind::PressurePlate), plateDoor});
-            const auto switchDoor = p.size();
+            p.push_back({Mechanism({4, 3}, MechanismKind::PressurePlate), firstPlateDoor});
+            const auto secondPlateDoor = p.size();
             p.push_back({Mechanism({14, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({12, 3}, MechanismKind::PressurePlate), secondPlateDoor});
+            const auto switchDoor = p.size();
+            p.push_back({Mechanism({17, 10}, MechanismKind::Door, true), {}});
             p.push_back({Mechanism({5, 2}, MechanismKind::Switch), switchDoor});
-            p.push_back({Mechanism({17, 9}, MechanismKind::Trigger), {}});
-            result.push_back(MakeLevel(3, "CONVERGENCE", width, 12, {2, 2}, {17, 9},
-                "Keep the Echo's gate open and activate the second gate. Reach the far exit.",
-                "Wait for the Echo on the plate. Toggle the second gate, then route through its opening.",
+            p.push_back({Mechanism({18, 11}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(3, "CONVERGENCE", width, 13, {2, 2}, {18, 11},
+                "Hold two gates with separate Echoes, activate the final switch, and reach the exit.",
+                "Echo 1: EAST x2, SOUTH x1. Echo 2: EAST x10, SOUTH x1. Then switch the final gate.",
                 std::move(walls), std::move(p)));
         }
         return result;

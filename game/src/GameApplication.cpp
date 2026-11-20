@@ -354,7 +354,8 @@ public:
             while(SDL_PollEvent(&event)){
                 if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)running_=false;
                 if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)HandleKey(event.key.key);
-                if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT)HandleClick(event.button.x,event.button.y);
+                // Android SDL may synthesize mouse events from finger input; route mobile taps only once through finger events.
+                if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&std::string_view(SDL_GetPlatform())!="Android")HandleClick(event.button.x,event.button.y);
                 if(event.type==SDL_EVENT_FINGER_DOWN)HandleTouch(event.tfinger.x,event.tfinger.y);
                 if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){pending_.clear();if(screen_==Screen::Playing){screen_=Screen::Pause;selected_=0;}}
                 if((event.type==SDL_EVENT_WINDOW_MINIMIZED||event.type==SDL_EVENT_WINDOW_HIDDEN)&&screen_==Screen::Playing){screen_=Screen::Pause;selected_=0;pending_.clear();}

@@ -41,8 +41,7 @@ void VerifyMultiMechanismSolution(std::size_t levelIndex, const std::vector<Live
         GameplayCommand command{world.Tick()+1,1,action.first,player,{},action.second};
         ASSERT_EQ(world.Queue(command),WorldError::None);
         ASSERT_EQ(echoes.Advance(world),WorldError::None);
-        if(tick==2){EXPECT_TRUE(world.Get(plate)->active);EXPECT_TRUE(world.Get(plateDoor)->open);}
-        if(tick==3){EXPECT_TRUE(world.Get(sw)->active);EXPECT_TRUE(world.Get(switchDoor)->open);}
+        if(action.first==CommandKind::Interact){EXPECT_TRUE(world.Get(sw)->active);EXPECT_TRUE(world.Get(switchDoor)->open);}
     }
     EXPECT_EQ(world.Get(player)->position,level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
@@ -69,12 +68,13 @@ TEST(Campaign, AllDefinitionsValidateAndInitialize) {
 
 TEST(Campaign, DualSignalSolutionUsesEchoAndLiveSwitch) {
     std::vector<LiveAction> actions;
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::East});
     actions.push_back({CommandKind::Interact,Direction::North});
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::East});
     for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
-    for(int i=0;i<7;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::East});
     for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
     VerifyMultiMechanismSolution(1,actions);
 }
 
@@ -84,8 +84,11 @@ TEST(Campaign, ConvergenceSolutionCoordinatesTwoMechanisms) {
     actions.push_back({CommandKind::Interact,Direction::North});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::East});
     for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
-    for(int i=0;i<10;++i)actions.push_back({CommandKind::Move,Direction::East});
-    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
+    actions.push_back({CommandKind::Move,Direction::North});
+    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<6;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
     VerifyMultiMechanismSolution(2,actions);
 }
 

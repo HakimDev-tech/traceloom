@@ -28,7 +28,7 @@ jobs:
           chmod +x android-project/scripts/build-android.sh
           android-project/scripts/build-android.sh
       - name: Build x86_64 emulator debug APK
-        run: .tools/gradle-8.9/bin/gradle --no-daemon -PtargetAbi=x86_64 assembleDebug
+        run: cd android-project && ../.tools/gradle-8.9/bin/gradle --no-daemon -PtargetAbi=x86_64 assembleDebug
       - name: Install emulator and Android 35 x86_64 image
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 5 -type f -name sdkmanager | sort | tail -n 1)"

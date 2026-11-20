@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** C1–C5 engine foundation and quality baseline are integrated. C6 introduces the SDL3 playable desktop frontend, campaign levels, recording/Echo rehearsal loop, menus, progression and TLES save/load. This branch is undergoing CI validation; Android export, human playtests, clean-machine packaging and release polish remain open.
+> **Development status:** C1–C5 engine foundation and quality baseline are integrated. C6 introduces the SDL3 playable desktop frontend, campaign levels, recording/Echo rehearsal loop, menus, progression and TLES save/load. This branch is undergoing CI validation; Android arm64 Gradle/APK packaging is scaffolded and CI validation is pending; emulator/device playtests, clean-machine packaging and release polish remain open.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
@@ -74,7 +74,7 @@ The Chantier 5 PR validation passed all nine jobs: Windows/MSVC and Ubuntu/GCC D
 Quality docs: `docs/quality/QUALITY_STRATEGY.md`, `TESTING_GUIDE.md`, `VALIDATION_MATRIX.md`, `SECURITY_AUDIT.md`, `FUZZING_GUIDE.md`, `PERFORMANCE.md`, and `docs/architecture/ARCHITECTURE_REVIEW.md`.
 
 ## Run the game
-Build with a game-enabled preset, then run the traceloom_game executable. Controls: WASD/arrows move, E/F/Space interact, R records/finalizes an Echo track, Esc/P pauses, X restarts, F11 fullscreen. See docs/engine/GAMEPLAY_C6.md.
+Build with a game-enabled preset, then run the traceloom_game executable. Controls: WASD/arrows move, E/F/Space interact, R records/finalizes an Echo track, Esc/P pauses, X restarts, F11 fullscreen. See docs/engine/GAMEPLAY_C6.md. Android APK: run android-project/scripts/build-android.sh with ANDROID_HOME set; see docs/engine/BUILDING.md.
 
 ## Docs
 `docs/engine/BUILDING.md`, `CONVENTIONS.md`, `SIMULATION.md`, `RECORDING_REPLAY.md`, `GAMEPLAY_SYSTEMS.md`, `SAVE_FORMAT.md`, `docs/architecture/FOUNDATION.md`, and `docs/decisions/`.

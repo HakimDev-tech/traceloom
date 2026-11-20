@@ -30,8 +30,8 @@ enum class TouchAction : unsigned char {
 }
 
 [[nodiscard]] constexpr bool Contains(const NormalizedRect& rect, float x, float y) noexcept {
-    return x >= rect.x && x <= rect.x + rect.width &&
-           y >= rect.y && y <= rect.y + rect.height;
+    return x >= rect.x && x < rect.x + rect.width &&
+           y >= rect.y && y < rect.y + rect.height;
 }
 
 } // namespace traceloom::ui

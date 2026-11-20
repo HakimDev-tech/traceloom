@@ -210,7 +210,7 @@ private:
 
 enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Options, Credits, Win };
 struct Track final { tle::recording::RecordingData tape{}; Cell spawn{}; };
-struct Pending final { GameplayCommand command{}; };
+struct Pending final { CommandKind kind{CommandKind::Move}; Direction direction{Direction::North}; };
 struct RectHit final { SDL_FRect rect{}; int action{0}; };
 
 class Game final {
@@ -296,20 +296,18 @@ private:
         message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Tone(660.0F,0.14F);
     }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
-        if(screen_!=Screen::Playing||!player_.IsValid())return;
-        const std::uint64_t target=world_.Tick()+1;
-        const auto*actor=world_.Get(player_);if(!actor)return;
-        GameplayCommand command{target,order_++,kind,player_,{},direction};
-        const auto result=world_.Queue(command);
-        if(result!=WorldError::None){message_="COMMAND REJECTED";messageTicks_=16;return;}
-        pending_.push_back({command});
-        if(recording_){
-            const auto rec=recorder_.Record(command,world_.Tick());
-            if(rec!=tle::recording::RecordingError::None){message_="RECORDING ERROR";messageTicks_=24;}
-        }
+        if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
+        pending_.push_back({kind,direction});
+        audio_.Tone(kind==CommandKind::Interact?540.0F:260.0F,kind==CommandKind::Interact?0.06F:0.025F,0.12F);
     }
     void Step() {
         order_=1;
+        for(const auto&pending:pending_){
+            GameplayCommand command{world_.Tick()+1,order_++,pending.kind,player_,{},pending.direction};
+            const auto queued=world_.Queue(command);
+            if(queued!=WorldError::None){message_="COMMAND REJECTED";messageTicks_=16;continue;}
+            if(recording_){const auto rec=recorder_.Record(command,world_.Tick());if(rec!=tle::recording::RecordingError::None){message_="RECORDING ERROR";messageTicks_=24;}}
+        }
         if(recording_){
             const auto step=world_.Advance();
             if(!step.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}

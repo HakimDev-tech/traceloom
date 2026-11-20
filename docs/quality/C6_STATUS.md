@@ -193,3 +193,38 @@ Remaining release gates: recover usable GitHub Actions job diagnostics; validate
 - The test exercises desktop SDL event handling and rendering with SDL's dummy backend. It does not capture screenshots, validate mouse hit-testing, test focus-loss/minimize events, cover the complete TLES save/load menu flow, or replace a human usability test on a physical display.
 - GitHub Actions Build and test run #239 was inspected through the raw jobs endpoint: all 9 jobs (Ubuntu 24.04 and Windows 2022 labels) have `runner_id: 0`, empty `runner_name`, and `steps: []`; jobs were created and completed in approximately 2–3 seconds. This directly establishes that no hosted runner was assigned and no workflow step executed. The connector cannot read repository Actions permissions/settings or check-run annotations, so the reason runner assignment is unavailable remains unconfirmed. No workflow was weakened or made optional.
 - Current-head Windows execution, Android APK/AVD execution, actual libFuzzer sessions, and target-hardware rendering performance remain unverified. The 95% gate is therefore not met.
+
+
+## Final validation continuation — current branch HEAD `582d68368521a90fb97ae82ac86e10612b16d66e` (20 Nov 2026)
+
+This continuation supersedes the earlier statements that Android builds and fuzzing could not be run in the remote sandbox. The current-head source includes the small warning cleanup removing the unused `kPanelLight` constant from `GameApplication.cpp`.
+
+### Linux desktop
+- Clean full Debug rebuild: **317 build steps succeeded**, GCC 14.2.1, zero compiler warnings.
+- Debug CTest: **134 registered; 133 passed, 1 skipped, 0 failed**. The skip is `AtomicFile.FailedWritePreservesExistingFile`, because this sandbox filesystem does not enforce the write-permission condition that the test probes.
+- Full clean ASan + UBSan build and CTest: **134 registered; 133 passed, 1 skipped, 0 failed**, no sanitizer diagnostics.
+- Full Release configure/build and CTest: **134 registered; 133 passed, 1 skipped, 0 failed**. SDL's optional X11 XScreenSaver development dependency was absent; SDL was configured with `SDL_X11_XSCRNSAVER=OFF` for this environment. No project test or quality gate was disabled.
+- GCC 14 `-fanalyzer` headless engine build: successful, zero analyzer warnings.
+
+### Fuzzing
+- Built both Clang 15/libFuzzer targets (`tle_fuzz_recording`, `tle_fuzz_save`) with ASan/UBSan. Because the sandbox's default Clang 15 picks GCC 11 libstdc++ headers that reject a C++20 constexpr-vector constructor, this validation explicitly used GCC 14 libstdc++ headers/libraries; it did not change repository files or CI configuration.
+- Generated valid canonical recording and save seeds, then ran **1,500 libFuzzer iterations per target**. Both completed with no crash or sanitizer finding. Fuzzer-generated corpus changes remained in the temporary sandbox and were not committed.
+
+### Android packaging
+- Provisioned JDK 17, Android SDK platform 35, Build Tools 35.0.0, NDK 28.2.13676358, CMake 3.31.6 and Gradle 8.9 in the sandbox.
+- Android arm64 Release APK build: **BUILD SUCCESSFUL**. Package inspected: `com.hklabs.traceloom`, version `0.1.0`, target SDK 35, min SDK 26, native SDL3 and main libraries present for arm64-v8a. The generated Release APK is **unsigned**; production release signing is not configured.
+- Android x86_64 Debug APK build: **BUILD SUCCESSFUL**.
+- Android runtime/AVD smoke is still **not verified**. The sandbox lacks `/dev/kvm`; the normal x86 emulator exits without hardware acceleration. A TCG software-emulation boot was attempted, but the sandbox session stopped before the boot-complete property was reached. No app install, touch playthrough, physical-device lifecycle or haptics test is claimed.
+- Android's NDK compilation reported one upstream SDL3 deprecated sensor API warning. The project-owned unused-color warning was removed in commit `582d683`.
+
+### Current-head GitHub Actions
+- Build and test #241 (`44819891205`), Android #137 (`44819891535`) and Quality follow-up #170 (`44819891282`) all failed. Jobs expose `steps: null`/`logs_url: null` and no runner; log retrieval remains unavailable. This is external hosted-runner validation, not a result from the local/sandbox builds above. The cause is not confirmed.
+
+### Remaining release gates
+- Current-head Windows/MSVC/package validation.
+- Android runtime/AVD boot and gameplay/touch smoke; physical-device lifecycle, orientation and haptics.
+- Production Android signing, clean-machine package validation.
+- Human playtesting (UX, difficulty, softlocks) and target-hardware frame/render measurements.
+- CI runner/log provisioning recovery and green hosted workflows.
+
+**Status remains Draft and not release-ready.** The current Linux build/test, sanitizer, analyzer, fuzz-smoke and Android compile/package evidence is substantially stronger than earlier status entries, but it does not close the cross-platform, runtime, hardware and human validation gates.

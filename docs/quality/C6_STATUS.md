@@ -38,7 +38,7 @@ Native C++20 + SDL3 was selected over Godot/GDExtension for this integration; se
 - The SDL input adapter accepts at most one live-player command per fixed tick, preventing rapid keyboard/touch events from batching multiple grid moves into one simulation tick.
 - Touch hit-testing now uses the same normalized layout as rendering. Half-open hitboxes prevent adjacent controls from sharing an ambiguous boundary.
 - Added CTest regression coverage for standard/compact bounds, pairwise overlap, and half-open hit-test edges.
-- A standalone C++20 harness compiled the helper with `-Wall -Wextra -Werror -pedantic` and passed geometry/boundary checks. This is not a full application build or CTest run.
+- A standalone C++20 harness using a manually copied equivalent of the touch-layout helper compiled with `-Wall -Wextra -Werror -pedantic` and passed geometry/boundary checks. This does not compile the repository file itself and is not a full application build or CTest run.
 - Latest workflow evidence: Build/Test #216, Android #111 and Quality Follow-up #144 failed without exposed job steps. Job log downloads return BlobNotFound; reruns fail at the same stage. The runner/workflow cause remains undiagnosed. No full local build was possible.
 
 ## Residual release gaps

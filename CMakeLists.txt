@@ -48,9 +48,7 @@ endif()
 
 add_subdirectory(engine)
 
-if(TLE_BUILD_GAME)
-    add_subdirectory(game)
-endif()
+add_subdirectory(game)
 
 if(TLE_BUILD_BENCHMARKS)
     add_executable(tle_simulation_benchmark tests/performance/SimulationBenchmark.cpp)

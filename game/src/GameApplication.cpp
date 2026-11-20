@@ -425,6 +425,10 @@ private:
     }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
         if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
+        // The fixed-step adapter consumes one player command per tick. Without
+        // this guard, rapid key/touch events can be batched into the same tick,
+        // allowing several grid moves to execute at once.
+        if(!pending_.empty()){message_="ONE ACTION PER TICK";messageTicks_=12;return;}
         pending_.push_back({kind,direction});
         Haptic(kind==CommandKind::Interact?18:10);
         audio_.Tone(kind==CommandKind::Interact?540.0F:260.0F,kind==CommandKind::Interact?0.06F:0.025F,0.12F);

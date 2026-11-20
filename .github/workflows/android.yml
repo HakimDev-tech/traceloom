@@ -66,14 +66,14 @@ jobs:
           tap 672 864
           tap 672 864
           tap 672 864
-          tap 442 886
+          tap 442 994
           tap 1613 670
           sleep 1
           # The Echo holds the gate; move the live player through the gate to the exit.
           for i in 1 2 3 4 5; do tap 672 864; done
-          for i in 1 2; do tap 442 886; done
+          for i in 1 2; do tap 442 994; done
           tap 672 864
-          for i in 1 2 3 4; do tap 442 886; done
+          for i in 1 2 3 4; do tap 442 994; done
           for i in 1 2 3 4 5 6; do tap 672 864; done
           sleep 2
           adb logcat -d > android-smoke-logcat.txt

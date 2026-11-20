@@ -24,7 +24,7 @@ jobs:
       - name: Build benchmark
         run: cmake --build build/benchmark --target tle_simulation_benchmark --parallel 2
       - name: Execute benchmark and preserve raw results
-        run: ./build/benchmark/tle_simulation_benchmark 100000 | tee benchmark-results.txt
+        run: set -o pipefail; ./build/benchmark/tle_simulation_benchmark 100000 | tee benchmark-results.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: simulation-benchmark-${{ runner.os }}-${{ github.sha }}
@@ -44,7 +44,7 @@ jobs:
       - name: Build benchmark
         run: cmake --build build/gameplay-benchmark --target tle_gameplay_benchmark --parallel 2
       - name: Run and preserve measurements
-        run: ./build/gameplay-benchmark/tle_gameplay_benchmark | tee gameplay-benchmark.txt
+        run: set -o pipefail; ./build/gameplay-benchmark/tle_gameplay_benchmark | tee gameplay-benchmark.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gameplay-benchmark-${{ github.sha }}

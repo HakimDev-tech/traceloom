@@ -257,8 +257,14 @@ private:
     void Load() {
         std::ifstream file(root_/"profile.bin",std::ios::binary);
         if(!file)return;
-        std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)),{});
-        if(bytes.size()!=15||bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=kProfileVersion||
+        // The profile format is fixed-size (15 bytes). Reject oversized or
+        // truncated files before allocating/reading untrusted disk contents.
+        file.seekg(0,std::ios::end);
+        if(file.tellg()!=std::streampos{15})return;
+        file.seekg(0,std::ios::beg);
+        std::array<std::uint8_t,15> bytes{};
+        if(!file.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return;
+        if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=kProfileVersion||
            Get32(bytes,11)!=Crc32(std::span<const std::uint8_t>(bytes).first(11)))return;
         if(bytes[5]<1||bytes[5]>3||bytes[6]>2||bytes[7]>7||bytes[8]>100||bytes[9]>1||bytes[10]>1||bytes[6]>=bytes[5])return;
         data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=bytes[7];data_.volume=bytes[8];

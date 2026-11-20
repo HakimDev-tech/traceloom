@@ -690,8 +690,8 @@ private:
         const bool compact=h<600;
         return {{{w*0.04F,h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},
                  {w*(compact?0.27F:0.28F),h*(compact?0.78F:0.72F),w*(compact?0.15F:0.13F),h*(compact?0.15F:0.16F)},
-                 {w*(compact?0.15F:0.17F),h*(compact?0.62F:0.60F),w*0.12F,h*0.14F},
-                 {w*(compact?0.15F:0.17F),h*(compact?0.85F:0.86F),w*0.12F,h*0.12F},
+                 {w*(compact?0.15F:0.17F),h*(compact?0.62F:0.60F),w*(compact?0.12F:0.11F),h*0.14F},
+                 {w*(compact?0.15F:0.17F),h*(compact?0.85F:0.86F),w*(compact?0.12F:0.11F),h*0.12F},
                  {w*(compact?0.73F:0.75F),h*(compact?0.77F:0.76F),w*(compact?0.22F:0.18F),h*0.18F},
                  {w*(compact?0.73F:0.75F),h*(compact?0.59F:0.55F),w*(compact?0.22F:0.18F),h*(compact?0.17F:0.16F)},
                  {w*0.90F,h*0.05F,w*0.08F,h*0.10F}}};

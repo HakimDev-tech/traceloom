@@ -147,5 +147,49 @@ TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
     ASSERT_NE(restored, nullptr);
     EXPECT_TRUE(restored->enabled);
     EXPECT_EQ(restoredEchoes.Snapshot().front().state, EchoState::Completed);
+
+TEST(Campaign, FirstThreadFullSolutionKeepsEchoPlateOpenAndReachesGoal) {
+    const auto& level=traceloom::content::Campaign().front();
+    auto initialized=InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world=std::move(initialized.world);
+    EntityId player{},plate{},door{},goal{};
+    for(const auto id:world.Entities()){
+        const auto*entity=world.Get(id);
+        if(entity->actor==ActorKind::Player)player=id;
+        if(entity->mechanism==MechanismKind::PressurePlate)plate=id;
+        if(entity->mechanism==MechanismKind::Door)door=id;
+        if(entity->mechanism==MechanismKind::Trigger)goal=id;
+    }
+    ASSERT_TRUE(player.IsValid());ASSERT_TRUE(plate.IsValid());ASSERT_TRUE(door.IsValid());ASSERT_TRUE(goal.IsValid());
+    tle::recording::RecordingData tape{};
+    tape.initialState=tle::simulation::SimulationState{0,0};tape.finalTick=4;
+    tape.commands={
+        {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{3,3,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{4,4,static_cast<std::int64_t>(EchoAction::MoveSouth)}}
+    };
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world,tape,level.playerStart).Succeeded());
+    for(int tick=0;tick<4;++tick)ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    ASSERT_TRUE(world.Get(plate)->active);ASSERT_TRUE(world.Get(door)->open);
+    std::vector<Direction> solution;
+    solution.insert(solution.end(),5,Direction::East);
+    solution.insert(solution.end(),2,Direction::South);
+    solution.push_back(Direction::East);
+    solution.insert(solution.end(),4,Direction::South);
+    solution.insert(solution.end(),6,Direction::East);
+    for(const auto direction:solution){
+        GameplayCommand command{world.Tick()+1,1,CommandKind::Move,player,{},direction};
+        ASSERT_EQ(world.Queue(command),WorldError::None);
+        ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    }
+    EXPECT_EQ(world.Get(player)->position,level.goal);
+    EXPECT_TRUE(world.Get(goal)->active);
+    EXPECT_TRUE(world.Get(plate)->active);
+    EXPECT_TRUE(world.Get(door)->open);
+}
+
 }
 }

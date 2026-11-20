@@ -2,7 +2,7 @@
 
 **Version:** 0.1 — integration build  
 **Genre:** deterministic grid-based temporal puzzle  
-**Target:** Windows desktop first; Android remains an integration target, not yet release-validated.
+**Target:** Windows desktop and Android arm64. Android build/emulator validation is automated; physical-device and store-release validation remain pending.
 
 ## Product promise
 TRACELOOM asks players to solve spatial puzzles by recording a path and letting that path become an Echo. Completed Echoes remain at their final cell, so they can hold pressure plates, keep mechanisms active, and cooperate with the live player.
@@ -37,6 +37,8 @@ Tracks are recorded from a clean level simulation and replay concurrently. This 
 | Pause | Esc or P |
 | Restart level | X |
 | Fullscreen | F11 |
+| Confirm destructive pause actions | Select CONFIRM / CANCEL |
+| Android | On-screen directional pad, INTERACT, RECORD, PAUSE |
 | Menu navigation | Arrow keys/W/S, Enter/Space |
 | Volume | Options, left/right or +/- |
 | High contrast | Options, C |
@@ -54,7 +56,7 @@ A pressure-plate gate and a switch gate form a final two-mechanism route. Echo t
 Campaign completion unlocks the next level and is stored in the profile. The profile and TLES gameplay save are separate files.
 
 ## UX flow
-Main menu → Continue / Level Select / Options / Credits → Gameplay HUD → Pause → Resume / Restart / Save / Load / Options / Main Menu → Victory → Next / Replay / Level Select.
+Main menu → Continue / Level Select / Options / Credits → Gameplay HUD → Pause → Resume / Confirm Restart / Save / Confirm Load / Options / Confirm Main Menu → Victory → Next / Replay / Level Select.
 
 The HUD shows chapter, objective, track count, recording status, controls, Echo states, current tick, and temporary status messages.
 
@@ -66,7 +68,7 @@ The frontend synthesizes low-volume ambient tones and short original UI/action t
 
 ## Persistence
 - profile.bin: unlock state, last chapter, completed bitmask, volume, fullscreen, contrast; version byte and CRC32; atomically replaced.
-- gameplay.tles: TLE world snapshot and Echo snapshots, using the existing bounded, versioned TLES codec and atomic save path.
+- gameplay-level-N.tles: per-level TLE world snapshot and Echo snapshots, using the existing bounded, versioned TLES codec and atomic save path.
 - Continue attempts to restore the last gameplay save. A new level clears the active gameplay state but preserves campaign progress.
 
 ## Success criteria for this integration build
@@ -78,8 +80,9 @@ The frontend synthesizes low-volume ambient tones and short original UI/action t
 - Desktop CI builds and headless campaign/Echo tests pass.
 
 ## Known scope limits
-- No physical Android test, Android package, or Windows clean-machine test is claimed.
+- Android APK is built in CI; an emulator smoke test is configured, but no physical Android device or Windows clean-machine installation has been tested.
 - No authored soundtrack; audio is synthesized.
 - No controller support, key remapping, level editor, localization, cloud saves, analytics, or achievements.
 - Current campaign is three compact handcrafted puzzles; difficulty and UX require human playtesting.
+- Android release APK is not signed with a release keystore.
 - Echo recording remains the existing TLER v1 ValueDelta action adapter; a typed gameplay tape format is not part of this change.

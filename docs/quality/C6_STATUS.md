@@ -155,3 +155,26 @@ Remaining release gates: recover usable GitHub Actions job diagnostics; validate
 - An additional SDL dummy-driver experiment injected keyboard events into the freshly built executable to attempt Main Menu → recording → Echo playback → First Thread completion.
 - All injected key events were accepted and observed by the SDL event poller; the process exited cleanly after a controlled quit. However, the application did **not** emit `TRACELOOM_LEVEL_COMPLETE:1`, and the isolated profile's completion mask remained zero.
 - This experiment is therefore **inconclusive and is not counted as a successful UI playthrough**. The deterministic headless First Thread solution test remains the evidence for puzzle solvability; menu navigation, recording interaction and end-to-end completion still require a proper UI automation harness or human playtest.
+
+
+## Validation continuation — current branch snapshot and current-head CI (20 Nov 2026)
+
+- Re-verified PR #7 immediately before this update: open, Draft, not merged; head remains `fed287a2f383aa790bfe44b8c26a065f3027ae5e` on `feature/chantier-6-game-integration`.
+- The persistent Linux sandbox retained source and build directories but not the `.git` directory. I therefore did not treat it as a complete Git checkout. To establish source correspondence, computed Git blob IDs with `git hash-object` and compared them with GitHub Contents API blob IDs for five files on the branch; all five matched exactly:
+  - `CMakeLists.txt`: `78107791a3f19cb4cfc13d27abf11fd76109bf0b`.
+  - `tests/unit/SaveTests.cpp`: `e420dbf12a642c3ffe72b097fe7784226ec918c6`.
+  - `game/src/GameApplication.cpp`: `5d15c471c920ca1d9db6bc927bfc818d5a31343e`.
+  - `.github/workflows/ci.yml`: `98cb02c7cff14fb5ddf474ca8e55fc0268ffb52f`.
+  - `.github/workflows/android.yml`: `942da2ab0932c158524877162a2a77725e287d65`.
+  This verifies those critical files, not every file in the source snapshot. The local `docs/quality/C6_STATUS.md` was older than the branch copy and was not used as source-of-truth.
+- Re-ran the existing clean Debug build's registered CTest suite: **133 registered, 132 passed, 1 skipped, 0 failed**. The only skip remains `AtomicFile.FailedWritePreservesExistingFile`, because the sandbox filesystem does not enforce the permission restriction required by that test.
+- Re-ran the existing ASan + UBSan build's registered CTest suite: **133 registered, 132 passed, 1 skipped, 0 failed**; no sanitizer diagnostic was emitted.
+- Both runs used the existing GCC 14.2.1/CMake 3.31.6/Ninja build trees and binaries. They are repeat test executions, not a fresh configure/build on this pass. The sandbox's current shell PATH also exposes older system CMake/GCC defaults; do not infer a new build from those defaults.
+- Current-head workflow runs associated with `fed287a`:
+  - Build and test #237, run `44806097662`: all nine jobs concluded failure. The Windows/MSVC job `136530385671` and Linux/Release job `136530385672` expose `steps: null`, `logs_url: null`; the job-steps endpoint returns an empty array and log download returns Azure `BlobNotFound`.
+  - Android build #133, run `44806097527`: job `136530384745` concluded failure with `steps: null` and `logs_url: null`.
+  - Quality follow-up #166, run `44806097487`: five executed jobs (simulation benchmark, gameplay benchmark, Windows recording, Linux recording, SBOM/OSV) concluded failure with the same missing-step/log metadata; byte-comparison job was skipped because its prerequisites failed.
+- These results reproduce the GitHub Actions observability/startup symptom. They do **not** identify whether the root cause is runner provisioning, GitHub orchestration, repository policy, or another external condition. No workflow was weakened and no required job was removed.
+- No complete desktop UI playthrough was achieved in this continuation. Existing deterministic tests prove all three puzzle solutions in the gameplay layer, but they do not prove the menu-to-victory UI path. The earlier SDL key-injection experiment remains inconclusive. The Android workflow contains a real AVD touch-smoke script, but its job did not expose any executed steps; therefore no Android UI result is claimed.
+- No new source defect was reproducibly established in this pass, so no gameplay, persistence, or platform code was changed. No new test count is being used as a proxy for maturity.
+- Windows execution, Android APK/emulator execution, libFuzzer corpus execution, and target-hardware rendering measurements remain unverified on the current HEAD. The 95% acceptance gate is not met.

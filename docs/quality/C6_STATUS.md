@@ -53,3 +53,11 @@ Native C++20 + SDL3 was selected over Godot/GDExtension for this integration; se
 
 ## Verdict
 **C6 is integrated and playable on Windows; Android release validation remains incomplete.** Do not claim C6 fully closed or store-ready until the current Android build/emulator smoke and additional human playtesting are completed.
+
+
+## Validation continuation — 2026-11-20
+- Latest-head workflow runs on `db64a54`: Build/Test #220 (`44792236703`), Android #116 (`44792236879`), Quality Follow-up #149 (`44792237243`). All concluded `failure`.
+- Every reported job has `steps: null` and no logs URL; log download returns `BlobNotFound`. This affects Windows and Linux runner jobs, Android, and quality jobs alike. This is consistent with a failure before job steps execute, but the specific cause cannot be proven from the exposed evidence.
+- Re-runs were attempted earlier and reproduced the same no-step failure. No repository workflow edits can be responsibly justified from these symptoms alone; do not mask this by removing checks or weakening CI.
+- Additional touch-layout validation: reconstructed the fetched helper header in an isolated local harness and compiled with `g++ -std=c++20 -Wall -Wextra -Werror -pedantic`; compile-time assertions verified both standard and compact layouts are bounded/non-overlapping and half-open edges behave as expected. This remains isolated helper validation—not a build of the full repository or its registered GoogleTest target.
+- Full app build, registered CTest suite, Android APK/emulator test, and current-head Windows packaging remain unverified due to CI startup/log access failure and no local dependency/network build path.

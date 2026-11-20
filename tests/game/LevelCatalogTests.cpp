@@ -3,6 +3,8 @@
 #include "tle/gameplay/Save.hpp"
 
 #include <gtest/gtest.h>
+#include <utility>
+#include <vector>
 
 namespace {
 using namespace tle::gameplay;
@@ -25,9 +27,11 @@ void VerifyMultiMechanismSolution(std::size_t levelIndex, const std::vector<Live
     ASSERT_TRUE(sw.IsValid());ASSERT_TRUE(switchDoor.IsValid());ASSERT_TRUE(goal.IsValid());
     tle::recording::RecordingData tape{};
     tape.initialState=tle::simulation::SimulationState{0,0};tape.finalTick=3;
-    tape.commands={{{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
-                   {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
-                   {{3,3,static_cast<std::int64_t>(EchoAction::MoveSouth)}}};
+    tape.commands = {
+        {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{3,3,static_cast<std::int64_t>(EchoAction::MoveSouth)}}
+    };
     EchoSystem echoes;
     ASSERT_TRUE(echoes.Spawn(world,tape,level.playerStart).Succeeded());
     for(std::size_t tick=0;tick<actions.size();++tick){
@@ -45,7 +49,8 @@ void VerifyMultiMechanismSolution(std::size_t levelIndex, const std::vector<Live
     EXPECT_TRUE(world.Get(sw)->active);
     EXPECT_TRUE(world.Get(switchDoor)->open);
 }
-\nTEST(Campaign, AllDefinitionsValidateAndInitialize) {
+
+TEST(Campaign, AllDefinitionsValidateAndInitialize) {
     const auto levels = traceloom::content::Campaign();
     ASSERT_EQ(levels.size(), 3U);
     for (const auto& level : levels) {
@@ -81,7 +86,8 @@ TEST(Campaign, ConvergenceSolutionCoordinatesTwoMechanisms) {
     for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
     VerifyMultiMechanismSolution(2,actions);
 }
-\nTEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
+
+TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
     const auto& level = traceloom::content::Campaign().front();
     auto initialized = InitializeLevel(level.data);
     ASSERT_TRUE(initialized.Succeeded());

@@ -41,7 +41,7 @@ constexpr std::size_t kMaxTracks = kMaxEchoes;
 constexpr std::uint8_t kProfileVersion = 1;
 
 struct Color final { std::uint8_t r, g, b, a{255}; };
-constexpr Color kInk{13, 19, 31}, kPanel{21, 31, 47}, kPanelLight{30, 44, 63};
+constexpr Color kInk{13, 19, 31}, kPanel{21, 31, 47};
 constexpr Color kText{224, 234, 241}, kMuted{123, 149, 168}, kAccent{66, 221, 192};
 constexpr Color kGold{255, 185, 91}, kDanger{239, 101, 114}, kEcho{84, 208, 255};
 

@@ -39,8 +39,8 @@ TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
     }
     ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(plate.IsValid()); ASSERT_TRUE(door.IsValid());
 
-    recording::RecordingData tape{};
-    tape.initialState = simulation::SimulationState{0, 0};
+    tle::recording::RecordingData tape{};
+    tape.initialState = tle::simulation::SimulationState{0, 0};
     tape.finalTick = 4;
     tape.commands = {
         {{1, 1, static_cast<std::int64_t>(EchoAction::MoveEast)}},

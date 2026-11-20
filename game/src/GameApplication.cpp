@@ -173,6 +173,7 @@ private:
 class Audio final {
 public:
     void Initialize() {
+        if(!SDL_InitSubSystem(SDL_INIT_AUDIO))return;
         SDL_AudioSpec desired{SDL_AUDIO_F32,1,48000};
         device_=SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&desired);
         if(device_!=0)SDL_ResumeAudioDevice(device_);
@@ -319,7 +320,7 @@ private:
         if(recordStopRequested_){recordStopRequested_=false;FinishTrack();return;}
         if(messageTicks_>0)--messageTicks_;
         const auto*player=world_.Get(player_);
-        if(player&&player->position==content::Campaign()[currentLevel_].goal){CompleteLevel();}
+        if(player&&!recording_&&player->position==content::Campaign()[currentLevel_].goal){CompleteLevel();}
     }
     void CompleteLevel() {
         screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
@@ -486,7 +487,7 @@ private:
 } // namespace
 
 int Run() {
-    if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO)){std::cerr<<"SDL init failed: "<<SDL_GetError()<<"\n";return 1;}
+    if(!SDL_Init(SDL_INIT_VIDEO)){std::cerr<<"SDL init failed: "<<SDL_GetError()<<"\n";return 1;}
     WindowPtr window{SDL_CreateWindow("TRACELOOM",kWindowWidth,kWindowHeight,SDL_WINDOW_RESIZABLE),SDL_DestroyWindow};
     if(!window){std::cerr<<"Window creation failed: "<<SDL_GetError()<<"\n";SDL_Quit();return 2;}
     RendererPtr renderer{SDL_CreateRenderer(window.get(),nullptr),SDL_DestroyRenderer};

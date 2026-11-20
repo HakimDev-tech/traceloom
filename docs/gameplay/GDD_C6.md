@@ -64,7 +64,7 @@ The HUD shows chapter, objective, track count, recording status, controls, Echo 
 Original procedural SDL vector/primitive art: deep slate board, alternating floor cells, inset wall texture, gold live-player marker, cyan Echo, mint active mechanisms, amber switches, red closed doors, and a warm exit. A compact 5×7 bitmap typeface is used for UI. No third-party image assets are included.
 
 ## Audio
-The frontend synthesizes low-volume ambient tones and short original UI/action tones in real time; volume is configurable. This is functional sound feedback, not a composed soundtrack. Sound/music content and richer mixing remain a release-quality gap.
+The frontend synthesizes original procedural motifs for menu, gameplay, pause and victory themes, alongside a low-volume ambient bed and short UI/action cues. Master volume is configurable. These are generated in real time; there are no recorded music assets or separate audio buses.
 
 ## Persistence
 - profile.bin: unlock state, last chapter, completed bitmask, volume, fullscreen, contrast; version byte and CRC32; atomically replaced.

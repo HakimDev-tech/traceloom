@@ -37,7 +37,7 @@ Native C++20 + SDL3 was selected over Godot/GDExtension for this integration; se
 - Android touch input no longer routes synthetic mouse-down events through the menu a second time; mobile taps are handled through finger events only.
 - The SDL input adapter now accepts at most one live-player command per fixed tick, preventing rapid keyboard/touch events from batching multiple grid moves into one simulation tick.
 - Android touch input now hit-tests the exact rectangles used to draw the controls, eliminating broad tap regions that could trigger adjacent actions; directional hitboxes were narrowed to remove overlap.
-- These fixes are committed after the `5f929f0` CI evidence and have not yet been validated. Latest-head attempts (Build/Test run 195, Quality Follow-up run 124, Android run 91) report failure, but GitHub returns no job steps or downloadable log blobs; reruns reproduce the same missing-evidence condition. Root cause remains unknown, and no local build was possible in this environment.
+- These fixes are committed after the `5f929f0` CI evidence and have not yet been validated. Latest attempts include Build/Test run 198 and Android run 94 (both failed with no job steps/logs). Quality Follow-up run 127 was rerun; it failed again without steps or logs. The latest directional-layout commit `25c8f19` did not receive a workflow run. Root cause remains unknown, and no local build was possible in this environment.
 
 ## Residual release gaps
 - Android build/emulator validation on the latest commit and physical-device testing.

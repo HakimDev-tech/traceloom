@@ -326,6 +326,7 @@ private:
         if(player&&!recording_&&player->position==content::Campaign()[currentLevel_].goal){CompleteLevel();}
     }
     void CompleteLevel() {
+        SDL_Log("TRACELOOM_LEVEL_COMPLETE:%zu",currentLevel_+1);
         screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
         profile_.Mutable().completedMask=static_cast<std::uint8_t>(profile_.Data().completedMask|(1U<<currentLevel_));
         if(currentLevel_+1<content::Campaign().size())

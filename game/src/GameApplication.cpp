@@ -68,14 +68,14 @@ constexpr std::array<std::uint8_t, 7> Glyph(char input) noexcept {
     case ',': return {0,0,0,0,6,6,4}; case '!': return {4,4,4,4,4,0,4};
     case '?': return {14,17,1,2,4,0,4}; case '-': return {0,0,0,31,0,0,0};
     case '+': return {0,4,4,31,4,4,0}; case '/': return {1,2,2,4,8,8,16};
-    case ''': return {4,4,8,0,0,0,0}; case '(': return {2,4,8,8,8,4,2};
+    case 39: return {4,4,8,0,0,0,0}; case '(': return {2,4,8,8,8,4,2};
     case ')': return {8,4,2,2,2,4,8}; case '[': return {14,8,8,8,8,8,14};
     case ']': return {14,2,2,2,2,2,14}; case '_': return {0,0,0,0,0,0,31};
     case '=': return {0,31,0,31,0,0,0}; case '#': return {10,31,10,10,31,10,0};
     case ' ': return {0,0,0,0,0,0,0}; default: return {31,17,21,21,21,17,31};
     }
 }
-void SetColor(SDL_Renderer* renderer, Color color) { (void)SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a); }
+bool gHighContrast=false;\nvoid SetColor(SDL_Renderer* renderer, Color color) { if(gHighContrast){const unsigned sum=static_cast<unsigned>(color.r)+color.g+color.b;if(sum<180U)color={0,0,0,color.a};else if(sum<390U)color={45,62,78,color.a};else color={255,255,255,color.a};}(void)SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a); }
 void Fill(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderFillRect(renderer,&rect); }
 void Outline(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderRect(renderer,&rect); }
 void Text(SDL_Renderer* renderer, std::string_view text, float x, float y, int scale, Color color, float maxWidth=10000.0F) {

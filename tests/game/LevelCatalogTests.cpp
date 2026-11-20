@@ -72,8 +72,9 @@ TEST(Campaign, DualSignalSolutionUsesEchoAndLiveSwitch) {
     actions.push_back({CommandKind::Interact,Direction::North});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::East});
     for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
+    actions.push_back({CommandKind::Move,Direction::South});
     for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::East});
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
     for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
     VerifyMultiMechanismSolution(1,actions);
 }
@@ -83,12 +84,11 @@ TEST(Campaign, ConvergenceSolutionCoordinatesTwoMechanisms) {
     for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
     actions.push_back({CommandKind::Interact,Direction::North});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::East});
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
-    actions.push_back({CommandKind::Move,Direction::North});
-    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<7;++i)actions.push_back({CommandKind::Move,Direction::East});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
-    for(int i=0;i<6;++i)actions.push_back({CommandKind::Move,Direction::East});
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Move,Direction::South});
     VerifyMultiMechanismSolution(2,actions);
 }
 

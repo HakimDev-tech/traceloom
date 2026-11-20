@@ -162,14 +162,17 @@ public:
         SDL_free(raw);
         std::error_code ec;
         std::filesystem::create_directories(root_,ec);
-        if(ec)return false;
+        if(ec){root_.clear();return false;}
+        initialized_=true;
         Load();
         return true;
     }
+    bool Ready()const noexcept{return initialized_;}
     const Profile& Data()const noexcept{return data_;}
     Profile& Mutable()noexcept{return data_;}
     std::filesystem::path SavePath(std::size_t level)const{return root_/("gameplay-level-"+std::to_string(level+1)+".tles");}
     void Save() {
+        if(!initialized_)return;
         std::vector<std::uint8_t> bytes{'T','L','P','R',kProfileVersion,data_.unlocked,data_.lastLevel,data_.completedMask,data_.volume,
             static_cast<std::uint8_t>(data_.fullscreen),static_cast<std::uint8_t>(data_.highContrast)};
         Put32(bytes,Crc32(bytes));
@@ -188,6 +191,7 @@ private:
     }
     std::filesystem::path root_{};
     Profile data_{};
+    bool initialized_{false};
 };
 
 class Audio final {
@@ -303,7 +307,7 @@ private:
         world_=result.world;echoes_=EchoSystem{};player_={};
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         initialSnapshot_=world_.Snapshot();
-        if(trySave&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
+        if(trySave&&profile_.Ready()&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
             SaveData saved{};
             if(LoadFile(profile_.SavePath(currentLevel_),saved)==SaveError::None&&RestoreSave(world_,echoes_,saved)==SaveError::None){
                 for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
@@ -385,12 +389,14 @@ private:
         profile_.Save();
     }
     void SaveGame() {
+        if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
         SaveData save{world_.Snapshot(),echoes_.Snapshot()};
         if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Tone(720.0F,0.09F);}
         else message_="SAVE FAILED";
         messageTicks_=36;
     }
     void LoadGame() {
+        if(!profile_.Ready()){message_="LOAD UNAVAILABLE";messageTicks_=36;return;}
         SaveData save{};
         if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
         player_={};tracks_.clear();
@@ -409,7 +415,7 @@ private:
         if(screen_==Screen::Credits){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)screen_=Screen::Main;return;}
         if(screen_==Screen::Pause){MenuKey(key,6);return;}
         if(screen_==Screen::Confirm){MenuKey(key,2);return;}
-        if(screen_==Screen::Win){if(key==SDLK_RETURN||key==SDLK_SPACE){if(currentLevel_+1<content::Campaign().size()&&currentLevel_+1<profile_.Data().unlocked)LoadLevel(currentLevel_+1,false);else screen_=Screen::Levels;}else if(key==SDLK_ESCAPE)screen_=Screen::Main;return;}
+        if(screen_==Screen::Win){MenuKey(key,3);return;}
         if(screen_!=Screen::Playing)return;
         if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Tone(420.0F,0.07F);return;}
         if(key==SDLK_R){if(recording_)recordStopRequested_=true;else StartTrack();return;}
@@ -464,9 +470,11 @@ private:
             else if(action==4)screen_=previousScreen_;
             break;
         case Screen::Win:
-            if(action==0&&currentLevel_+1<content::Campaign().size()&&currentLevel_+1<profile_.Data().unlocked)LoadLevel(currentLevel_+1,false);
-            else if(action==1)LoadLevel(currentLevel_,false);
-            else screen_=Screen::Levels;
+            if(action==0){
+                if(currentLevel_+1<content::Campaign().size()&&currentLevel_+1<profile_.Data().unlocked)
+                    LoadLevel(currentLevel_+1,false);
+            }else if(action==1)LoadLevel(currentLevel_,false);
+            else if(action==2)screen_=Screen::Levels;
             break;
         default:break;
         }

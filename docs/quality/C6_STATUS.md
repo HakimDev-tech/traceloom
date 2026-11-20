@@ -133,3 +133,13 @@ Remaining release gates: recover usable GitHub Actions job diagnostics; validate
 - Clean-build CTest: **131 registered, 130 passed, 1 environment-specific skip, 0 failed**. The SDL platform smoke and canonical recording fixture both passed.
 - Freshly built executable controlled startup/quit smoke: **2/2 exit code 0** using SDL dummy video/audio drivers and the test-only controlled quit injector.
 - This clean build removes the concern that the earlier successful build result came only from stale object files. It remains Linux-only and does not replace Windows or Android validation.
+
+## Save restoration regression coverage — 20 Nov 2026
+
+- Added two focused tests in `tests/unit/SaveTests.cpp`, commit `3d4db08f6f940f8fd36c11ba260f3d65d15dd03e`:
+  - `SaveRestore.InvalidSnapshotDoesNotPartiallyReplaceExistingState`: supplies an invalid generation in a save snapshot and verifies that both the pre-existing world snapshot and Echo controller snapshot remain byte-for-byte/value-equal after `RestoreSave` rejects it.
+  - `SaveRestore.RepeatedRestoreIsIdempotent`: restores the same valid world/Echo save twice and verifies the second restore produces the same snapshots.
+- Both focused tests passed in the clean Debug build and in the ASan/UBSan build (**2/2** in each).
+- Full clean Debug CTest after adding the tests: **133 registered, 132 passed, 1 environment-specific skip, 0 failed**.
+- Full ASan/UBSan CTest after adding the tests: **133 registered, 132 passed, 1 environment-specific skip, 0 failed**; no sanitizer findings.
+- No production gameplay or persistence code changed: the audit confirmed that `RestoreSave` already stages both objects and commits them only after validation. The change closes a regression-test gap rather than claiming a newly discovered runtime defect.

@@ -7,7 +7,45 @@
 namespace {
 using namespace tle::gameplay;
 
-TEST(Campaign, AllDefinitionsValidateAndInitialize) {
+using LiveAction = std::pair<CommandKind, Direction>;
+void VerifyMultiMechanismSolution(std::size_t levelIndex, const std::vector<LiveAction>& actions) {
+    const auto& level=traceloom::content::Campaign()[levelIndex];
+    auto initialized=InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world=std::move(initialized.world);
+    EntityId player{}, plate{}, plateDoor{}, sw{}, switchDoor{}, goal{};
+    for(const auto id:world.Entities()){
+        const auto*entity=world.Get(id);
+        if(entity->actor==ActorKind::Player)player=id;
+        if(entity->mechanism==MechanismKind::PressurePlate){plate=id;plateDoor=entity->linkedEntity;}
+        if(entity->mechanism==MechanismKind::Switch){sw=id;switchDoor=entity->linkedEntity;}
+        if(entity->mechanism==MechanismKind::Trigger)goal=id;
+    }
+    ASSERT_TRUE(player.IsValid());ASSERT_TRUE(plate.IsValid());ASSERT_TRUE(plateDoor.IsValid());
+    ASSERT_TRUE(sw.IsValid());ASSERT_TRUE(switchDoor.IsValid());ASSERT_TRUE(goal.IsValid());
+    tle::recording::RecordingData tape{};
+    tape.initialState=tle::simulation::SimulationState{0,0};tape.finalTick=3;
+    tape.commands={{{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+                   {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+                   {{3,3,static_cast<std::int64_t>(EchoAction::MoveSouth)}}};
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world,tape,level.playerStart).Succeeded());
+    for(std::size_t tick=0;tick<actions.size();++tick){
+        const auto action=actions[tick];
+        GameplayCommand command{world.Tick()+1,1,action.first,player,{},action.second};
+        ASSERT_EQ(world.Queue(command),WorldError::None);
+        ASSERT_EQ(echoes.Advance(world),WorldError::None);
+        if(tick==2){EXPECT_TRUE(world.Get(plate)->active);EXPECT_TRUE(world.Get(plateDoor)->open);}
+        if(tick==3){EXPECT_TRUE(world.Get(sw)->active);EXPECT_TRUE(world.Get(switchDoor)->open);}
+    }
+    EXPECT_EQ(world.Get(player)->position,level.goal);
+    EXPECT_TRUE(world.Get(goal)->active);
+    EXPECT_TRUE(world.Get(plate)->active);
+    EXPECT_TRUE(world.Get(plateDoor)->open);
+    EXPECT_TRUE(world.Get(sw)->active);
+    EXPECT_TRUE(world.Get(switchDoor)->open);
+}
+\nTEST(Campaign, AllDefinitionsValidateAndInitialize) {
     const auto levels = traceloom::content::Campaign();
     ASSERT_EQ(levels.size(), 3U);
     for (const auto& level : levels) {
@@ -22,7 +60,28 @@ TEST(Campaign, AllDefinitionsValidateAndInitialize) {
     }
 }
 
-TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
+TEST(Campaign, DualSignalSolutionUsesEchoAndLiveSwitch) {
+    std::vector<LiveAction> actions;
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Interact,Direction::North});
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<7;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
+    VerifyMultiMechanismSolution(1,actions);
+}
+
+TEST(Campaign, ConvergenceSolutionCoordinatesTwoMechanisms) {
+    std::vector<LiveAction> actions;
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Interact,Direction::North});
+    for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
+    for(int i=0;i<10;++i)actions.push_back({CommandKind::Move,Direction::East});
+    for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
+    VerifyMultiMechanismSolution(2,actions);
+}
+\nTEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
     const auto& level = traceloom::content::Campaign().front();
     auto initialized = InitializeLevel(level.data);
     ASSERT_TRUE(initialized.Succeeded());

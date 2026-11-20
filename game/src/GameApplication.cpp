@@ -75,7 +75,8 @@ constexpr std::array<std::uint8_t, 7> Glyph(char input) noexcept {
     case ' ': return {0,0,0,0,0,0,0}; default: return {31,17,21,21,21,17,31};
     }
 }
-bool gHighContrast=false;\nvoid SetColor(SDL_Renderer* renderer, Color color) { if(gHighContrast){const unsigned sum=static_cast<unsigned>(color.r)+color.g+color.b;if(sum<180U)color={0,0,0,color.a};else if(sum<390U)color={45,62,78,color.a};else color={255,255,255,color.a};}(void)SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a); }
+bool gHighContrast=false;
+void SetColor(SDL_Renderer* renderer, Color color) { if(gHighContrast){const unsigned sum=static_cast<unsigned>(color.r)+color.g+color.b;if(sum<180U)color={0,0,0,color.a};else if(sum<390U)color={45,62,78,color.a};else color={255,255,255,color.a};}(void)SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a); }
 void Fill(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderFillRect(renderer,&rect); }
 void Outline(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderRect(renderer,&rect); }
 void Text(SDL_Renderer* renderer, std::string_view text, float x, float y, int scale, Color color, float maxWidth=10000.0F) {

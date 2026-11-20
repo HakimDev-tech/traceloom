@@ -160,7 +160,8 @@ SaveError ValidateSave(const SaveData& save) noexcept {
         if (echo.actor.index >= world.slots.size() || !world.slots[echo.actor.index].alive ||
             world.slots[echo.actor.index].generation != echo.actor.generation ||
             world.slots[echo.actor.index].entity.actor != ActorKind::Echo ||
-            (echo.state == EchoState::Running && !world.slots[echo.actor.index].entity.enabled) ||\n            (echo.state == EchoState::Stopped && world.slots[echo.actor.index].entity.enabled) ||
+            (echo.state == EchoState::Running && !world.slots[echo.actor.index].entity.enabled) ||
+            (echo.state == EchoState::Stopped && world.slots[echo.actor.index].entity.enabled) ||
             echo.replayTick > world.tick ||
             echo.spawnCell.x < 0 || echo.spawnCell.y < 0 ||
             static_cast<std::uint32_t>(echo.spawnCell.x) >= world.width ||

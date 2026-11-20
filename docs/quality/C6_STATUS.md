@@ -9,10 +9,10 @@
 - Procedural tile/actor/mechanism visuals and pixel UI.
 - Procedural ambient/sound feedback and volume setting.
 - Headless campaign tests cover the three LevelData definitions, solution paths for levels 2 and 3, Echo pressure-plate hold, and TLES save/restore.
-- Android Gradle project, SDLActivity source-fetch script, arm64 Release APK workflow, and touch controls.
+- Android Gradle project, SDLActivity source-fetch script, arm64 Release APK workflow, touch controls and background-pause behavior.\n- Four-Echo gameplay tick benchmark and CI artifact reporting.
 
 ## Validation not yet proven
-No local build is available through this GitHub connector session. CI must compile/test the branch before any of these code changes can be called verified. Android APK workflow result, emulator/device launch, Windows clean-machine packaging, human playtesting, performance profiling, controller/remapping, and authored audio remain unverified or out of scope.
+A previous integration commit was validated by 9/9 desktop CI jobs, 5/5 quality jobs and a successful Android arm64 APK workflow. The Windows package and APK were downloaded and structurally inspected. The latest input-buffering and gameplay-benchmark commits are undergoing a fresh validation run. Android emulator/device launch, Windows clean-machine installation, human playtesting, rendered-frame profiling, controller/remapping and authored soundtrack remain unverified or out of scope.
 
 ## Release readiness
-This is a first integrated playable desktop build, not a store-ready release. The three campaign puzzles need human playtesting and a release packaging/installation test.
+This is a playable integrated build, not a store-ready release. Desktop and Android packages have been produced, but physical playtesting, input edge cases, rendered performance and clean-machine installation remain to be verified.

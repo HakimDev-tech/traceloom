@@ -103,3 +103,24 @@ Remaining: Android build/emulator and hardware validation, Windows packaging on 
 - These measurements indicate the deterministic simulation and four-Echo gameplay workload are comfortably faster than real-time tick requirements in this sandbox, but do not establish renderer/frame performance or target-device performance.
 - The fuzz targets remain unexecuted here: Clang/libFuzzer is not installed, and the binary corpus files could not be transferred through the connector. This limitation is explicit; no fuzz coverage is claimed.
 - Repeated a real executable startup/loop/shutdown smoke using SDL's dummy video/audio drivers and a controlled SDL quit event: game process returned **exit code 0**. This verifies initialization and clean controlled shutdown in this sandbox only; it is not UI navigation or human gameplay validation.
+
+## Final hardening verification — 20 Nov 2026 (remote Linux sandbox)
+
+This continuation reran validation against the branch's code snapshot. The latest branch commit at the time, `ce84d4f`, changes only this status document; the sandbox's `tests/unit/AtomicFileTests.cpp` Git blob fingerprint exactly matches the current branch blob SHA `be94dee5288ccb4388c1664789a6c18a683836fe`.
+
+- Desktop application build: `cmake --build build/gcc14-game --parallel 2` — exit code 0 using the GCC 14.2.1-configured build tree.
+- Desktop CTest: 131 registered tests; **130 passed, 1 skipped, 0 failed**. The only skip is the filesystem permission-enforcement probe described above.
+- ASan + UBSan build and CTest: build exit code 0; **130 passed, 1 skipped, 0 failed** across 131 registered tests; no sanitizer diagnostics.
+- GCC static analyzer: configured the headless build with `/usr/bin/gcc14-g++` and `-fanalyzer`; build succeeded and emitted **0 analyzer warnings/errors**. The analyzer build covered the headless engine/tests, not the SDL frontend.
+- Headless CTest after the analyzer build: **129 passed, 1 skipped, 0 failed** across 130 registered headless tests.
+- Controlled desktop startup/shutdown: three normal executable runs with SDL dummy video/audio drivers and a controlled SDL quit event each exited **0**. Two ASan/UBSan executable runs under the same controlled shutdown setup also exited **0**, with leak detection and halt-on-error enabled. These are lifecycle smoke tests, not menu-navigation or human-playthrough tests.
+- Release benchmarks reproduced in this sandbox:
+  - Gameplay: campaign level 3, 4 Echoes, 5,000 replay commands per Echo, 100,000 ticks — **0.916349 s**, **109,129 ticks/s**, **9.16349 μs/tick**.
+  - Simulation microbenchmark: five repetitions of 100,000 ticks — mean **0.003811 s**, **26,241,738 ticks/s**.
+  - These are logic/gameplay benchmarks, not renderer FPS or target-device measurements.
+- Compiler warning review of the recorded full application build log: **74 warnings** (73 int-to-float conversion warnings and one SDL old-style cast warning). They are not analyzer findings; they remain a cleanup item and are not silently suppressed.
+- Tool/platform availability in this sandbox: GCC 14.2.1, CMake 3.31.6 and Ninja available; Clang/libFuzzer, Java/Gradle/Android SDK/ADB and Valgrind are not installed. No Windows runner or physical Android device is available here. No fuzzing or Windows/Android build is claimed.
+- Current-head GitHub Actions runs: Build and test #231 (`44801136292`), Android #127 (`44801136310`), Quality follow-up #160 (`44801136163`). All jobs concluded failure with `steps: null` and `logs_url: null`; no command-level failure or runner diagnosis is exposed. This remains an unresolved CI orchestration/logging blocker, not evidence of a source compile failure.
+- No additional source defect was reproducibly confirmed during this pass; therefore no gameplay or persistence code was changed and no new tests were invented. The pass adds reproducible build, sanitizer, analyzer, lifecycle-smoke and benchmark evidence only.
+
+Remaining release gates: recover usable GitHub Actions job diagnostics; validate Windows packaging on the current branch; build and smoke-test Android on an SDK/AVD runner and physical hardware; run Clang/libFuzzer with the real corpus; conduct human gameplay/softlock and balance testing; reduce the 74 application compiler warnings without weakening warning policy.

@@ -4,7 +4,7 @@
 traceloom_content is a static library that exposes three immutable campaign LevelDefinitions. Each contains validated TLE LevelData, player start, goal, objective and hint. ValidateLevel and InitializeLevel remain the engine's authority.
 
 ## Input
-Keyboard key-down events enqueue a Move or Interact command for the next World tick. Movement is edge-triggered to avoid key-repeat flooding. WASD and arrows are supported; E/F/Space interact. The frontend does not change Entity positions directly.
+Keyboard key-down events enqueue a Move or Interact command for the next World tick. Movement is edge-triggered to avoid key-repeat flooding. WASD and arrows are supported; E/F/Space interact. Android touch taps enqueue the same logical commands through directional, interact, record and pause zones. The frontend does not change Entity positions directly.
 
 ## Rehearsal and Echo tracks
 Press R to create a fresh world and start GameplayRecorder with initial simulation tick zero. Commands accepted into the World queue are also recorded. Press R again: the recorder finalizes at the current World tick, a non-empty tape is added to the staged track list, the world is reinitialized from LevelData, and all tapes spawn at their saved start cells. The World returns to tick zero.
@@ -22,7 +22,7 @@ Starting another track repeats the rehearsal from a clean world without spawning
 The renderer reads positions and active/open flags from the World. A high-contrast palette option is available.
 
 ## Save/load
-SaveGame serializes SaveData{WorldSnapshot, EchoSnapshot[]} through TLES. Load restores the World and EchoSystem transactionally, then resolves the live Player EntityId and staged tape list. Profile progression is stored separately.
+SaveGame serializes SaveData{WorldSnapshot, EchoSnapshot[]} through TLES. Gameplay saves use a separate file per campaign level to avoid restoring a snapshot into the wrong LevelData. Load restores the World and EchoSystem transactionally, then resolves the live Player EntityId and staged tape list. Profile progression is stored separately.
 
 ## Automated gameplay evidence
-tests/game/LevelCatalogTests.cpp validates all campaign definitions and tests the first Echo/plate/door puzzle across replay completion and an additional World tick. Full pathfinding, softlock analysis and human playtests are still required.
+tests/game/LevelCatalogTests.cpp validates all campaign definitions and full deterministic solutions for Dual Signal and Convergence; First Thread is tested through Echo plate hold, save/restore, and a complete live-player route to the goal. The Android workflow also attempts an emulator touch playthrough with a completion log marker. Full softlock analysis and human playtests are still required.

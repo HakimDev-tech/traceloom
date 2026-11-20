@@ -57,8 +57,13 @@ This omits SDL3 and the graphical executable, but now includes the SDL-free camp
 - F11: fullscreen
 - Menus: arrows/W/S and Enter/Space; mouse buttons supported where drawn
 
-## Android status
-No Android Gradle project, SDL Java activity wrapper, APK export or device/emulator validation exists in this C6 branch. SDL3 native code is not by itself a distributable Android app. Android work is explicitly pending and must not be reported as complete.
+## Android arm64 APK
+The repository now includes a Gradle project and a reproducible script. The script installs SDK packages, fetches SDL Java activity sources at the same immutable SDL commit as CMake, downloads pinned Gradle 8.9, and builds a Release APK:
+```sh
+export ANDROID_HOME="$HOME/Android/Sdk" # or your SDK path
+android-project/scripts/build-android.sh
+```
+APK output: android-project/app/build/outputs/apk/release/. The Android workflow uploads the arm64 APK artifact when the build succeeds. This is build/package validation only: no emulator/device launch or touch playtest is claimed yet.
 
 ## Troubleshooting
 - CMake too old: minimum 3.25.

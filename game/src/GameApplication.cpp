@@ -220,6 +220,7 @@ public:
         audio_.Initialize();audio_.SetVolume(profile_.Data().volume);
         if(profile_.Data().fullscreen)(void)SDL_SetWindowFullscreen(window_,true);
         LoadLevel(profile_.Data().lastLevel,false);
+        screen_=Screen::Main;
         Uint64 previous=SDL_GetTicks();std::uint32_t accumulator=0;
         while(running_){
             SDL_Event event{};

@@ -19,7 +19,7 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M32,34h22v16h20v18h-26v-12h-16" />
-    <path android:fillColor="#F2C46B" android:pathData="M22,18a6,6 0,1 0,0 12a6,6 0,1 0,0 -12" />
-    <path android:fillColor="#42D4E5" android:pathData="M86,72a6,6 0,1 0,0 12a6,6 0,1 0,0 -12" />
-    <path android:fillColor="#EAF2F8" android:pathData="M54,45a5,5 0,1 0,0 10a5,5 0,1 0,0 -10" />
+    <path android:fillColor="#F2C46B" android:pathData="M22,18l6,3v6l-6,3l-6,-3v-6z" />
+    <path android:fillColor="#42D4E5" android:pathData="M86,72l6,3v6l-6,3l-6,-3v-6z" />
+    <path android:fillColor="#EAF2F8" android:pathData="M54,45l5,5l-5,5l-5,-5z" />
 </vector>

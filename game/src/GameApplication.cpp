@@ -448,7 +448,8 @@ private:
         Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent);
         Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText);
         Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+18),174,2,kGold);
-        Text(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(width-panelX-42));\n        Text(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(width-panelX-42));
+        Text(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(width-panelX-42));
+        Text(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(width-panelX-42));
         Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
         Text(renderer_,recording_?"REC ●":"REC OFF",static_cast<float>(panelX+18),290,2,recording_?kDanger:kMuted);
         Text(renderer_,"R  RECORD / FINISH TRACK",static_cast<float>(panelX+18),330,1,kText);

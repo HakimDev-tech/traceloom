@@ -92,3 +92,13 @@ The previous statements that a full repository build/CTest could not be run are 
 - Latest GitHub Actions runs on the current branch still report failure before usable job steps/logs: Build/Test #228, Android #124, Quality Follow-up #157. Job steps remain unavailable and log downloads return `BlobNotFound`; the runner-side cause is not confirmed. No CI checks were weakened.
 
 Remaining: Android build/emulator and hardware validation, Windows packaging on the current head, human playtesting, fuzz-corpus validation, and investigation of GitHub Actions runner/log provisioning.
+
+
+## Follow-up execution and performance measurements — 20 Nov 2026
+- Repeated the full desktop CTest suite in the remote sandbox: **130 passed, 1 skipped, 0 failed** (131 registered). The skip remains the filesystem-permission probe described above.
+- Repeated the complete ASan + UBSan CTest suite after correcting the sandbox dynamic-library lookup (libasan.so.8/libubsan.so.1 were present in the GCC 14 library directory but not in the default loader path): **130 passed, 1 skipped, 0 failed**; no sanitizer findings.
+- Built the Release benchmark targets using GCC 14.2.1 and ran them on the 2-vCPU/4-GiB Amazon Linux sandbox (not the CI runner; measurements are environment-specific):
+  - Gameplay: campaign level 3, 4 Echoes, 5,000 replay commands per Echo, 100,000 ticks — **0.925711 s**, **108,025 ticks/s**, **9.257 μs/tick**.
+  - Simulation microbenchmark: five repetitions of 100,000 ticks — mean **0.003890 s**, **25,709,357 ticks/s**.
+- These measurements indicate the deterministic simulation and four-Echo gameplay workload are comfortably faster than real-time tick requirements in this sandbox, but do not establish renderer/frame performance or target-device performance.
+- The fuzz targets remain unexecuted here: Clang/libFuzzer is not installed, and the binary corpus files could not be transferred through the connector. This limitation is explicit; no fuzz coverage is claimed.

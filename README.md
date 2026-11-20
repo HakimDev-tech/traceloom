@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** Chantiers 1–5 establish the C++20 foundation, deterministic simulation, Recording & Replay, reusable Game Systems and a validated quality/hardening baseline. TRACELOOM is still an engine/game prototype—not a production-ready game. Remaining work includes typed gameplay recording, production rendering/UI, final puzzle content, platform input testing, long fuzzing and performance baselines.
+> **Development status:** C1–C5 engine foundation and quality baseline are integrated. C6 introduces the SDL3 playable desktop frontend, campaign levels, recording/Echo rehearsal loop, menus, progression and TLES save/load. This branch is undergoing CI validation; Android export, human playtests, clean-machine packaging and release polish remain open.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
@@ -20,7 +20,7 @@ engine/
   gameplay/    world, entities, collision, mechanisms, levels, Echo, save/load
   input/       SDL-independent physical/logical mapping
   platform/    SDL application and keyboard adapter
-game/          application composition
+game/          campaign content and SDL game frontend
 tests/         headless GoogleTest
 docs/          architecture, engine formats, ADRs
 ```
@@ -47,7 +47,7 @@ ctest --preset core-tests
 ```
 Headless preset builds/tests core, simulation, recording, gameplay, input and save/load.
 
-## Chantier 4 systems
+## C6 — integrated game\n- Main menu, level select, options, credits, gameplay HUD, pause, victory flow\n- Three handcrafted TLE LevelData puzzles with progression and unlocks\n- Rehearsal recording, staged tracks (up to four), concurrent Echo playback\n- Completed Echoes remain stationary and can hold pressure plates\n- Procedural original tile/actor/mechanism graphics, pixel UI and synthesized ambient/SFX\n- Profile plus TLES gameplay save/load\n- See docs/gameplay/GDD_C6.md and docs/architecture/INTEGRATION_C6.md\n\n## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries
 - switch, door, pressure plate, trigger
@@ -57,14 +57,14 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - GameplayRecorder converts player logical commands into action tapes; Echo actor uses existing Replay and can move/interact
 - TLES v1 save/load with CRC, bounded parser and Echo tape persistence
 
-Echo recordings currently encode five action identifiers in TLER v1 ValueDelta payloads; this is an explicitly documented compatibility bridge, not the future typed gameplay command schema. The demo app schedules keyboard input into a logical World tick but still renders only the foundation rectangle.
+Echo recordings currently encode five action identifiers in TLER v1 ValueDelta payloads; this is an explicitly documented compatibility bridge, not the future typed gameplay command schema. The integrated frontend renders the World, campaign mechanisms and Echo actors; see C6 docs for scope and validation limits.
 
 ## CI & Quality
 The Chantier 5 PR validation passed all nine jobs: Windows/MSVC and Ubuntu/GCC Debug/Release, 119 headless tests, Clang ASan/UBSan, GCC `-fanalyzer`, engine coverage and 1,500-run TLER/TLES libFuzzer smoke campaigns. Coverage was 91.0% lines, 94.3% functions and 59.2% branches (engine modules, excluding SDL platform code). The GCC analyzer has known libstdc++ allocator warning noise; see the quality report.
 
 Quality docs: `docs/quality/QUALITY_STRATEGY.md`, `TESTING_GUIDE.md`, `VALIDATION_MATRIX.md`, `SECURITY_AUDIT.md`, `FUZZING_GUIDE.md`, `PERFORMANCE.md`, and `docs/architecture/ARCHITECTURE_REVIEW.md`.
 
-## Docs
+## Run the game\nBuild with a game-enabled preset, then run the traceloom_game executable. Controls: WASD/arrows move, E/F/Space interact, R records/finalizes an Echo track, Esc/P pauses, X restarts, F11 fullscreen. See docs/engine/GAMEPLAY_C6.md.\n\n## Docs
 `docs/engine/BUILDING.md`, `CONVENTIONS.md`, `SIMULATION.md`, `RECORDING_REPLAY.md`, `GAMEPLAY_SYSTEMS.md`, `SAVE_FORMAT.md`, `docs/architecture/FOUNDATION.md`, and `docs/decisions/`.
 
 ## License

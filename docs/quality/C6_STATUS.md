@@ -124,3 +124,12 @@ This continuation reran validation against the branch's code snapshot. The lates
 - No additional source defect was reproducibly confirmed during this pass; therefore no gameplay or persistence code was changed and no new tests were invented. The pass adds reproducible build, sanitizer, analyzer, lifecycle-smoke and benchmark evidence only.
 
 Remaining release gates: recover usable GitHub Actions job diagnostics; validate Windows packaging on the current branch; build and smoke-test Android on an SDK/AVD runner and physical hardware; run Clang/libFuzzer with the real corpus; conduct human gameplay/softlock and balance testing; reduce the 74 application compiler warnings without weakening warning policy.
+
+## Clean rebuild confirmation — 20 Nov 2026
+
+- Created a fresh build directory `build/gcc14-clean` and configured it from the repository source using GCC 14.2.1, CMake 3.31.6 and Ninja. SDL3 and GoogleTest were supplied from the already-fetched, pinned dependency source trees; no network fetch was required.
+- Configuration required `-DSDL_X11_XSCRNSAVER=OFF` because the optional XScreenSaver development package is absent in this sandbox. No TRACELOOM test, sanitizer or compiler-quality check was disabled.
+- Full clean Debug build of the SDL3 desktop application and test targets: **success**.
+- Clean-build CTest: **131 registered, 130 passed, 1 environment-specific skip, 0 failed**. The SDL platform smoke and canonical recording fixture both passed.
+- Freshly built executable controlled startup/quit smoke: **2/2 exit code 0** using SDL dummy video/audio drivers and the test-only controlled quit injector.
+- This clean build removes the concern that the earlier successful build result came only from stale object files. It remains Linux-only and does not replace Windows or Android validation.

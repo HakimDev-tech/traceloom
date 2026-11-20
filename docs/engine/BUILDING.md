@@ -53,17 +53,17 @@ This omits SDL3 and the graphical executable, but now includes the SDL-free camp
 - E, F, or Space: interact
 - R: record/finalize a track
 - Esc or P: pause
-- X: restart
+- X: request restart confirmation
 - F11: fullscreen
 - Menus: arrows/W/S and Enter/Space; mouse buttons supported where drawn
 
 ## Android arm64 APK
-The repository now includes a Gradle project and a reproducible script. The script installs SDK packages, fetches SDL Java activity sources at the same immutable SDL commit as CMake, downloads pinned Gradle 8.9, and builds a Release APK:
+The repository now includes a Gradle project and a reproducible script. The script installs pinned SDK/NDK/CMake packages, fetches SDL Java activity sources at the same immutable SDL commit as CMake, downloads pinned Gradle 8.9 and verifies its official SHA-256 (`d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab`), then builds a Release APK:
 ```sh
 export ANDROID_HOME="$HOME/Android/Sdk" # or your SDK path
 android-project/scripts/build-android.sh
 ```
-APK output: android-project/app/build/outputs/apk/release/. The Android workflow uploads the arm64 APK artifact when the build succeeds. This is build/package validation only: no emulator/device launch or touch playtest is claimed yet.
+APK output: android-project/app/build/outputs/apk/release/. CI also builds an x86_64 debug APK, boots an Android 35 emulator, launches the app, taps through Level Select, records an Echo, and attempts a First Thread solution. It checks the app completion log marker and uploads APK/screenshot/log evidence. This emulator smoke does not replace a physical-device playtest or production signing.
 
 ## Troubleshooting
 - CMake too old: minimum 3.25.

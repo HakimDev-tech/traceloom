@@ -585,10 +585,10 @@ private:
             const SDL_FRect tile{static_cast<float>(ox+e->position.x*cell),static_cast<float>(oy+e->position.y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
             if(e->mechanism==MechanismKind::Door){Fill(renderer_,tile,e->open?Color{30,95,80}:Color{122,54,63});Outline(renderer_,tile,e->open?kAccent:kDanger);Fill(renderer_,{tile.x+cell*0.28F,tile.y+3,tile.w*0.44F,tile.h-6},e->open?Color{60,150,125}:Color{170,75,82});Text(renderer_,e->open?"O":"X",tile.x+tile.w/2-5,tile.y+tile.h/2-7,2,kText);}
             else if(e->mechanism==MechanismKind::Switch){Fill(renderer_,tile,Color{65,61,49});Outline(renderer_,tile,kGold);Fill(renderer_,{tile.x+cell*0.2F,tile.y+cell*0.48F,tile.w*0.6F,tile.h*0.18F},e->active?kAccent:kGold);Fill(renderer_,{tile.x+cell*0.46F,tile.y+cell*0.2F,tile.w*0.13F,tile.h*0.5F},Color{225,217,187});}
-            else if(e->mechanism==MechanismKind::PressurePlate){Fill(renderer_,tile,Color{38,62,76});Outline(renderer_,tile,e->active?kAccent:kEcho);Fill(renderer_,{tile.x+cell*0.18F,tile.y+cell*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{67,106,127});}
+            else if(e->mechanism==MechanismKind::PressurePlate){Fill(renderer_,tile,Color{38,62,76});Outline(renderer_,tile,e->active?kAccent:kEcho);Fill(renderer_,{tile.x+cell*0.18F,tile.y+cell*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{67,106,127});if(e->active){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cell*0.05F,tile.y+cell*0.05F,tile.w-cell*0.1F,tile.h-cell*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
             else if(e->mechanism==MechanismKind::Trigger){Fill(renderer_,tile,Color{46,60,64});Outline(renderer_,tile,kGold);Fill(renderer_,{tile.x+cell*0.28F,tile.y+cell*0.28F,tile.w*0.44F,tile.h*0.44F},Color{94,125,95});Outline(renderer_,{tile.x+cell*0.34F,tile.y+cell*0.34F,tile.w*0.32F,tile.h*0.32F},kGold);}
             if(e->actor==ActorKind::Player){Fill(renderer_,{tile.x+cell*0.24F,tile.y+cell*0.22F,tile.w*0.52F,tile.h*0.58F},kGold);Outline(renderer_,{tile.x+cell*0.2F,tile.y+cell*0.18F,tile.w*0.6F,tile.h*0.66F},Color{255,227,165});Fill(renderer_,{tile.x+cell*0.33F,tile.y+cell*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);Fill(renderer_,{tile.x+cell*0.55F,tile.y+cell*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);}
-            else if(e->actor==ActorKind::Echo){Fill(renderer_,{tile.x+cell*0.2F,tile.y+cell*0.2F,tile.w*0.6F,tile.h*0.6F},Color{38,126,160});Outline(renderer_,{tile.x+cell*0.14F,tile.y+cell*0.14F,tile.w*0.72F,tile.h*0.72F},kEcho);Fill(renderer_,{tile.x+cell*0.34F,tile.y+cell*0.34F,tile.w*0.32F,tile.h*0.32F},Color{130,231,255});}
+            else if(e->actor==ActorKind::Echo){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.008F);const auto alpha=static_cast<std::uint8_t>(100.0F+130.0F*pulse);Fill(renderer_,{tile.x+cell*0.2F,tile.y+cell*0.2F,tile.w*0.6F,tile.h*0.6F},Color{38,126,160});Outline(renderer_,{tile.x+cell*0.1F,tile.y+cell*0.1F,tile.w*0.8F,tile.h*0.8F},Color{kEcho.r,kEcho.g,kEcho.b,alpha});Fill(renderer_,{tile.x+cell*0.34F,tile.y+cell*0.34F,tile.w*0.32F,tile.h*0.32F},Color{130,231,255});}
         }
         Outline(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{54,81,102});
         const int panelX=ox+cell*static_cast<int>(level.data.width)+36;
@@ -603,7 +603,7 @@ private:
             WrappedText(renderer_,level.objective,static_cast<float>(panelX+12),138,1,kText,panelTextWidth,2);
             WrappedText(renderer_,level.hint,static_cast<float>(panelX+12),154,1,kMuted,panelTextWidth,2);
             Text(renderer_,"TRACKS "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+12),174,1,kEcho);
-            Text(renderer_,recording_?"REC ●":"REC OFF",static_cast<float>(panelX+12),190,1,recording_?kDanger:kMuted);
+            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+12),190,1,recording_&&recordBlink?kDanger:kMuted);
             Text(renderer_,"ECHOES",static_cast<float>(panelX+12),208,1,kEcho);
             int row=224;
             for(const auto&track:echoes_.Snapshot()){
@@ -620,7 +620,7 @@ private:
             WrappedText(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(panelW-42),2);
             WrappedText(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(panelW-42),2);
             Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
-            Text(renderer_,recording_?"REC ●":"REC OFF",static_cast<float>(panelX+18),290,2,recording_?kDanger:kMuted);
+            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+18),290,2,recording_&&recordBlink?kDanger:kMuted);
             Text(renderer_,"R  RECORD / FINISH TRACK",static_cast<float>(panelX+18),330,1,kText);
             Text(renderer_,"E / SPACE  INTERACT",static_cast<float>(panelX+18),352,1,kText);
             Text(renderer_,"WASD / ARROWS  MOVE",static_cast<float>(panelX+18),374,1,kText);

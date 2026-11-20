@@ -76,7 +76,7 @@ Echo recordings currently encode five action identifiers in TLER v1 ValueDelta p
 - Benchmarks: 34.1M simulation ticks/s (microbenchmark mean) and 117.5k ticks/s in the 4-Echo gameplay benchmark on CI runners.
 - SBOM/OSV: zero findings for packages enumerated by the generated SBOM (Android toolchain inventory is incomplete).
 - Windows package artifact and packaged launch smoke passed. Android compile initially exposed a missing SDL header; fixed in current branch, but latest Actions attempts failed before logs/steps were available.
-- C1–C5 baseline: 119 tests and quality gates. C6 adds eight tests, bringing the headless count to 127.
+- C1–C5 baseline: 119 tests and quality gates. C6 initially added eight tests (127 total); the current branch adds three touch-layout regression tests (130 test cases defined). Latest-head execution is pending CI recovery.
 
 Quality docs: `docs/quality/QUALITY_STRATEGY.md`, `TESTING_GUIDE.md`, `VALIDATION_MATRIX.md`, `SECURITY_AUDIT.md`, `FUZZING_GUIDE.md`, `PERFORMANCE.md`, and `docs/architecture/ARCHITECTURE_REVIEW.md`.
 

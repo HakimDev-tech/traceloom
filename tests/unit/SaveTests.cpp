@@ -126,5 +126,42 @@ TEST(SaveFile, SaveLoadAndRestoreEchoes) {
     EXPECT_EQ(world.Snapshot(), loaded.world); EXPECT_EQ(echoes.Snapshot(), loaded.echoes);
     std::error_code ec; std::filesystem::remove(path, ec);
 }
+
+TEST(SaveRestore, InvalidSnapshotDoesNotPartiallyReplaceExistingState) {
+    World existingWorld{7, 5};
+    EntityDescriptor player{};
+    player.position = {4, 2};
+    player.actor = ActorKind::Player;
+    player.collider = {true, true, false, 1, 0xffffffffU};
+    ASSERT_TRUE(existingWorld.Spawn(player).id.IsValid());
+
+    EchoSystem existingEchoes;
+    ASSERT_TRUE(existingEchoes.Spawn(existingWorld, Tape(), {1, 1}).Succeeded());
+    const auto originalWorld = existingWorld.Snapshot();
+    const auto originalEchoes = existingEchoes.Snapshot();
+
+    auto invalid = MakeData();
+    ASSERT_FALSE(invalid.world.slots.empty());
+    invalid.world.slots[0].generation = 0;
+
+    EXPECT_EQ(RestoreSave(existingWorld, existingEchoes, invalid), SaveError::InvalidSnapshot);
+    EXPECT_EQ(existingWorld.Snapshot(), originalWorld);
+    EXPECT_EQ(existingEchoes.Snapshot(), originalEchoes);
+}
+
+TEST(SaveRestore, RepeatedRestoreIsIdempotent) {
+    const auto data = MakeData();
+    World world{2, 2};
+    EchoSystem echoes;
+
+    ASSERT_EQ(RestoreSave(world, echoes, data), SaveError::None);
+    const auto firstWorld = world.Snapshot();
+    const auto firstEchoes = echoes.Snapshot();
+
+    ASSERT_EQ(RestoreSave(world, echoes, data), SaveError::None);
+    EXPECT_EQ(world.Snapshot(), firstWorld);
+    EXPECT_EQ(echoes.Snapshot(), firstEchoes);
+}
+
 } // namespace
 } // namespace tle::gameplay

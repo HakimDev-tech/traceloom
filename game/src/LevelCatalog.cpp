@@ -66,7 +66,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({goal, {}});
             result.push_back(MakeLevel(1, "FIRST THREAD", width, 11, {2, 2}, {14, 8},
                 "Record an Echo on the pressure plate. Cross the gate while it stays held.",
-                "Record: move EAST x3, SOUTH x1. Stop on the plate, then replay.",
+                "Record: move EAST x3, SOUTH x1. Wait for the Echo to hold the plate, then cross.",
                 Divider(width, 5, gates), std::move(p)));
         }
         {
@@ -85,7 +85,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({15, 9}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(2, "DUAL SIGNAL", width, 12, {2, 2}, {15, 9},
                 "Hold the first gate with an Echo, then switch on the second gate.",
-                "The Echo must remain on the plate. Interact with the switch before crossing.",
+                "Wait for the Echo to hold the plate. Then toggle the switch before crossing.",
                 Divider(width, 6, gates), std::move(p)));
         }
         {
@@ -102,7 +102,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({17, 9}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(3, "CONVERGENCE", width, 12, {2, 2}, {17, 9},
                 "Keep the Echo's gate open and activate the second gate. Reach the far exit.",
-                "Record the Echo to the plate. Your switch interaction is a separate live action.",
+                "Wait for the Echo on the plate. Toggle the second gate, then route through its opening.",
                 Divider(width, 5, gates), std::move(p)));
         }
         return result;

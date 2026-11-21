@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** C1–C6 form the integrated playable baseline. C7 is in progress on `feature/chantier-7-campaign-expansion`: the runtime catalog has six chapters, Chapters 4–6 are authored, campaign profile/level-select capacity was expanded, and deterministic solution tests were added. C7 changes are not build/test-verified; current hosted CI runs fail before exposing job steps/logs. Android and physical-device release validation remain incomplete.
+> **Development status:** C1–C5 are merged into `main`. C6 (PR #7) is open as a Draft and has a detailed Linux sandbox validation report in its PR description; hosted Actions currently fail before starting runner steps. C7–C16 are stacked Draft PRs with campaign/features implemented and route/source reviews, but **their builds and tests have not been executed**. C17 audits the integration chain and corrects CI branch triggers. Android runtime/physical-device and human playtesting remain release gates.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
@@ -128,12 +128,11 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 Echo recordings currently encode five action identifiers in TLER v1 ValueDelta payloads; this is an explicitly documented compatibility bridge, not the future typed gameplay command schema.
 
 ## CI & Quality
-- C6 desktop Build/Test workflow: **9/9 jobs passed** on commit `5f929f0`; headless **127/127** tests.
-- Quality follow-up: **6/6 passed** on `5f929f0`; canonical Linux/Windows bytes matched.
-- Benchmarks: 34.1M simulation ticks/s (microbenchmark mean) and 117.5k ticks/s in the 4-Echo gameplay benchmark on CI runners.
-- SBOM/OSV: zero findings for packages enumerated by the generated SBOM (Android toolchain inventory is incomplete).
-- Windows package artifact and packaged launch smoke passed. Android compile initially exposed a missing SDL header; fixed in current branch, but latest Actions attempts failed before logs/steps were available.
-- C1–C5 baseline: 119 tests and quality gates. C6 initially added eight tests (127 total); the current branch adds three touch-layout regression tests (130 test cases defined). Latest-head execution is pending CI recovery.
+- **C1–C5 baseline:** 119 tests and quality gates were passed on the merged baseline.
+- **C6 (#7):** PR description reports a Linux sandbox Debug/Release build, 133 passing tests + 1 environment skip, ASan/UBSan, GCC analyzer, fuzz smoke and Android APK builds. Android runtime/physical-device checks remain unverified. Hosted Actions on current C6 head failed before runner steps.
+- **C7–C16 (#8–#18):** deterministic solution tests and source/route reviews were added, but these branches have no verified build/test execution yet.
+- **C17:** found that CI's PR trigger only targeted `main`, so stacked PRs targeting feature branches were not eligible for the configured workflows. Trigger configuration is being corrected; see `docs/quality/STACKED_PR_AUDIT.md`.
+- No current campaign-head green CI result is claimed.
 
 Quality docs: `docs/quality/QUALITY_STRATEGY.md`, `TESTING_GUIDE.md`, `VALIDATION_MATRIX.md`, `SECURITY_AUDIT.md`, `FUZZING_GUIDE.md`, `PERFORMANCE.md`, and `docs/architecture/ARCHITECTURE_REVIEW.md`.
 
@@ -167,3 +166,12 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Chapter 10 adds sequential Echo coordination: an Echo switch opens the first gate, a second Echo holds a plate beyond it, and the player opens the final gate.
 - Added a deterministic campaign solution test and ten-level campaign assertion.
 - See `docs/gameplay/GDD_C16_CONTRAPASS.md` and `docs/quality/C16_STATUS.md`.
+
+
+## C17 — Integration audit
+
+- Audited the stacked PR chain (C6–C16) and integration order.
+- CI now triggers for pull requests to any base branch and feature branch pushes.
+- Corrected the repository status and recorded release/integration gates.
+- **Open blockers:** profile v1→v2 migration test coverage; full C7–C16 head build/test; campaign playtesting; Android runtime/signing.
+- See `docs/quality/STACKED_PR_AUDIT.md` and `docs/quality/C17_STATUS.md`.

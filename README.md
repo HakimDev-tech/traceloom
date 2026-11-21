@@ -190,5 +190,5 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 
 - Chapter 11 expands the campaign with a three-stage route: an Echo-held pressure plate, a second Echo-only relay beyond the first crossing, and a final player-operated switch.
 - Profile v2 already supports 16 chapter completion bits; this level requires no profile format change.
-- Added deterministic route coverage and raised campaign catalog validation to eleven levels. Build/test/runtime validation remains pending.
+- Added deterministic route coverage and raised campaign catalog validation to eleven levels. Chapter Select now uses consistent width/height-aware compact/expanded geometry and hitboxes for the expanded list. Build/test/runtime validation remains pending.
 - See `docs/gameplay/GDD_C19_PARALLAX.md` and `docs/quality/C19_STATUS.md`.

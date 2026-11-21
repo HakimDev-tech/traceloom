@@ -91,6 +91,14 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - Source-level only; no build or runtime validation.
 - See `docs/gameplay/GDD_C10_GAME_FEEL.md` and `docs/quality/C10_STATUS.md`.
 
+
+## C11 — UI/UX polish (implementation pending validation)
+
+- Chapter Select cards show explicit `CLEARED`, `AVAILABLE`, or `LOCKED` status, with objective copy constrained to avoid the status column.
+- Victory screen selection now highlights only the active action during keyboard/controller-style navigation.
+- No gameplay or persistence changes; source-only review, not compiled or runtime-verified.
+- See `docs/gameplay/GDD_C11_UI_UX.md` and `docs/quality/C11_STATUS.md`.
+
 ## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries

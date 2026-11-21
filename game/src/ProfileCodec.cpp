@@ -1,5 +1,6 @@
 #include "traceloom/ProfileCodec.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -37,7 +38,7 @@ bool Valid(const Profile& p,std::uint8_t maxUnlocked,std::uint8_t maxLast) noexc
 }
 } // namespace
 
-CodecError Encode(const Profile& profile,std::vector<std::uint8_t>& output) noexcept {
+CodecError Encode(const Profile& profile,std::vector<std::uint8_t>& output) {
     if(!Valid(profile,16,15))return CodecError::InvalidProfile;
     std::vector<std::uint8_t> bytes;
     bytes.reserve(kV2Size);
@@ -55,7 +56,7 @@ CodecError Encode(const Profile& profile,std::vector<std::uint8_t>& output) noex
     return CodecError::None;
 }
 
-CodecError Decode(std::span<const std::uint8_t> bytes,Profile& output) noexcept {
+CodecError Decode(std::span<const std::uint8_t> bytes,Profile& output) {
     if(bytes.size()!=kV1Size&&bytes.size()!=kV2Size)return CodecError::Truncated;
     if(!std::equal(kMagic.begin(),kMagic.end(),bytes.begin()))return CodecError::InvalidFile;
     const auto version=bytes[4];

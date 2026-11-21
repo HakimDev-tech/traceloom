@@ -680,7 +680,7 @@ private:
             else if(entity->mechanism==MechanismKind::Door){++totalDoors;if(entity->open)++openDoors;}
             else if(entity->mechanism==MechanismKind::Switch){++totalSwitches;if(entity->active)++activeSwitches;}
         }
-        const std::string mechanismStatus="PLT "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  ECHO "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  DR "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  SW "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
+        const std::string mechanismStatus="PLT "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  EPL "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  DR "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  SW "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(compactGame){
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+12),82,1,kAccent);
             Text(renderer_,level.data.name,static_cast<float>(panelX+12),100,1,kText);

@@ -184,3 +184,11 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - The application now delegates profile encode/decode to the codec; legacy profiles are migrated in memory and saved in v2 on the next save.
 - Test execution is pending CI recovery; no build/test pass is claimed.
 - See `docs/quality/C18_STATUS.md`.
+
+
+## C19 — PARALLAX (implementation pending validation)
+
+- Chapter 11 expands the campaign with a three-stage route: an Echo-held pressure plate, a second Echo-only relay beyond the first crossing, and a final player-operated switch.
+- Profile v2 already supports 16 chapter completion bits; this level requires no profile format change.
+- Added deterministic route coverage and raised campaign catalog validation to eleven levels. Build/test/runtime validation remains pending.
+- See `docs/gameplay/GDD_C19_PARALLAX.md` and `docs/quality/C19_STATUS.md`.

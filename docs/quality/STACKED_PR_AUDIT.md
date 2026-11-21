@@ -38,7 +38,7 @@ The top status claimed C7 was in progress, despite the repository branch carryin
 
 C15 changes profile serialization (15-byte v1 to 16-byte v2) and reads the legacy format inside SDL-bound `GameApplication.cpp`. Existing headless tests do not exercise that migration path. Source review indicates the conversion, bounds checks and CRC offsets, but that is insufficient for a release-critical persistence migration.
 
-**Required follow-up before integration:** extract the profile codec into a testable, SDL-independent unit and add fixtures for valid v1 migration, v2 round-trip, bad CRC, invalid bounds, truncated/extra bytes and preservation of default output on failure.
+**Remediation in C18:** extracted the codec into a testable, SDL-independent source/header and added fixtures for v1 migration, v2 round-trip and 16-bit masks, CRC failure, malformed lengths, invalid flags/bounds and unchanged output on failure. Tests are authored but not executed yet; validation remains pending CI.
 
 ### F-04 — Campaign branch has no verified full-head build/test evidence (HIGH)
 
@@ -62,7 +62,7 @@ Route tests can prove the intended deterministic command sequences, but not teac
 ## Recommended integration order (no merges performed)
 
 1. Recover/understand hosted CI runner failures.
-2. Test the profile codec migration (F-03) and resolve any defects.
+2. Run C18 profile codec tests and fix any failures (F-03 remediation is implemented but not yet execution-verified).
 3. Integrate PR #7 (C6) to `main` only after owner review and validation.
 4. Integrate PRs #8 → #9 → #10 → #11 → #12 → #13 → #14 → #16 → #17 → #18 in dependency order, validating each resulting head.
 5. Perform full campaign QA and release gates (F-04/F-05).

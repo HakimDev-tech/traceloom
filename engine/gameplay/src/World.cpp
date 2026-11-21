@@ -53,7 +53,7 @@ SpawnResult World::Spawn(const EntityDescriptor& descriptor) {
     if (descriptor.collider.enabled && (descriptor.collider.category == 0 || descriptor.collider.mask == 0))
         return {WorldError::InvalidCollider, {}};
     if (static_cast<std::uint8_t>(descriptor.actor) > static_cast<std::uint8_t>(ActorKind::Neutral) ||
-        static_cast<std::uint8_t>(descriptor.mechanism) > static_cast<std::uint8_t>(MechanismKind::Trigger) ||
+        static_cast<std::uint8_t>(descriptor.mechanism) > static_cast<std::uint8_t>(MechanismKind::EchoPlate) ||
         descriptor.interactionRange > kMaxWorldDimension)
         return {WorldError::InvalidMechanism, {}};
     if (descriptor.mechanism == MechanismKind::Door &&
@@ -194,7 +194,8 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
         for (const auto id : Entities()) {
             const auto* entity = Get(id);
             if (entity && entity->enabled && entity->mechanism != MechanismKind::None &&
-                entity->mechanism != MechanismKind::PressurePlate && InBounds(entity->position)) {
+                entity->mechanism != MechanismKind::PressurePlate &&
+                entity->mechanism != MechanismKind::EchoPlate && InBounds(entity->position)) {
                 const auto distance = ManhattanDistance(actor->position, entity->position);
                 if (distance <= actor->interactionRange) candidates.emplace_back(id, distance);
             }
@@ -208,7 +209,8 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
     }
     if (!target || !target->enabled || !InBounds(target->position) ||
         ManhattanDistance(actor->position, target->position) > actor->interactionRange ||
-        target->mechanism == MechanismKind::PressurePlate) return WorldError::InteractionRejected;
+        (target->mechanism == MechanismKind::PressurePlate ||
+         target->mechanism == MechanismKind::EchoPlate)) return WorldError::InteractionRejected;
     switch (target->mechanism) {
         case MechanismKind::Switch:
             target->active = !target->active;
@@ -219,7 +221,8 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
             const bool controlled = std::any_of(slots_.begin(), slots_.end(), [targetId](const Slot& source) {
                 return source.alive && source.entity.enabled && source.entity.linkedEntity == targetId &&
                     (source.entity.mechanism == MechanismKind::Switch ||
-                     source.entity.mechanism == MechanismKind::PressurePlate);
+                     source.entity.mechanism == MechanismKind::PressurePlate ||
+                     source.entity.mechanism == MechanismKind::EchoPlate);
             });
             if (controlled) return WorldError::InteractionRejected;
             target->open = !target->open;
@@ -252,8 +255,19 @@ bool World::IsActorAt(Cell cell) const noexcept {
 }
 void World::UpdateMechanisms() noexcept {
     for (auto& slot : slots_)
-        if (slot.alive && slot.entity.enabled && slot.entity.mechanism == MechanismKind::PressurePlate)
-            slot.entity.active = IsActorAt(slot.entity.position);
+        if (slot.alive && slot.entity.enabled &&
+            (slot.entity.mechanism == MechanismKind::PressurePlate ||
+             slot.entity.mechanism == MechanismKind::EchoPlate)) {
+            slot.entity.active = false;
+            for (const auto& actorSlot : slots_) {
+                if (!actorSlot.alive || !actorSlot.entity.enabled || actorSlot.entity.actor == ActorKind::None ||
+                    actorSlot.entity.position != slot.entity.position) continue;
+                if (slot.entity.mechanism == MechanismKind::PressurePlate || actorSlot.entity.actor == ActorKind::Echo) {
+                    slot.entity.active = true;
+                    break;
+                }
+            }
+        }
 
     // Multiple linked switches/plates are OR-combined. One inactive plate
     // cannot close a door while another linked source remains active.
@@ -266,7 +280,8 @@ void World::UpdateMechanisms() noexcept {
             if (!sourceSlot.alive || !sourceSlot.entity.enabled ||
                 sourceSlot.entity.linkedEntity != doorSlot.entity.id) continue;
             if (sourceSlot.entity.mechanism != MechanismKind::Switch &&
-                sourceSlot.entity.mechanism != MechanismKind::PressurePlate) continue;
+                sourceSlot.entity.mechanism != MechanismKind::PressurePlate &&
+                        entity.mechanism != MechanismKind::EchoPlate) continue;
             controlled = true;
             requestedOpen = requestedOpen || sourceSlot.entity.active;
         }
@@ -359,7 +374,7 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         if (saved.alive && (entity.id.index != i || entity.id.generation != saved.generation ||
             !candidate.InBounds(entity.position) || entity.interactionRange > kMaxWorldDimension ||
             static_cast<std::uint8_t>(entity.actor) > static_cast<std::uint8_t>(ActorKind::Neutral) ||
-            static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::Trigger) ||
+            static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::EchoPlate) ||
             (entity.collider.enabled && (entity.collider.category == 0 || entity.collider.mask == 0)) ||
             (entity.mechanism == MechanismKind::Door &&
              (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger))))
@@ -377,7 +392,8 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         if (!slot.alive || !slot.entity.linkedEntity.IsValid()) continue;
         const auto* linked = candidate.Get(slot.entity.linkedEntity);
         if (!linked || (slot.entity.mechanism != MechanismKind::Switch &&
-                        slot.entity.mechanism != MechanismKind::PressurePlate) ||
+                        slot.entity.mechanism != MechanismKind::PressurePlate &&
+                        entity.mechanism != MechanismKind::EchoPlate) ||
             linked->mechanism != MechanismKind::Door)
             return WorldError::InvalidSnapshot;
     }

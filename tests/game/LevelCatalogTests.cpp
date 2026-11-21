@@ -690,7 +690,7 @@ TEST(Campaign, LastThreadFinaleRequiresEchoSwitchRelayAndLiveSwitch) {
         const auto* entity = world.Get(id);
         if (entity->actor == ActorKind::Player) player = id;
         if (entity->mechanism == MechanismKind::Switch) {
-            if (entity->position == (Cell{4,3})) { echoSwitch = id; firstDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{5,3})) { echoSwitch = id; firstDoor = entity->linkedEntity; }
             if (entity->position == (Cell{16,10})) { liveSwitch = id; finalDoor = entity->linkedEntity; }
         }
         if (entity->mechanism == MechanismKind::EchoPlate) { echoPlate = id; secondDoor = entity->linkedEntity; }

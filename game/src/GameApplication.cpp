@@ -330,7 +330,7 @@ private:
     float musicPhase_{0.0F};
 };
 
-enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Options, Credits, Win, Confirm };
+enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Tutorial, Options, Credits, Win, Confirm };
 enum class ConfirmAction : std::uint8_t { None, RestartLevel, LoadSave, MainMenu };
 struct Track final { tle::recording::RecordingData tape{}; Cell spawn{}; };
 struct Pending final { CommandKind kind{CommandKind::Move}; Direction direction{Direction::North}; };
@@ -490,8 +490,14 @@ private:
         if(SDL_SetWindowFullscreen(window_,next)){profile_.Mutable().fullscreen=next;profile_.Save();}
     }
     void HandleKey(SDL_Keycode key) {
-        if(screen_==Screen::Main){MenuKey(key,5);return;}
+        if(screen_==Screen::Main){MenuKey(key,6);return;}
         if(screen_==Screen::Levels){MenuKey(key,static_cast<int>(content::Campaign().size())+1);return;}
+        if(screen_==Screen::Tutorial){
+            if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=Screen::Main;selected_=0;}
+            else if(key==SDLK_LEFT||key==SDLK_A) tutorialPage_=tutorialPage_>0?tutorialPage_-1:0;
+            else if(key==SDLK_RIGHT||key==SDLK_D||key==SDLK_RETURN||key==SDLK_SPACE){if(tutorialPage_+1<tutorialPages_.size())++tutorialPage_;else{screen_=Screen::Main;selected_=0;}}
+            return;
+        }
         if(screen_==Screen::Options){
             if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=previousScreen_;selected_=0;}
             else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+4)%5;
@@ -529,10 +535,16 @@ private:
         switch(screen_){
         case Screen::Main:
             if(action==0)LoadLevel(profile_.Data().lastLevel,true);
-            else if(action==1){screen_=Screen::Levels;selected_=0;}
-            else if(action==2){previousScreen_=Screen::Main;screen_=Screen::Options;selected_=0;}
-            else if(action==3)screen_=Screen::Credits;
-            else if(action==4)running_=false;
+            else if(action==1){screen_=Screen::Tutorial;tutorialPage_=0;selected_=0;}
+            else if(action==2){screen_=Screen::Levels;selected_=0;}
+            else if(action==3){previousScreen_=Screen::Main;screen_=Screen::Options;selected_=0;}
+            else if(action==4)screen_=Screen::Credits;
+            else if(action==5)running_=false;
+            break;
+        case Screen::Tutorial:
+            if(action==0&&tutorialPage_>0)--tutorialPage_;
+            else if(action==1){if(tutorialPage_+1<tutorialPages_.size())++tutorialPage_;else{screen_=Screen::Main;selected_=0;}}
+            else if(action==2){screen_=Screen::Main;selected_=0;}
             break;
         case Screen::Levels:
             if(action<static_cast<int>(content::Campaign().size())&&action<profile_.Data().unlocked)LoadLevel(static_cast<std::size_t>(action),false);
@@ -606,7 +618,14 @@ private:
         };
         if(screen_==Screen::Main){
             const int top=MainMenuTop(height),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);
-            for(int i=0;i<5;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+            for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+        }
+        if(screen_==Screen::Tutorial){
+            const int panelW=std::min(760,width-32),panelH=std::min(440,height-100),left=width/2-panelW/2,top=height/2-panelH/2;
+            const int buttonW=std::min(150,panelW/4),buttonH=38,buttonY=top+panelH-58;
+            if(inside(left+16,buttonY,left+16+buttonW,buttonY+buttonH))return 2;
+            if(inside(width/2-panelW/4-buttonW/2,buttonY,width/2-panelW/4+buttonW/2,buttonY+buttonH))return 0;
+            if(inside(width/2+panelW/4-buttonW/2,buttonY,width/2+panelW/4+buttonW/2,buttonY+buttonH))return 1;
         }
         if(screen_==Screen::Levels){
             const bool compact=CompactLevelList(width,height);
@@ -744,13 +763,38 @@ private:
         if(screen_==Screen::Playing){DrawBoard(width,height);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Pause){DrawBoard(width,height);const int panelW=std::min(460,width-30),panelTop=PausePanelTop(height),panelH=PausePanelHeight(height),buttonW=std::min(360,width-60),buttonTop=PauseButtonTop(height),buttonStep=PauseButtonStep(height),buttonH=PauseButtonHeight(height);Fill(renderer_,{static_cast<float>(width/2-panelW/2),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(width/2-panelW/2),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kAccent);CenterText(renderer_,"PAUSED",static_cast<float>(width)/2,static_cast<float>(panelTop+(height<700?20:30)),height<700?3:4,kText);const char*labels[]{"RESUME","RESTART LEVEL","SAVE GAME","LOAD GAME","OPTIONS","MAIN MENU"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,buttonTop+i*buttonStep,buttonW,buttonH),labels[i],selected_==i);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Confirm){DrawBoard(width,height);const int cx=width/2,cy=height/2,panelW=std::min(440,width-20),panelH=height<700?200:220,buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;Fill(renderer_,{static_cast<float>(cx-panelW/2),static_cast<float>(cy-panelH/2),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(cx-panelW/2),static_cast<float>(cy-panelH/2),static_cast<float>(panelW),static_cast<float>(panelH)},kDanger);const char*title=confirmAction_==ConfirmAction::RestartLevel?"RESTART THIS LEVEL?":confirmAction_==ConfirmAction::LoadSave?"LOAD SAVED GAME?":"RETURN TO MAIN MENU?";CenterText(renderer_,title,static_cast<float>(cx),static_cast<float>(cy-55),height<700?1:2,kText);Button(renderer_,ButtonRect(cx-buttonW-gap/2,cy+20,buttonW,buttonH),"CANCEL",selected_==0);Button(renderer_,ButtonRect(cx+gap/2,cy+20,buttonW,buttonH),"CONFIRM",selected_==1);SDL_RenderPresent(renderer_);return;}
-        if(screen_==Screen::Main){const bool compact=CompactUi(height);const int top=MainMenuTop(height),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);Logo(renderer_,static_cast<float>(width/2-(compact?56:140)),static_cast<float>(compact?35:122),compact?2:4);CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?75:165,compact?3:5,kText);CenterText(renderer_,"A PUZZLE OF TIME, MEMORY AND MOTION",static_cast<float>(width)/2,compact?120:225,compact?1:2,kAccent);const char*labels[]{"CONTINUE","LEVEL SELECT","OPTIONS","CREDITS","QUIT"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i);if(!compact)CenterText(renderer_,"RECORD A PATH. LET IT BECOME YOUR PARTNER.",static_cast<float>(width)/2,static_cast<float>(height-48),1,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Main){const bool compact=CompactUi(height);const int top=MainMenuTop(height),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);Logo(renderer_,static_cast<float>(width/2-(compact?56:140)),static_cast<float>(compact?35:122),compact?2:4);CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?75:165,compact?3:5,kText);CenterText(renderer_,"A PUZZLE OF TIME, MEMORY AND MOTION",static_cast<float>(width)/2,compact?120:225,compact?1:2,kAccent);const char*labels[]{"CONTINUE","HOW TO PLAY","LEVEL SELECT","OPTIONS","CREDITS","QUIT"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i);if(!compact)CenterText(renderer_,"RECORD A PATH. LET IT BECOME YOUR PARTNER.",static_cast<float>(width)/2,static_cast<float>(height-48),1,kMuted);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Levels){const bool compact=CompactLevelList(width,height);const int top=LevelListTop(width,height),step=LevelListStep(width,height),cardH=LevelCardHeight(width,height),margin=compact?20:130;CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,compact?28:92,compact?3:4,kText);const auto levels=content::Campaign();const int count=static_cast<int>(levels.size()),offset=LevelListOffset(width,height,selected_,count),visible=LevelVisibleCount(width,height,count);for(int row=0;row<visible;++row){const int i=offset+row;if(i>=count)break;const bool unlocked=static_cast<std::size_t>(i)<profile_.Data().unlocked;const auto y=top+row*step;Fill(renderer_,ButtonRect(margin,y,width-2*margin,cardH),unlocked?kPanel:Color{18,24,34});Outline(renderer_,ButtonRect(margin,y,width-2*margin,cardH),selected_==i?kAccent:Color{48,67,87});Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",static_cast<float>(margin+12),static_cast<float>(y+(compact?14:22)),compact?1:3,unlocked?kAccent:kMuted);const int nameX=compact?margin+70:260;Text(renderer_,levels[static_cast<std::size_t>(i)].data.name,static_cast<float>(nameX),static_cast<float>(y+(compact?10:22)),compact?1:3,kText);const bool completed=(profile_.Data().completedMask&(1U<<static_cast<unsigned>(i)))!=0U;const std::string status=completed?"CLEARED":unlocked?"AVAILABLE":"LOCKED";Text(renderer_,levels[static_cast<std::size_t>(i)].objective,static_cast<float>(nameX),static_cast<float>(y+(compact?32:54)),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(width-nameX-margin-92));Text(renderer_,status,static_cast<float>(width-margin-78),static_cast<float>(y+(compact?14:24)),1,completed?kAccent:unlocked?kGold:kMuted);}Button(renderer_,ButtonRect(width/2-100,height-(compact?54:80),200,compact?36:48),"BACK",selected_==static_cast<int>(levels.size()));if(!compact)CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,static_cast<float>(height-24),2,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Tutorial){
+            const int panelW=std::min(760,width-32),panelH=std::min(440,height-100),left=width/2-panelW/2,top=height/2-panelH/2;
+            Fill(renderer_,{static_cast<float>(left),static_cast<float>(top),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,16,25,245});
+            Outline(renderer_,{static_cast<float>(left),static_cast<float>(top),static_cast<float>(panelW),static_cast<float>(panelH)},kAccent);
+            CenterText(renderer_,"HOW TO PLAY",static_cast<float>(width)/2,static_cast<float>(top+26),height<600?2:3,kText);
+            CenterText(renderer_,tutorialPages_[tutorialPage_].title,static_cast<float>(width)/2,static_cast<float>(top+72),2,kGold);
+            WrappedText(renderer_,tutorialPages_[tutorialPage_].body,static_cast<float>(left+34),static_cast<float>(top+112),height<600?1:2,kText,static_cast<float>(panelW-68),4);
+            CenterText(renderer_,"PAGE "+std::to_string(tutorialPage_+1)+" / "+std::to_string(tutorialPages_.size()),static_cast<float>(width)/2,static_cast<float>(top+panelH-94),1,kMuted);
+            const int buttonW=std::min(150,panelW/4),buttonH=38,buttonY=top+panelH-58;
+            Button(renderer_,ButtonRect(left+16,buttonY,buttonW,buttonH),"MENU",false);
+            Button(renderer_,ButtonRect(width/2-panelW/4-buttonW/2,buttonY,buttonW,buttonH),"PREVIOUS",tutorialPage_>0);
+            Button(renderer_,ButtonRect(width/2+panelW/4-buttonW/2,buttonY,buttonW,buttonH),tutorialPage_+1<tutorialPages_.size()?"NEXT":"FINISH",true);
+            CenterText(renderer_,"LEFT / RIGHT OR ENTER TO NAVIGATE  |  ESC MENU",static_cast<float>(width)/2,static_cast<float>(top+panelH-18),1,kMuted);
+            SDL_RenderPresent(renderer_);return;
+        }
         if(screen_==Screen::Options){const bool compact=height<700;const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(440,width-30);CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,compact?45:145,compact?3:4,kText);const char*labels[]{"FULLSCREEN","VOLUME -","VOLUME +","HIGH CONTRAST","BACK"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i);const int valueX=width/2+buttonW/2-90;Text(renderer_,profile_.Data().fullscreen?"ON":"OFF",static_cast<float>(valueX),static_cast<float>(top+14),1,kAccent);Text(renderer_,"MASTER "+std::to_string(profile_.Data().volume)+"%",static_cast<float>(valueX-10),static_cast<float>(top+step+14),1,kAccent);Text(renderer_,profile_.Data().highContrast?"ON":"OFF",static_cast<float>(valueX),static_cast<float>(top+3*step+14),1,kAccent);CenterText(renderer_,"F11 TOGGLE FULLSCREEN  |  ARROWS SELECT",static_cast<float>(width)/2,static_cast<float>(height-24),1,kMuted);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?150:300,compact?1:2,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?190:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked));SDL_RenderPresent(renderer_);return;}
     }
     SDL_Renderer*renderer_{};SDL_Window*window_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
+    struct TutorialPage final { std::string_view title; std::string_view body; };
+    static constexpr std::array<TutorialPage,5> tutorialPages_{{
+        {"REACH THE EXIT","Find the glowing exit tile. Walls block your movement, doors block closed routes, and each level has a puzzle objective."},
+        {"RECORD A PATH","Press R to start recording. Move or interact, then press R again to finish. The Echo replays that sequence from its starting tile."},
+        {"ECHOES REMAIN","A finished Echo stays where its recording ends. Use it to hold a pressure plate or Echo-only plate while you take another route."},
+        {"SWITCHES & DOORS","Stand beside a switch and face it, then press E or SPACE. Echoes can interact too. Active mechanisms open their linked doors."},
+        {"PLAN IN LAYERS","Build short recordings first, then add another track and move yourself. Up to four Echo tracks can cooperate. X restarts the level."}
+    }};
+    std::size_t tutorialPage_{0};
+
     ProfileStore profile_{};Audio audio_{};World world_{};EchoSystem echoes_{};EntityId player_{};WorldSnapshot initialSnapshot_{};
     std::vector<Track>tracks_{};GameplayRecorder recorder_{};Cell trackStart_{};bool recording_{false},recordStopRequested_{false};
     std::vector<Pending>pending_{};std::size_t currentLevel_{0};int selected_{0};ConfirmAction confirmAction_{ConfirmAction::None};std::uint64_t order_{1};std::string message_{};int messageTicks_{0};

@@ -653,9 +653,9 @@ TEST(Campaign, ParallaxStagesPlateAndEchoOnlyRelayBeforeLiveFinalSwitch) {
     ASSERT_TRUE(echoes.Spawn(world, TapeFromDirections({Direction::East,Direction::East,Direction::South}), level.playerStart).Succeeded());
     ASSERT_TRUE(echoes.Spawn(world, TapeFromDirections({
         Direction::East,Direction::East,Direction::East,
-        Direction::South,Direction::South,Direction::South,
+        Direction::South,Direction::South,Direction::South,Direction::South,
         Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,
-        Direction::South,Direction::South
+        Direction::South
     }), level.playerStart).Succeeded());
     for (int tick=0; tick<14; ++tick) ASSERT_EQ(echoes.Advance(world),WorldError::None);
     EXPECT_TRUE(world.Get(firstPlate)->active); EXPECT_TRUE(world.Get(firstDoor)->open);
@@ -664,12 +664,10 @@ TEST(Campaign, ParallaxStagesPlateAndEchoOnlyRelayBeforeLiveFinalSwitch) {
 
     std::vector<TestAction> route;
     route.insert(route.end(),3,{CommandKind::Move,Direction::East});
-    route.insert(route.end(),3,{CommandKind::Move,Direction::South});
-    route.insert(route.end(),6,{CommandKind::Move,Direction::East});
-    route.push_back({CommandKind::Move,Direction::East});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),7,{CommandKind::Move,Direction::East});
     route.insert(route.end(),4,{CommandKind::Move,Direction::South});
     route.insert(route.end(),4,{CommandKind::Move,Direction::East});
-    route.push_back({CommandKind::Move,Direction::South});
     route.push_back({CommandKind::Interact,Direction::South});
     route.insert(route.end(),3,{CommandKind::Move,Direction::South});
     route.insert(route.end(),2,{CommandKind::Move,Direction::East});

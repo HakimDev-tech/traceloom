@@ -58,7 +58,10 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - Windows Release package; Android arm64 APK and emulator touch workflow configured (latest Android validation pending)
 - See `docs/gameplay/GDD_C6.md` and `docs/architecture/INTEGRATION_C6.md`
 
-\n## C7 — campaign expansion (implementation pending validation)\n\n- **RELAY:** two Echo-held gates with horizontal/vertical route transition.\n- **CROSSFADE:** Echo-held first gate and a live switch in the middle corridor.\n- **FOURFOLD:** three Echo-held gates plus a final live-operated switch barrier.\n- Profile remains the existing binary format; validation now supports six chapters and six completion bits. Level-select keyboard and pointer selection are campaign-size driven.\n- Deterministic full-solution tests were added for Chapters 4–6, alongside six-level catalog validation. These tests have not yet been executed on the C7 branch.\n- See `docs/gameplay/GDD_C7_EXPANSION.md`.\n\n## Chantier 4 systems
+
+## C7 — campaign expansion (implementation pending validation)\n\n- **RELAY:** two Echo-held gates with horizontal/vertical route transition.\n- **CROSSFADE:** Echo-held first gate and a live switch in the middle corridor.\n- **FOURFOLD:** three Echo-held gates plus a final live-operated switch barrier.\n- Profile remains the existing binary format; validation now supports six chapters and six completion bits. Level-select keyboard and pointer selection are campaign-size driven.\n- Deterministic full-solution tests were added for Chapters 4–6, alongside six-level catalog validation. These tests have not yet been executed on the C7 branch.\n- See `docs/gameplay/GDD_C7_EXPANSION.md`.
+
+## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries
 - switch, door, pressure plate, trigger

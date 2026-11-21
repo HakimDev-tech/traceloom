@@ -224,3 +224,11 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Blocked simulation commands now add a distinct low-volume rejection tone alongside the transient message and haptic.
 - No camera shake or simulation timing changes; tile readability and determinism prioritized.
 - SDL/audio/device testing remains pending. See `docs/gameplay/GAME_FEEL_C23.md` and `docs/quality/C23_STATUS.md`.
+
+
+## C24 — UI/UX Audit (evidence-gated)
+
+- Audited frontend geometry, input paths, responsive layout assumptions, tutorial, settings, modals and chapter navigation.
+- Flagged narrow-screen gameplay board/sidebar geometry as the highest-priority responsive risk; also recorded HUD width-mode, options label collision and touch-target verification.
+- Added a viewport/input acceptance matrix. No speculative visual rewrite or gameplay change made before a rendered baseline is available.
+- Static source review only; build, screenshots, device and usability checks pending. See `docs/quality/C24_UI_UX_AUDIT.md` and `docs/quality/C24_UI_ACCEPTANCE_MATRIX.md`.

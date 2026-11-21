@@ -78,7 +78,7 @@ void RunLiveSolution(World& world, EchoSystem& echoes, EntityId player, const st
 }
 TEST(Campaign, AllDefinitionsValidateAndInitialize) {
     const auto levels = traceloom::content::Campaign();
-    ASSERT_EQ(levels.size(), 9U);
+    ASSERT_EQ(levels.size(), 10U);
     for (const auto& level : levels) {
         EXPECT_EQ(ValidateLevel(level.data), LevelError::None) << level.data.name;
         const auto initialized = InitializeLevel(level.data);
@@ -559,6 +559,71 @@ TEST(Campaign, ResonanceTwoEchoesAndLiveSwitchCompleteNine) {
     EXPECT_TRUE(world.Get(plateDoor)->open);
     EXPECT_TRUE(world.Get(echoSwitch)->active);
     EXPECT_TRUE(world.Get(echoSwitchDoor)->open);
+    EXPECT_EQ(world.Get(player)->position,level.goal);
+    EXPECT_TRUE(world.Get(goal)->active);
+}
+
+TEST(Campaign, ContrapassSequentialEchoRelayAndPlate) {
+    const auto& level = traceloom::content::Campaign()[9];
+    auto initialized = InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world = std::move(initialized.world);
+    EntityId player{}, echoSwitch{}, switchDoor{}, echoPlate{}, plateDoor{}, liveSwitch{}, liveDoor{}, goal{};
+    for (const auto id : world.Entities()) {
+        const auto* entity = world.Get(id);
+        if (entity->actor == ActorKind::Player) player = id;
+        if (entity->mechanism == MechanismKind::Switch) {
+            if (entity->position == (Cell{5,3})) { echoSwitch = id; switchDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{15,10})) { liveSwitch = id; liveDoor = entity->linkedEntity; }
+        }
+        if (entity->mechanism == MechanismKind::EchoPlate) { echoPlate = id; plateDoor = entity->linkedEntity; }
+        if (entity->mechanism == MechanismKind::Trigger) goal = id;
+    }
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(echoSwitch.IsValid()); ASSERT_TRUE(switchDoor.IsValid());
+    ASSERT_TRUE(echoPlate.IsValid()); ASSERT_TRUE(plateDoor.IsValid()); ASSERT_TRUE(liveSwitch.IsValid());
+    ASSERT_TRUE(liveDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
+
+    auto firstTape = TapeFromDirections({Direction::East,Direction::East,Direction::South});
+    firstTape.finalTick = 4;
+    firstTape.commands.push_back({{4,4,static_cast<std::int64_t>(EchoAction::Interact)}});
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world, firstTape, level.playerStart).Succeeded());
+    for (int tick=0; tick<4; ++tick) ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_TRUE(world.Get(echoSwitch)->active);
+    EXPECT_TRUE(world.Get(switchDoor)->open);
+    EXPECT_FALSE(world.Get(plateDoor)->open);
+
+    const auto secondTape = TapeFromDirections({
+        Direction::East,Direction::East,Direction::East,
+        Direction::South,Direction::South,Direction::South,
+        Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,
+        Direction::South,Direction::South
+    });
+    ASSERT_TRUE(echoes.Spawn(world,secondTape,level.playerStart).Succeeded());
+    for (int tick=0; tick<13; ++tick) ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_EQ(world.Get(echoPlate)->position,(Cell{10,7}));
+    EXPECT_TRUE(world.Get(echoPlate)->active);
+    EXPECT_TRUE(world.Get(plateDoor)->open);
+    EXPECT_FALSE(world.Get(liveDoor)->open);
+
+    const std::vector<TestAction> route = {
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::South},{CommandKind::Interact,Direction::South},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South}
+    };
+    RunLiveSolution(world,echoes,player,route);
+    EXPECT_TRUE(world.Get(liveSwitch)->active);
+    EXPECT_TRUE(world.Get(liveDoor)->open);
+    EXPECT_TRUE(world.Get(echoSwitch)->active);
+    EXPECT_TRUE(world.Get(switchDoor)->open);
+    EXPECT_TRUE(world.Get(echoPlate)->active);
+    EXPECT_TRUE(world.Get(plateDoor)->open);
     EXPECT_EQ(world.Get(player)->position,level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
 }

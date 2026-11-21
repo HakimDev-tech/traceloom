@@ -484,15 +484,14 @@ TEST(Campaign, SecondVoiceEchoOperatesSwitchThenPlayerCompletesRoute) {
     EXPECT_FALSE(world.Get(liveDoor)->open);
 
     const std::vector<TestAction> actions = {
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
         {CommandKind::Move,Direction::North},{CommandKind::Interact,Direction::East},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South}
+        {CommandKind::Move,Direction::South}
     };
     RunLiveSolution(world, echoes, player, actions);
     EXPECT_TRUE(world.Get(liveSwitch)->active);

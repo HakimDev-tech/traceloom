@@ -12,7 +12,7 @@ Teach the core loop before players encounter the campaign's increasingly layered
 1. **Reach the Exit:** explain objective, walls, doors and the level objective.
 2. **Record a Path:** R begins and ends a recording; the Echo replays its commands from its recorded spawn.
 3. **Echoes Remain:** completed Echoes persist at their final tile and can hold pressure plates or Echo-only plates.
-4. **Switches & Doors:** face an adjacent switch and interact; Echoes may interact; mechanisms control linked doors.
+4. **Switches & Doors:** stand adjacent to a switch and interact; Echoes may interact; mechanisms control linked doors.
 5. **Plan in Layers:** short tracks, multiple recordings (up to four), player route, restart.
 
 ## Controls explained

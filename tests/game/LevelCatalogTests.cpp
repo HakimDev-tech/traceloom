@@ -606,13 +606,6 @@ TEST(Campaign, ContrapassSequentialEchoRelayAndPlate) {
     EXPECT_TRUE(world.Get(plateDoor)->open);
     EXPECT_FALSE(world.Get(liveDoor)->open);
 
-    const std::vector<TestAction> actions = {
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::East,Direction::East}
-    };
-    // Replace the short prefix with the complete route using explicit actions.
     const std::vector<TestAction> route = {
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
         {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
@@ -622,7 +615,7 @@ TEST(Campaign, ContrapassSequentialEchoRelayAndPlate) {
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
         {CommandKind::Move,Direction::South},{CommandKind::Interact,Direction::South},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::South}
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South}
     };
     RunLiveSolution(world,echoes,player,route);
     EXPECT_TRUE(world.Get(liveSwitch)->active);

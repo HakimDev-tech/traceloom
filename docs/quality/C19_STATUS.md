@@ -10,7 +10,7 @@ Added campaign chapter 11, PARALLAX, without introducing a new engine mechanic o
 - Added deterministic end-to-end route test.
 
 ## Validation
-- Reviewed level topology, placement links, and deterministic route sequence.
+- Reviewed level topology, placement links, and deterministic route sequence; corrected the route to cross each divider only at its gate and moved the exit off the boundary wall.
 - Test is authored but not executed. No C++ compilation, CTest, runtime, or human playtest is claimed.
 - CI runner incident remains unresolved; see C18 status and stacked audit.
 

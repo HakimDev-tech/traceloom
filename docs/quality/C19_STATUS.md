@@ -8,7 +8,7 @@ Added campaign chapter 11, PARALLAX, without introducing a new engine mechanic o
 - One completed Echo holds the first plate; a second Echo crosses the first gate and holds the Echo-only relay; player operates the final switch.
 - Campaign definition count and catalog validation updated from ten to eleven.
 - Added deterministic end-to-end route test.
-- Made Chapter Select layout and hit testing responsive to viewport dimensions; 11 chapter cards and Back button no longer overlap in the compact layout.
+- Made Chapter Select layout and hit testing responsive to viewport dimensions; the list now scrolls its visible window as keyboard selection moves, preventing the 11 chapters from overlapping Back on short viewports.
 
 ## Validation
 - Reviewed level topology, placement links, and deterministic route sequence; corrected the route to cross each divider only at its gate and moved the exit off the boundary wall.

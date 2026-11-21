@@ -664,7 +664,7 @@ private:
         const int availableW=compactGame?width-24:width-440;
         const int availableH=height-boardTop-bottomReserve-24;
         const int fitCell=std::min(availableW/gridW,availableH/gridH);
-        const int cell=std::clamp(fitCell,1,42);
+        const int cell=std::clamp(fitCell,6,42);
         const float cellF=static_cast<float>(cell);
         const int boardW=cell*gridW,boardH=cell*gridH;
         const int ox=compactGame?std::max(12,(width-boardW)/2):36;

@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** C1–C5 are merged into `main`. C6 (PR #7) is open as a Draft and has a detailed Linux sandbox validation report in its PR description; hosted Actions currently fail before starting runner steps. C7–C16 are stacked Draft PRs with campaign/features implemented and route/source reviews, but **their builds and tests have not been executed**. C17 is auditing the integration chain and repairing CI branch triggers. Android runtime/physical-device and human playtesting remain release gates.
+> **Development status:** C1–C5 are merged into `main`. C6 (PR #7) is open as a Draft and has a detailed Linux sandbox validation report in its PR description; hosted Actions currently fail before starting runner steps. C7–C16 are stacked Draft PRs with campaign/features implemented and route/source reviews, but **their builds and tests have not been executed**. C17 audits the integration chain and corrects CI branch triggers. Android runtime/physical-device and human playtesting remain release gates.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
@@ -166,3 +166,12 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Chapter 10 adds sequential Echo coordination: an Echo switch opens the first gate, a second Echo holds a plate beyond it, and the player opens the final gate.
 - Added a deterministic campaign solution test and ten-level campaign assertion.
 - See `docs/gameplay/GDD_C16_CONTRAPASS.md` and `docs/quality/C16_STATUS.md`.
+
+
+## C17 — Integration audit
+
+- Audited the stacked PR chain (C6–C16) and integration order.
+- CI now triggers for pull requests to any base branch and feature branch pushes.
+- Corrected the repository status and recorded release/integration gates.
+- **Open blockers:** profile v1→v2 migration test coverage; full C7–C16 head build/test; campaign playtesting; Android runtime/signing.
+- See `docs/quality/STACKED_PR_AUDIT.md` and `docs/quality/C17_STATUS.md`.

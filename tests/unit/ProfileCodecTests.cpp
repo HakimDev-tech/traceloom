@@ -87,13 +87,20 @@ TEST(ProfileCodec, RejectsTruncatedAndUnexpectedLengths) {
     Profile decoded{};
     EXPECT_EQ(Decode(shortBytes,decoded),CodecError::Truncated);
     auto v1=LegacyV1Fixture();v1.push_back(0);
-    EXPECT_EQ(Decode(v1,decoded),CodecError::Truncated);
+    EXPECT_EQ(Decode(v1,decoded),CodecError::InvalidFile);
 }
 
-TEST(ProfileCodec, RejectsInvalidV1BoundsAndV2Bounds) {
+TEST(ProfileCodec, RejectsInvalidV1AndV2Bounds) {
+    Profile decoded{};
     auto legacy=LegacyV1Fixture();
     legacy[5]=9;legacy.resize(11);AppendCrc(legacy);
     EXPECT_EQ(Decode(legacy,decoded),CodecError::InvalidProfile);
+
+    Profile validV2{};validV2.unlocked=3;validV2.lastLevel=2;
+    std::vector<std::uint8_t> v2;
+    ASSERT_EQ(Encode(validV2,v2),CodecError::None);
+    v2.resize(12);v2[5]=0;AppendCrc(v2);
+    EXPECT_EQ(Decode(v2,decoded),CodecError::InvalidProfile);
 
     Profile invalid{};invalid.unlocked=0;
     std::vector<std::uint8_t> out{0xaa,0xbb};
@@ -102,6 +109,7 @@ TEST(ProfileCodec, RejectsInvalidV1BoundsAndV2Bounds) {
 }
 
 TEST(ProfileCodec, RejectsInvalidBooleanAndUnknownVersion) {
+    Profile decoded{};
     auto legacy=LegacyV1Fixture();legacy[9]=2;legacy.resize(11);AppendCrc(legacy);
     EXPECT_EQ(Decode(legacy,decoded),CodecError::InvalidFile);
     auto v2=std::vector<std::uint8_t>{'T','L','P','R',9,1,0,0,0,55,0,0};

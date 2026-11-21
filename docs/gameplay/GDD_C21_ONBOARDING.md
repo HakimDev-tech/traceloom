@@ -17,11 +17,11 @@ Teach the core loop before players encounter the campaign's increasingly layered
 
 ## Controls explained
 - Move: WASD / arrow keys.
-- Interact: E / Space (F is also accepted in gameplay).
+- Interact: E / Space / F.
 - Record/finish track: R.
 - Pause: Escape / P.
 - Restart prompt: X.
-- Tutorial: Left/Right, A/D, Enter/Space; Escape returns to menu.
+- Tutorial: Left/Right, A/D, Enter/Space; Escape returns to menu. Touch users can use the on-screen Previous/Next/Menu buttons.
 
 ## Acceptance criteria
 - Main menu exposes six entries and How to Play opens tutorial page 1.

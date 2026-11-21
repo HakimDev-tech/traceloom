@@ -193,6 +193,32 @@ std::span<const LevelDefinition> Campaign() noexcept {
                 "The player cannot hold the center plate. Record an Echo there.",
                 std::move(walls), std::move(p)));
         }
+        {
+            constexpr std::uint32_t width = 20;
+            const std::uint32_t horizontalGate[]{5};
+            auto walls = Divider(width, 5, horizontalGate);
+            for (std::int32_t y = 6; y <= 10; ++y)
+                if (y != 8) walls.push_back({9, y});
+            const std::uint32_t finalGate[]{17};
+            auto finalWalls = Divider(width, 11, finalGate);
+            walls.insert(walls.end(), finalWalls.begin(), finalWalls.end());
+            std::vector<LevelPlacement> p;
+            p.push_back({Actor({2, 2}, ActorKind::Player), {}});
+            const auto firstDoor = p.size();
+            p.push_back({Mechanism({5, 5}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({4, 3}, MechanismKind::EchoPlate), firstDoor});
+            const auto secondDoor = p.size();
+            p.push_back({Mechanism({9, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({8, 3}, MechanismKind::EchoPlate), secondDoor});
+            const auto finalDoor = p.size();
+            p.push_back({Mechanism({17, 11}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({16, 10}, MechanismKind::Switch), finalDoor});
+            p.push_back({Mechanism({18, 14}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(7, "AFTERIMAGE", width, 16, {2, 2}, {18, 14},
+                "Keep two Echo-only gates open, then operate the final switch from the lower corridor.",
+                "Two Echoes must hold different plates at once. Their routes are short; the exit route is not.",
+                std::move(walls), std::move(p)));
+        }
         return result;
     }();
     return levels;

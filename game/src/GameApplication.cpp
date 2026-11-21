@@ -180,9 +180,9 @@ int MainMenuTop(int height) noexcept { return height < 600 ? 145 : height < 700 
 int MainMenuStep(int height) noexcept { return height < 600 ? 43 : height < 700 ? 50 : 66; }
 int MainMenuButtonHeight(int height) noexcept { return height < 600 ? 36 : height < 700 ? 40 : 46; }
 int MainMenuButtonWidth(int width) noexcept { return std::max(220, std::min(340, width - 40)); }
-int LevelListTop(int height) noexcept { return height < 700 ? 62 : 112; }
-int LevelListStep(int height) noexcept { return height < 700 ? 54 : 84; }
-int LevelCardHeight(int height) noexcept { return height < 700 ? 44 : 68; }
+int LevelListTop(int height) noexcept { return height < 700 ? 54 : 112; }
+int LevelListStep(int height) noexcept { return height < 700 ? 46 : 84; }
+int LevelCardHeight(int height) noexcept { return height < 700 ? 40 : 68; }
 int OptionsTop(int height) noexcept { return height < 700 ? 90 : 300; }
 int OptionsStep(int height) noexcept { return height < 700 ? 42 : 64; }
 int OptionsButtonHeight(int height) noexcept { return height < 700 ? 34 : 48; }

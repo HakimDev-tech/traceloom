@@ -160,3 +160,10 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Chapter 9 combines an Echo-held plate, a second Echo-operated switch, and a final player-operated switch.
 - Profile format version 2 expands campaign completion storage to 16 bits and migrates legacy version-1 profiles on load.
 - See `docs/gameplay/GDD_C15_RESONANCE.md` and `docs/quality/C15_STATUS.md`.
+
+
+## C16 — CONTRAPASS (implementation pending validation)
+
+- Chapter 10 adds sequential Echo coordination: an Echo switch opens the first gate, a second Echo holds a plate beyond it, and the player opens the final gate.
+- Added a deterministic campaign solution test and ten-level campaign assertion.
+- See `docs/gameplay/GDD_C16_CONTRAPASS.md` and `docs/quality/C16_STATUS.md`.

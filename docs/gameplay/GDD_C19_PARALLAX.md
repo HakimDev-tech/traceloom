@@ -20,6 +20,7 @@ Chapter 11 tests sequential cooperation over three crossings, combining a standa
 - The player cannot activate the Echo-only relay; the final switch remains player-operated.
 - The exit is reachable only after the final gate opens.
 - Campaign catalog has eleven valid levels and all definitions initialize.
+- Chapter Select uses the same responsive dimensions for drawing and touch/click hit regions; compact mode keeps the 11-card list above Back.
 
 ## Validation status
 Source/test implementation and route geometry reviewed. C++ build, GoogleTest/CTest, runtime and playtesting remain unexecuted because CI runners are currently not returning job steps or logs.

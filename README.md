@@ -216,3 +216,11 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Added provisional pacing tiers, blind-playtest protocol, measurements, and diagnostic thresholds.
 - No puzzle geometry changed without playable build and playtest evidence. Build/test/runtime validation remains unverified.
 - See `docs/quality/C22_BALANCE_AUDIT.md` and `docs/quality/C22_STATUS.md`.
+
+
+## C23 — Game Feel (implementation pending validation)
+
+- Reviewed existing input tones, haptics, mechanism pulses, Echo/recording and victory feedback.
+- Blocked simulation commands now add a distinct low-volume rejection tone alongside the transient message and haptic.
+- No camera shake or simulation timing changes; tile readability and determinism prioritized.
+- SDL/audio/device testing remains pending. See `docs/gameplay/GAME_FEEL_C23.md` and `docs/quality/C23_STATUS.md`.

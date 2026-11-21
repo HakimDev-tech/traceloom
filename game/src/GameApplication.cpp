@@ -451,7 +451,7 @@ private:
             if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }
         pending_.clear();
-        if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;Haptic(32);}
+        if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;Haptic(32);audio_.Tone(165.0F,0.075F,0.10F);}
         if(recordStopRequested_){recordStopRequested_=false;FinishTrack();return;}
         if(messageTicks_>0)--messageTicks_;
         const auto*player=world_.Get(player_);

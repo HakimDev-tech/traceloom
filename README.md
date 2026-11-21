@@ -153,3 +153,10 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Added deterministic campaign solution coverage for Echo interaction and both doors.
 - Profile bounds now accommodate eight chapters and completion bits without changing its binary layout.
 - See `docs/gameplay/GDD_C14_SECOND_VOICE.md` and `docs/quality/C14_STATUS.md`.
+
+
+## C15 — RESONANCE (implementation pending validation)
+
+- Chapter 9 combines an Echo-held plate, a second Echo-operated switch, and a final player-operated switch.
+- Profile format version 2 expands campaign completion storage to 16 bits and migrates legacy version-1 profiles on load.
+- See `docs/gameplay/GDD_C15_RESONANCE.md` and `docs/quality/C15_STATUS.md`.

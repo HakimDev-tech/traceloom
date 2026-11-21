@@ -208,3 +208,11 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Keyboard, pointer, and mobile touch navigation; tutorial can be revisited and does not auto-interrupt.
 - No simulation, campaign, or save-format changes. Source review only; build/runtime/usability checks pending.
 - See `docs/gameplay/GDD_C21_ONBOARDING.md` and `docs/quality/C21_STATUS.md`.
+
+
+## C22 — Balance & Difficulty Audit (evidence-gated)
+
+- Audited the 12-chapter progression and identified a potential structural repetition risk in chapters 9–12; this is a hypothesis pending player testing.
+- Added provisional pacing tiers, blind-playtest protocol, measurements, and diagnostic thresholds.
+- No puzzle geometry changed without playable build and playtest evidence. Build/test/runtime validation remains unverified.
+- See `docs/quality/C22_BALANCE_AUDIT.md` and `docs/quality/C22_STATUS.md`.

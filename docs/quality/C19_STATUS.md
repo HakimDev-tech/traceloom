@@ -1,0 +1,20 @@
+# C19 Status — PARALLAX Campaign Expansion
+
+## Outcome
+Added campaign chapter 11, PARALLAX, without introducing a new engine mechanic or changing the profile format.
+
+## Changes
+- Three sequential crossings using existing PressurePlate, EchoPlate, Switch and Door mechanisms.
+- One completed Echo holds the first plate; a second Echo crosses the first gate and holds the Echo-only relay; player operates the final switch.
+- Campaign definition count and catalog validation updated from ten to eleven.
+- Added deterministic end-to-end route test.
+
+## Validation
+- Reviewed level topology, placement links, and deterministic route sequence.
+- Test is authored but not executed. No C++ compilation, CTest, runtime, or human playtest is claimed.
+- CI runner incident remains unresolved; see C18 status and stacked audit.
+
+## Remaining
+- Validate on functioning CI.
+- Human playtest chapter 11 for route clarity and potential softlocks.
+- Continue campaign finale work only after evidence-based review.

@@ -68,6 +68,13 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - Deterministic full-solution tests were added for Chapters 4–6, alongside six-level catalog validation. These tests have not yet been executed on the C7 branch.
 - See `docs/gameplay/GDD_C7_EXPANSION.md`.
 
+## C8 — Puzzle readability & feedback (implementation pending validation)
+
+- The gameplay sidebar now summarizes live mechanism state: active pressure plates, open doors and active switches, as compact counts (e.g. `PLT 1/2 · DR 1/2 · SW 0/1`). Counts are derived from the runtime World, not a second UI state.
+- The summary is shown on compact and standard layouts. The compact Echo list is moved below it to prevent overlap.
+- This is a small usability pass, not new puzzle mechanics. Source-only review; build and runtime checks not yet performed.
+- See `docs/gameplay/GDD_C8_GAME_FEEL.md` and `docs/quality/C8_STATUS.md`.
+
 ## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries

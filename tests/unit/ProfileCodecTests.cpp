@@ -116,3 +116,16 @@ TEST(ProfileCodec, RejectsInvalidBooleanAndUnknownVersion) {
     AppendCrc(v2);
     EXPECT_EQ(Decode(v2,decoded),CodecError::UnsupportedVersion);
 }
+
+TEST(ProfileCodec, V2ChecksumFailureLeavesOutputUntouched) {
+    Profile valid{};
+    valid.unlocked=4;valid.lastLevel=3;valid.completedMask=0x8001;
+    std::vector<std::uint8_t> bytes;
+    ASSERT_EQ(Encode(valid,bytes),CodecError::None);
+    bytes[8]^=0x01U;
+    Profile output{};
+    output.volume=17;output.completedMask=0x4567;
+    EXPECT_EQ(Decode(bytes,output),CodecError::IntegrityFailure);
+    EXPECT_EQ(output.volume,17U);
+    EXPECT_EQ(output.completedMask,0x4567U);
+}

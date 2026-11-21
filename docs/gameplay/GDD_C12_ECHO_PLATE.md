@@ -14,7 +14,7 @@ An Echo-only plate activates only while an enabled Echo actor occupies its cell.
 FOURFOLD's central plate at (10,3) is now Echo-only. The Echo recorded from the chapter start moves south onto it. The player must distinguish ordinary occupancy plates from the Echo-specific plate before solving the remaining route.
 
 ## UI
-Echo-only plates use a violet tile with an E marker and active pulse. The HUD adds a separate ECHO plate counter.
+Echo-only plates use a violet tile with an E marker and active pulse. The HUD adds a separate EPL plate counter.
 
 ## Compatibility
 The enum value is appended after Trigger; old serialized mechanism values remain numerically unchanged. No save-format version bump is required for this additive enum value.

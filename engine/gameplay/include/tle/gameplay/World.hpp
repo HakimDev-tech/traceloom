@@ -13,7 +13,7 @@ inline constexpr std::size_t kMaxQueuedCommands=10000,kMaxSystems=64;
 struct Cell final { std::int32_t x{0},y{0}; [[nodiscard]] constexpr bool operator==(const Cell&)const noexcept=default; [[nodiscard]] constexpr auto operator<=>(const Cell&)const noexcept=default; };
 struct EntityId final { std::uint32_t index{0},generation{0}; [[nodiscard]] constexpr bool IsValid()const noexcept{return generation!=0;} [[nodiscard]] constexpr bool operator==(const EntityId&)const noexcept=default; [[nodiscard]] constexpr auto operator<=>(const EntityId&)const noexcept=default; };
 enum class ActorKind:std::uint8_t{None,Player,Echo,Neutral};
-enum class MechanismKind:std::uint8_t{None,Switch,Door,PressurePlate,Trigger};
+enum class MechanismKind:std::uint8_t{None,Switch,Door,PressurePlate,Trigger,EchoPlate};
 enum class Direction:std::uint8_t{North,East,South,West};
 enum class CommandKind:std::uint8_t{Move,Interact};
 struct Collider final{bool enabled{false},solid{true},trigger{false};std::uint32_t category{1},mask{0xffffffffU};[[nodiscard]] constexpr bool operator==(const Collider&)const noexcept=default;};

@@ -110,7 +110,7 @@ SaveError ValidateSave(const SaveData& save) noexcept {
             static_cast<std::uint32_t>(entity.position.x) >= world.width ||
             static_cast<std::uint32_t>(entity.position.y) >= world.height ||
             static_cast<std::uint8_t>(entity.actor) > static_cast<std::uint8_t>(ActorKind::Neutral) ||
-            static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::Trigger) ||
+            static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::EchoPlate) ||
             (entity.collider.enabled && (entity.collider.category == 0 || entity.collider.mask == 0)) ||
             (entity.mechanism == MechanismKind::Door &&
              (!entity.collider.enabled || !entity.collider.solid || entity.collider.trigger)) ||
@@ -121,7 +121,8 @@ SaveError ValidateSave(const SaveData& save) noexcept {
                 !world.slots[entity.linkedEntity.index].alive ||
                 world.slots[entity.linkedEntity.index].generation != entity.linkedEntity.generation ||
                 (entity.mechanism != MechanismKind::Switch &&
-                 entity.mechanism != MechanismKind::PressurePlate) ||
+                 entity.mechanism != MechanismKind::PressurePlate &&
+                 entity.mechanism != MechanismKind::EchoPlate) ||
                 world.slots[entity.linkedEntity.index].entity.mechanism != MechanismKind::Door)
                 return SaveError::InvalidSnapshot;
         }

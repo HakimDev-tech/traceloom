@@ -26,7 +26,7 @@ LevelError ValidateLevel(const LevelData& level) noexcept {
             static_cast<std::uint32_t>(entity.position.x) >= level.width ||
             static_cast<std::uint32_t>(entity.position.y) >= level.height ||
             static_cast<std::uint8_t>(entity.actor) > static_cast<std::uint8_t>(ActorKind::Neutral) ||
-            static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::Trigger) ||
+            static_cast<std::uint8_t>(entity.mechanism) > static_cast<std::uint8_t>(MechanismKind::EchoPlate) ||
             entity.interactionRange > kMaxWorldDimension ||
             (entity.collider.enabled && (entity.collider.category == 0 || entity.collider.mask == 0)) ||
             (entity.mechanism == MechanismKind::Door &&
@@ -38,7 +38,8 @@ LevelError ValidateLevel(const LevelData& level) noexcept {
             const auto targetIndex = *placement.linkedPlacement;
             if (targetIndex >= level.placements.size() || targetIndex == i ||
                 (entity.mechanism != MechanismKind::Switch &&
-                 entity.mechanism != MechanismKind::PressurePlate) ||
+                 entity.mechanism != MechanismKind::PressurePlate &&
+                 entity.mechanism != MechanismKind::EchoPlate) ||
                 level.placements[targetIndex].entity.mechanism != MechanismKind::Door)
                 return LevelError::InvalidLink;
         }

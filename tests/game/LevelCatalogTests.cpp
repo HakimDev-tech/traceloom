@@ -256,7 +256,7 @@ TEST(Campaign, FourfoldSolutionUsesThreeEchoesAndFinalSwitch) {
     for (const auto id : world.Entities()) {
         const auto* entity = world.Get(id);
         if (entity->actor == ActorKind::Player) player = id;
-        if (entity->mechanism == MechanismKind::PressurePlate) {
+        if (entity->mechanism == MechanismKind::PressurePlate || entity->mechanism == MechanismKind::EchoPlate) {
             if (entity->position.x == 5) { plates[0]=id;doors[0]=entity->linkedEntity; }
             if (entity->position.x == 10) { plates[1]=id;doors[1]=entity->linkedEntity; }
             if (entity->position.x == 15) { plates[2]=id;doors[2]=entity->linkedEntity; }
@@ -266,6 +266,7 @@ TEST(Campaign, FourfoldSolutionUsesThreeEchoesAndFinalSwitch) {
     }
     ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(sw.IsValid()); ASSERT_TRUE(finalDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
     for (int i=0;i<3;++i) { ASSERT_TRUE(plates[i].IsValid()); ASSERT_TRUE(doors[i].IsValid()); }
+    EXPECT_EQ(world.Get(plates[1])->mechanism,MechanismKind::EchoPlate);
     EchoSystem echoes;
     ASSERT_TRUE(echoes.Spawn(world,TapeFromDirections({Direction::West,Direction::West,Direction::West,Direction::West,Direction::West}),level.playerStart).Succeeded());
     ASSERT_TRUE(echoes.Spawn(world,TapeFromDirections({Direction::South}),level.playerStart).Succeeded());

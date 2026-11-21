@@ -180,7 +180,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({5, 2}, MechanismKind::PressurePlate), doorOne});
             const auto doorTwo = p.size();
             p.push_back({Mechanism({10, 8}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({10, 3}, MechanismKind::PressurePlate), doorTwo});
+            p.push_back({Mechanism({10, 3}, MechanismKind::EchoPlate), doorTwo});
             const auto doorThree = p.size();
             p.push_back({Mechanism({15, 11}, MechanismKind::Door, true), {}});
             p.push_back({Mechanism({15, 2}, MechanismKind::PressurePlate), doorThree});
@@ -189,8 +189,8 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({16, 12}, MechanismKind::Switch), finalDoor});
             p.push_back({Mechanism({18, 14}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(6, "FOURFOLD", width, 16, {10, 2}, {18, 14},
-                "Three Echoes hold three gates. Activate the final switch and cross the four barriers.",
-                "Three Echoes hold three distinct gates. The final switch is only reachable after those crossings.",
+                "Hold three gates; the center plate needs an Echo. Then activate the final switch.",
+                "The player cannot hold the center plate. Record an Echo there.",
                 std::move(walls), std::move(p)));
         }
         return result;

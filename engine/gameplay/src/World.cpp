@@ -62,7 +62,8 @@ SpawnResult World::Spawn(const EntityDescriptor& descriptor) {
     if (descriptor.linkedEntity.IsValid()) {
         const auto* linked = Get(descriptor.linkedEntity);
         if (!linked || (descriptor.mechanism != MechanismKind::Switch &&
-                        descriptor.mechanism != MechanismKind::PressurePlate) ||
+                        descriptor.mechanism != MechanismKind::PressurePlate &&
+                        descriptor.mechanism != MechanismKind::EchoPlate) ||
             linked->mechanism != MechanismKind::Door)
             return {WorldError::InvalidMechanism, {}};
     }
@@ -281,7 +282,7 @@ void World::UpdateMechanisms() noexcept {
                 sourceSlot.entity.linkedEntity != doorSlot.entity.id) continue;
             if (sourceSlot.entity.mechanism != MechanismKind::Switch &&
                 sourceSlot.entity.mechanism != MechanismKind::PressurePlate &&
-                        entity.mechanism != MechanismKind::EchoPlate) continue;
+                sourceSlot.entity.mechanism != MechanismKind::EchoPlate) continue;
             controlled = true;
             requestedOpen = requestedOpen || sourceSlot.entity.active;
         }
@@ -393,7 +394,7 @@ WorldError World::Restore(const WorldSnapshot& snapshot) {
         const auto* linked = candidate.Get(slot.entity.linkedEntity);
         if (!linked || (slot.entity.mechanism != MechanismKind::Switch &&
                         slot.entity.mechanism != MechanismKind::PressurePlate &&
-                        entity.mechanism != MechanismKind::EchoPlate) ||
+                        slot.entity.mechanism != MechanismKind::EchoPlate) ||
             linked->mechanism != MechanismKind::Door)
             return WorldError::InvalidSnapshot;
     }

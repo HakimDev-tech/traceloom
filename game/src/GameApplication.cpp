@@ -622,10 +622,10 @@ private:
         }
         if(screen_==Screen::Tutorial){
             const int panelW=std::min(760,width-32),panelH=std::min(440,height-100),left=width/2-panelW/2,top=height/2-panelH/2;
-            const int buttonW=std::min(150,panelW/4),buttonH=38,buttonY=top+panelH-58;
+            const int buttonW=std::min(150,(panelW-48)/3),buttonH=38,buttonY=top+panelH-58;
             if(inside(left+16,buttonY,left+16+buttonW,buttonY+buttonH))return 2;
-            if(inside(width/2-panelW/4-buttonW/2,buttonY,width/2-panelW/4+buttonW/2,buttonY+buttonH))return 0;
-            if(inside(width/2+panelW/4-buttonW/2,buttonY,width/2+panelW/4+buttonW/2,buttonY+buttonH))return 1;
+            if(inside(width/2-buttonW/2,buttonY,width/2+buttonW/2,buttonY+buttonH))return 0;
+            if(inside(left+panelW-buttonW-16,buttonY,left+panelW-16,buttonY+buttonH))return 1;
         }
         if(screen_==Screen::Levels){
             const bool compact=CompactLevelList(width,height);
@@ -773,10 +773,10 @@ private:
             CenterText(renderer_,tutorialPages_[tutorialPage_].title,static_cast<float>(width)/2,static_cast<float>(top+72),2,kGold);
             WrappedText(renderer_,tutorialPages_[tutorialPage_].body,static_cast<float>(left+34),static_cast<float>(top+112),height<600?1:2,kText,static_cast<float>(panelW-68),4);
             CenterText(renderer_,"PAGE "+std::to_string(tutorialPage_+1)+" / "+std::to_string(tutorialPages_.size()),static_cast<float>(width)/2,static_cast<float>(top+panelH-94),1,kMuted);
-            const int buttonW=std::min(150,panelW/4),buttonH=38,buttonY=top+panelH-58;
+            const int buttonW=std::min(150,(panelW-48)/3),buttonH=38,buttonY=top+panelH-58;
             Button(renderer_,ButtonRect(left+16,buttonY,buttonW,buttonH),"MENU",false);
-            Button(renderer_,ButtonRect(width/2-panelW/4-buttonW/2,buttonY,buttonW,buttonH),"PREVIOUS",tutorialPage_>0);
-            Button(renderer_,ButtonRect(width/2+panelW/4-buttonW/2,buttonY,buttonW,buttonH),tutorialPage_+1<tutorialPages_.size()?"NEXT":"FINISH",true);
+            Button(renderer_,ButtonRect(width/2-buttonW/2,buttonY,buttonW,buttonH),"PREVIOUS",tutorialPage_>0);
+            Button(renderer_,ButtonRect(left+panelW-buttonW-16,buttonY,buttonW,buttonH),tutorialPage_+1<tutorialPages_.size()?"NEXT":"FINISH",true);
             CenterText(renderer_,"LEFT / RIGHT OR ENTER TO NAVIGATE  |  ESC MENU",static_cast<float>(width)/2,static_cast<float>(top+panelH-18),1,kMuted);
             SDL_RenderPresent(renderer_);return;
         }

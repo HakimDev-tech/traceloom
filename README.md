@@ -192,3 +192,11 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Profile v2 already supports 16 chapter completion bits; this level requires no profile format change.
 - Added deterministic route coverage and raised campaign catalog validation to eleven levels. Chapter Select now uses width/height-aware compact/expanded geometry, consistent hitboxes, and automatic scrolling for short viewports. Build/test/runtime validation remains pending.
 - See `docs/gameplay/GDD_C19_PARALLAX.md` and `docs/quality/C19_STATUS.md`.
+
+
+## C20 — LAST THREAD (implementation pending validation)
+
+- Campaign finale, Chapter 12, combines Echo-operated switch, Echo-only relay, and final player-operated switch in a sequential three-gate route.
+- Added catalog count and deterministic full-route coverage; no new engine rules or profile-format changes.
+- Static review only. Build/test/runtime and playtest remain unverified.
+- See `docs/gameplay/GDD_C20_LAST_THREAD.md` and `docs/quality/C20_STATUS.md`.

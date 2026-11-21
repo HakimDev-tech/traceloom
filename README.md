@@ -59,7 +59,14 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - See `docs/gameplay/GDD_C6.md` and `docs/architecture/INTEGRATION_C6.md`
 
 
-## C7 — campaign expansion (implementation pending validation)\n\n- **RELAY:** two Echo-held gates with horizontal/vertical route transition.\n- **CROSSFADE:** Echo-held first gate and a live switch in the middle corridor.\n- **FOURFOLD:** three Echo-held gates plus a final live-operated switch barrier.\n- Profile remains the existing binary format; validation now supports six chapters and six completion bits. Level-select keyboard and pointer selection are campaign-size driven.\n- Deterministic full-solution tests were added for Chapters 4–6, alongside six-level catalog validation. These tests have not yet been executed on the C7 branch.\n- See `docs/gameplay/GDD_C7_EXPANSION.md`.
+## C7 — campaign expansion (implementation pending validation)
+
+- **RELAY:** two Echo-held gates with horizontal/vertical route transition.
+- **CROSSFADE:** Echo-held first gate and a live switch in the middle corridor.
+- **FOURFOLD:** three Echo-held gates plus a final live-operated switch barrier.
+- Profile remains the existing binary format; validation now supports six chapters and six completion bits. Level-select keyboard and pointer selection are campaign-size driven.
+- Deterministic full-solution tests were added for Chapters 4–6, alongside six-level catalog validation. These tests have not yet been executed on the C7 branch.
+- See `docs/gameplay/GDD_C7_EXPANSION.md`.
 
 ## Chantier 4 systems
 - bounded grid World and generation-checked entity handles

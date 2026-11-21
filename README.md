@@ -99,6 +99,14 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - No gameplay or persistence changes; source-only review, not compiled or runtime-verified.
 - See `docs/gameplay/GDD_C11_UI_UX.md` and `docs/quality/C11_STATUS.md`.
 
+
+## C12 — Echo-only plate mechanic (pending validation)
+
+- Added a pressure plate that activates only while an enabled Echo occupies it; Players cannot hold it.
+- FOURFOLD's central plate now uses this mechanic; the HUD and tile visual distinguish it.
+- Added gameplay unit coverage and a campaign solution assertion. Tests/build have not been run.
+- See `docs/gameplay/GDD_C12_ECHO_PLATE.md` and `docs/quality/C12_STATUS.md`.
+
 ## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries

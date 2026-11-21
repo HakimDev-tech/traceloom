@@ -464,7 +464,7 @@ TEST(Campaign, SecondVoiceEchoOperatesSwitchThenPlayerCompletesRoute) {
     ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(echoSwitch.IsValid()); ASSERT_TRUE(echoDoor.IsValid());
     ASSERT_TRUE(liveSwitch.IsValid()); ASSERT_TRUE(liveDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
 
-    recording::RecordingData tape{};
+    tle::recording::RecordingData tape{};
     tape.initialState = tle::simulation::SimulationState{0, 0};
     tape.finalTick = 5;
     tape.commands = {

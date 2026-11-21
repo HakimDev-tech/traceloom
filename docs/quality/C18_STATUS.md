@@ -15,6 +15,12 @@ C18 resolves the audit's testability gap for the user profile persistence format
 - Independent Python reference calculation confirmed the legacy fixture is 15 bytes (CRC `0xf391f32d`) and the v2 layout is 16 bytes with CRC stored at bytes 12–15 (CRC `0x5ffe0259`). This checks the expected layout, not the C++ implementation. C++ compilation and actual test execution **not performed**.
 - CI result not claimed.
 
+## CI runner incident (2026-11-21)
+- Build-and-test run `44937818953` and quality-follow-up run `44937818932` were associated with this head.
+- Build-and-test retry was requested for the failed jobs. The retry completed with all jobs marked failed, but GitHub exposed no job steps (`steps: []`) and no job log URLs; log download returned `BlobNotFound`/404.
+- This is evidence of a runner/workflow execution infrastructure failure before actionable job steps, not evidence that C++ compilation or tests failed. Root cause is not established; check repository Actions availability/billing/runner service before changing source to address the failure.
+- Workflow YAML was reviewed; triggers include feature-branch pushes, unrestricted PR targets, and manual dispatch. The connector exposes no workflow-dispatch action, so manual dispatch could not be initiated here.
+
 ## Remaining gates
 - Execute the new codec tests and full headless suite on a real CI runner.
 - Full C7–C18 build/test; campaign human playtest; Android runtime, signing and clean-install.

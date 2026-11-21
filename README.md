@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** C1–C5 are integrated. C6 adds a native SDL3 playable frontend, three puzzle chapters, recording and multi-Echo cooperation, progression, per-level TLES saves, menus/options, touch controls and Android packaging. Windows/Linux CI and quality workflows passed on commit `5f929f0`. The Android JNI header issue was corrected in the current branch, but latest Android build/emulator validation could not start with usable logs; no physical-device or release-ready validation is claimed.
+> **Development status:** C1–C6 form the integrated playable baseline. C7 is in progress on `feature/chantier-7-campaign-expansion`: the runtime catalog has six chapters, Chapters 4–6 are authored, campaign profile/level-select capacity was expanded, and deterministic solution tests were added. C7 changes are not build/test-verified; current hosted CI runs fail before exposing job steps/logs. Android and physical-device release validation remain incomplete.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
@@ -57,6 +57,16 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - Versioned profile plus per-level TLES gameplay save/load
 - Windows Release package; Android arm64 APK and emulator touch workflow configured (latest Android validation pending)
 - See `docs/gameplay/GDD_C6.md` and `docs/architecture/INTEGRATION_C6.md`
+
+
+## C7 — campaign expansion (implementation pending validation)
+
+- **RELAY:** two Echo-held gates with horizontal/vertical route transition.
+- **CROSSFADE:** Echo-held first gate and a live switch in the middle corridor.
+- **FOURFOLD:** three Echo-held gates plus a final live-operated switch barrier.
+- Profile remains the existing binary format; validation now supports six chapters and six completion bits. Level-select keyboard and pointer selection are campaign-size driven.
+- Deterministic full-solution tests were added for Chapters 4–6, alongside six-level catalog validation. These tests have not yet been executed on the C7 branch.
+- See `docs/gameplay/GDD_C7_EXPANSION.md`.
 
 ## Chantier 4 systems
 - bounded grid World and generation-checked entity handles

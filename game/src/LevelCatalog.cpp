@@ -119,6 +119,80 @@ std::span<const LevelDefinition> Campaign() noexcept {
                 "Echo 1: EAST x2, SOUTH x1. Echo 2: EAST x10, SOUTH x1. Then switch the final gate.",
                 std::move(walls), std::move(p)));
         }
+        {
+            constexpr std::uint32_t width = 18;
+            const std::uint32_t firstGate[]{6};
+            auto walls = Divider(width, 5, firstGate);
+            for (std::int32_t y = 1; y < 10; ++y)
+                if (y != 7) walls.push_back({10, y});
+            std::vector<LevelPlacement> p;
+            p.push_back({Actor({2, 2}, ActorKind::Player), {}});
+            const auto firstDoor = p.size();
+            p.push_back({Mechanism({6, 5}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({4, 3}, MechanismKind::PressurePlate), firstDoor});
+            const auto secondDoor = p.size();
+            p.push_back({Mechanism({10, 7}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({8, 3}, MechanismKind::PressurePlate), secondDoor});
+            p.push_back({Mechanism({15, 9}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(4, "RELAY", width, 12, {2, 2}, {15, 9},
+                "Stage two Echoes on separate plates. Cross the horizontal and vertical gates.",
+                "Echo 1: EAST x2, SOUTH. Echo 2: EAST x6, SOUTH. Then cross both open gates.",
+                std::move(walls), std::move(p)));
+        }
+        {
+            constexpr std::uint32_t width = 18;
+            const std::uint32_t firstGate[]{5};
+            const std::uint32_t secondGate[]{12};
+            auto walls = Divider(width, 5, firstGate);
+            auto secondWalls = Divider(width, 8, secondGate);
+            walls.insert(walls.end(), secondWalls.begin(), secondWalls.end());
+            std::vector<LevelPlacement> p;
+            p.push_back({Actor({2, 2}, ActorKind::Player), {}});
+            const auto plateDoor = p.size();
+            p.push_back({Mechanism({5, 5}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({3, 3}, MechanismKind::PressurePlate), plateDoor});
+            const auto switchDoor = p.size();
+            p.push_back({Mechanism({12, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({9, 6}, MechanismKind::Switch), switchDoor});
+            p.push_back({Mechanism({15, 10}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(5, "CROSSFADE", width, 13, {2, 2}, {15, 10},
+                "Hold the first gate with an Echo, then reach the switch in the middle corridor.",
+                "Echo: EAST, SOUTH. Cross gate one, move to the middle switch, then open gate two.",
+                std::move(walls), std::move(p)));
+        }
+        {
+            constexpr std::uint32_t width = 20;
+            const std::uint32_t firstGate[]{5};
+            auto walls = Divider(width, 5, firstGate);
+            const std::uint32_t gateTwo[]{10};
+            const std::uint32_t gateThree[]{15};
+            const std::uint32_t finalGate[]{17};
+            auto secondWalls = Divider(width, 8, gateTwo);
+            auto thirdWalls = Divider(width, 11, gateThree);
+            auto finalWalls = Divider(width, 13, finalGate);
+            walls.insert(walls.end(), secondWalls.begin(), secondWalls.end());
+            walls.insert(walls.end(), thirdWalls.begin(), thirdWalls.end());
+            walls.insert(walls.end(), finalWalls.begin(), finalWalls.end());
+            std::vector<LevelPlacement> p;
+            p.push_back({Actor({10, 2}, ActorKind::Player), {}});
+            const auto doorOne = p.size();
+            p.push_back({Mechanism({5, 5}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({5, 2}, MechanismKind::PressurePlate), doorOne});
+            const auto doorTwo = p.size();
+            p.push_back({Mechanism({10, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({10, 3}, MechanismKind::PressurePlate), doorTwo});
+            const auto doorThree = p.size();
+            p.push_back({Mechanism({15, 11}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({15, 2}, MechanismKind::PressurePlate), doorThree});
+            const auto finalDoor = p.size();
+            p.push_back({Mechanism({17, 13}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({11, 2}, MechanismKind::Switch), finalDoor});
+            p.push_back({Mechanism({18, 14}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(6, "FOURFOLD", width, 16, {10, 2}, {18, 14},
+                "Three Echoes hold three gates. Activate the final switch and cross the four barriers.",
+                "Echoes: WEST x5; SOUTH; EAST x5. Activate the switch EAST of spawn, then follow the gates.",
+                std::move(walls), std::move(p)));
+        }
         return result;
     }();
     return levels;

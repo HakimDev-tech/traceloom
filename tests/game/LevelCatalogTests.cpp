@@ -51,9 +51,34 @@ void VerifyMultiMechanismSolution(std::size_t levelIndex, const std::vector<Live
     EXPECT_TRUE(world.Get(switchDoor)->open);
 }
 
+using TestAction = std::pair<CommandKind, Direction>;
+tle::recording::RecordingData TapeFromDirections(const std::vector<Direction>& directions) {
+    tle::recording::RecordingData tape{};
+    tape.initialState = tle::simulation::SimulationState{0, 0};
+    tape.finalTick = directions.size();
+    for (std::size_t i = 0; i < directions.size(); ++i) {
+        EchoAction action = EchoAction::MoveNorth;
+        switch (directions[i]) {
+        case Direction::North: action = EchoAction::MoveNorth; break;
+        case Direction::East: action = EchoAction::MoveEast; break;
+        case Direction::South: action = EchoAction::MoveSouth; break;
+        case Direction::West: action = EchoAction::MoveWest; break;
+        }
+        const auto tick = static_cast<std::uint64_t>(i + 1);
+        tape.commands.push_back({{tick, tick, static_cast<std::int64_t>(action)}});
+    }
+    return tape;
+}
+void RunLiveSolution(World& world, EchoSystem& echoes, EntityId player, const std::vector<TestAction>& actions) {
+    for (const auto& [kind, direction] : actions) {
+        GameplayCommand command{world.Tick() + 1, 1, kind, player, {}, direction};
+        ASSERT_EQ(world.Queue(command), WorldError::None);
+        ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    }
+}
 TEST(Campaign, AllDefinitionsValidateAndInitialize) {
     const auto levels = traceloom::content::Campaign();
-    ASSERT_EQ(levels.size(), 3U);
+    ASSERT_EQ(levels.size(), 6U);
     for (const auto& level : levels) {
         EXPECT_EQ(ValidateLevel(level.data), LevelError::None) << level.data.name;
         const auto initialized = InitializeLevel(level.data);
@@ -150,6 +175,125 @@ TEST(Campaign, ConvergenceRequiresTwoEchoesAndTheLiveSwitch) {
     EXPECT_TRUE(world.Get(sw)->active);EXPECT_TRUE(world.Get(switchDoor)->open);
 }
 
+TEST(Campaign, RelaySolutionStagesTwoEchoesAndTraversesBothGates) {
+    const auto& level = traceloom::content::Campaign()[3];
+    auto initialized = InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world = std::move(initialized.world);
+    EntityId player{}, plateA{}, doorA{}, plateB{}, doorB{}, goal{};
+    for (const auto id : world.Entities()) {
+        const auto* entity = world.Get(id);
+        if (entity->actor == ActorKind::Player) player = id;
+        if (entity->mechanism == MechanismKind::PressurePlate) {
+            if (entity->position.x == 4) { plateA = id; doorA = entity->linkedEntity; }
+            if (entity->position.x == 8) { plateB = id; doorB = entity->linkedEntity; }
+        }
+        if (entity->mechanism == MechanismKind::Trigger) goal = id;
+    }
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(plateA.IsValid()); ASSERT_TRUE(doorA.IsValid());
+    ASSERT_TRUE(plateB.IsValid()); ASSERT_TRUE(doorB.IsValid()); ASSERT_TRUE(goal.IsValid());
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world, TapeFromDirections({Direction::East,Direction::East,Direction::South}), level.playerStart).Succeeded());
+    ASSERT_TRUE(echoes.Spawn(world, TapeFromDirections({Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,Direction::South}), level.playerStart).Succeeded());
+    for (int i = 0; i < 7; ++i) ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    ASSERT_TRUE(world.Get(plateA)->active); ASSERT_TRUE(world.Get(doorA)->open);
+    ASSERT_TRUE(world.Get(plateB)->active); ASSERT_TRUE(world.Get(doorB)->open);
+    std::vector<TestAction> actions;
+    actions.insert(actions.end(),4,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),4,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),4,{CommandKind::Move,Direction::East});
+    RunLiveSolution(world,echoes,player,actions);
+    EXPECT_EQ(world.Get(player)->position,level.goal);
+    EXPECT_TRUE(world.Get(goal)->active);
+    EXPECT_TRUE(world.Get(plateA)->active); EXPECT_TRUE(world.Get(doorA)->open);
+    EXPECT_TRUE(world.Get(plateB)->active); EXPECT_TRUE(world.Get(doorB)->open);
+}
+
+TEST(Campaign, CrossfadeSolutionUsesPlateAndMiddleSwitch) {
+    const auto& level = traceloom::content::Campaign()[4];
+    auto initialized = InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world = std::move(initialized.world);
+    EntityId player{}, plate{}, plateDoor{}, sw{}, switchDoor{}, goal{};
+    for (const auto id : world.Entities()) {
+        const auto* entity = world.Get(id);
+        if (entity->actor == ActorKind::Player) player = id;
+        if (entity->mechanism == MechanismKind::PressurePlate) { plate = id; plateDoor = entity->linkedEntity; }
+        if (entity->mechanism == MechanismKind::Switch) { sw = id; switchDoor = entity->linkedEntity; }
+        if (entity->mechanism == MechanismKind::Trigger) goal = id;
+    }
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(plate.IsValid()); ASSERT_TRUE(plateDoor.IsValid());
+    ASSERT_TRUE(sw.IsValid()); ASSERT_TRUE(switchDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world,TapeFromDirections({Direction::East,Direction::South}),level.playerStart).Succeeded());
+    for(int i=0;i<2;++i)ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    ASSERT_TRUE(world.Get(plate)->active); ASSERT_TRUE(world.Get(plateDoor)->open);
+    EXPECT_FALSE(world.Get(switchDoor)->open);
+    std::vector<TestAction> actions;
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),4,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),4,{CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Interact,Direction::East});
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),4,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::East});
+    RunLiveSolution(world,echoes,player,actions);
+    EXPECT_TRUE(world.Get(sw)->active); EXPECT_TRUE(world.Get(switchDoor)->open);
+    EXPECT_TRUE(world.Get(plate)->active); EXPECT_TRUE(world.Get(plateDoor)->open);
+    EXPECT_EQ(world.Get(player)->position,level.goal); EXPECT_TRUE(world.Get(goal)->active);
+}
+
+TEST(Campaign, FourfoldSolutionUsesThreeEchoesAndFinalSwitch) {
+    const auto& level = traceloom::content::Campaign()[5];
+    auto initialized = InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world = std::move(initialized.world);
+    EntityId player{}, plates[3]{}, doors[3]{}, sw{}, finalDoor{}, goal{};
+    for (const auto id : world.Entities()) {
+        const auto* entity = world.Get(id);
+        if (entity->actor == ActorKind::Player) player = id;
+        if (entity->mechanism == MechanismKind::PressurePlate) {
+            if (entity->position.x == 5) { plates[0]=id;doors[0]=entity->linkedEntity; }
+            if (entity->position.x == 10) { plates[1]=id;doors[1]=entity->linkedEntity; }
+            if (entity->position.x == 15) { plates[2]=id;doors[2]=entity->linkedEntity; }
+        }
+        if (entity->mechanism == MechanismKind::Switch) { sw=id;finalDoor=entity->linkedEntity; }
+        if (entity->mechanism == MechanismKind::Trigger) goal=id;
+    }
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(sw.IsValid()); ASSERT_TRUE(finalDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
+    for (int i=0;i<3;++i) { ASSERT_TRUE(plates[i].IsValid()); ASSERT_TRUE(doors[i].IsValid()); }
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world,TapeFromDirections({Direction::West,Direction::West,Direction::West,Direction::West,Direction::West}),level.playerStart).Succeeded());
+    ASSERT_TRUE(echoes.Spawn(world,TapeFromDirections({Direction::South}),level.playerStart).Succeeded());
+    ASSERT_TRUE(echoes.Spawn(world,TapeFromDirections({Direction::East,Direction::East,Direction::East,Direction::East,Direction::East}),level.playerStart).Succeeded());
+    for(int i=0;i<5;++i)ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    for(int i=0;i<3;++i){ASSERT_TRUE(world.Get(plates[i])->active);ASSERT_TRUE(world.Get(doors[i])->open);}
+    EXPECT_FALSE(world.Get(finalDoor)->open);
+    std::vector<TestAction> actions;
+    actions.push_back({CommandKind::Interact,Direction::East});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::West});
+    actions.push_back({CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::West});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
+    // Cross the final divider through its gate at x=17, reach row 14, then the trigger.
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
+    actions.push_back({CommandKind::Move,Direction::East});
+    RunLiveSolution(world,echoes,player,actions);
+    EXPECT_TRUE(world.Get(sw)->active); EXPECT_TRUE(world.Get(finalDoor)->open);
+    for(int i=0;i<3;++i){EXPECT_TRUE(world.Get(plates[i])->active);EXPECT_TRUE(world.Get(doors[i])->open);}
+    EXPECT_EQ(world.Get(player)->position,level.goal); EXPECT_TRUE(world.Get(goal)->active);
+}
 TEST(Campaign, FirstPuzzleEchoCanHoldThePressurePlateAfterItsTapeEnds) {
     const auto& level = traceloom::content::Campaign().front();
     auto initialized = InitializeLevel(level.data);

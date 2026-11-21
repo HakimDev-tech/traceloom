@@ -157,6 +157,7 @@ TEST(Echo, RejectsBadActionAndCapsControllers){World w{5,5};EchoSystem e;auto ba
 TEST(Echo, StopAndResetAreExplicit){World w{4,2};EchoSystem e;auto r=EchoTape();auto id=e.Spawn(w,r,{0,0});ASSERT_TRUE(id.Succeeded());ASSERT_EQ(e.Advance(w),WorldError::None);ASSERT_EQ(e.Stop(w,id.actor),EchoError::None);EXPECT_FALSE(w.Get(id.actor)->enabled);World resetWorld{4,2};EchoSystem resetEchoes;auto id2=resetEchoes.Spawn(resetWorld,r,{0,0});ASSERT_TRUE(id2.Succeeded());ASSERT_EQ(resetEchoes.Reset(resetWorld,id2.actor),EchoError::None);EXPECT_EQ(resetWorld.Get(id2.actor)->position,(Cell{0,0}));}
 }}
 
+namespace tle::gameplay { namespace {
 TEST(Mechanism, EchoPlateOnlyActivatesForEchoAndKeepsLinkedDoorOpen) {
     World w{4,2};
     auto player=w.Spawn(Player({1,0}));
@@ -170,3 +171,5 @@ TEST(Mechanism, EchoPlateOnlyActivatesForEchoAndKeepsLinkedDoorOpen) {
     w.Get(echoId.id)->enabled=false;ASSERT_TRUE(w.Advance().Succeeded());EXPECT_FALSE(w.Get(plateId.id)->active);EXPECT_FALSE(w.Get(doorId.id)->open);
     SaveData save{w.Snapshot(),{}};std::vector<std::uint8_t> bytes;ASSERT_EQ(SerializeSave(save,bytes),SaveError::None);SaveData decoded{};ASSERT_EQ(DeserializeSave(bytes,decoded),SaveError::None);EXPECT_EQ(decoded.world,w.Snapshot());
 }
+
+}}

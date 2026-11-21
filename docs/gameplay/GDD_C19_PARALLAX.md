@@ -11,8 +11,8 @@ Chapter 11 tests sequential cooperation over three crossings, combining a standa
 
 ## Intended recording sequence
 1. Echo A: East ×2, South — remains on the first plate.
-2. Echo B: East ×3, South ×3, East ×6, South ×2 — crosses gate one and holds the Echo-only relay.
-3. Player: East ×3, South ×3, East ×6, East, South ×4, East ×4, South, Interact south, South ×3, East ×2, South — opens the final switch gate and reaches the exit.
+2. Echo B: East ×3, South ×4, East ×6, South — crosses gate one and holds the Echo-only relay.
+3. Player: East ×3, South ×4, East ×7, South ×4, East ×4, Interact south, South ×3, East ×2, South — opens the final switch gate and reaches the exit.
 
 ## Acceptance criteria
 - All three gates remain closed until their controlling mechanism is active.

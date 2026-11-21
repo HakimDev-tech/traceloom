@@ -60,7 +60,8 @@ CodecError Decode(std::span<const std::uint8_t> bytes,Profile& output) {
     if(bytes.size()!=kV1Size&&bytes.size()!=kV2Size)return CodecError::Truncated;
     if(!std::equal(kMagic.begin(),kMagic.end(),bytes.begin()))return CodecError::InvalidFile;
     const auto version=bytes[4];
-    if(version==1&&bytes.size()==kV1Size) {
+    if(version==1) {
+        if(bytes.size()!=kV1Size)return CodecError::InvalidFile;
         if(Get32(bytes,11)!=Crc32(bytes.first(11)))return CodecError::IntegrityFailure;
         Profile candidate{};
         candidate.unlocked=bytes[5];

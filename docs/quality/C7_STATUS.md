@@ -15,6 +15,7 @@
   - **6 — FOURFOLD:** three Echo-held gates in sequence plus a final switch-operated gate.
 - Added catalog validation expectation for six levels and deterministic solution tests for levels 4–6, including mechanism states and exit activation.
 - README and C7 game-design document updated.
+- A source-level review caught and corrected the FOURFOLD test route: it now crosses the final divider through the gate at x=17 before reaching the trigger. The compact chapter-select footer hint is hidden to avoid overlapping the Back button at short viewport heights. Both changes remain uncompiled/unexecuted.
 
 ## Important validation statement
 

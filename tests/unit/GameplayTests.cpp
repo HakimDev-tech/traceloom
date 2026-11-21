@@ -156,3 +156,16 @@ TEST(Echo, ReplayFailureRollsBackWorldAndCursor){recording::RecordingData tape{}
 TEST(Echo, RejectsBadActionAndCapsControllers){World w{5,5};EchoSystem e;auto bad=EchoTape();bad.commands[0].command.delta=42;EXPECT_EQ(e.Spawn(w,bad,{0,0}).error,EchoError::InvalidRecording);auto good=EchoTape();for(std::size_t i=0;i<kMaxEchoes;++i)ASSERT_TRUE(e.Spawn(w,good,{static_cast<std::int32_t>(i),1}).Succeeded());EXPECT_EQ(e.Spawn(w,good,{0,2}).error,EchoError::Limit);}
 TEST(Echo, StopAndResetAreExplicit){World w{4,2};EchoSystem e;auto r=EchoTape();auto id=e.Spawn(w,r,{0,0});ASSERT_TRUE(id.Succeeded());ASSERT_EQ(e.Advance(w),WorldError::None);ASSERT_EQ(e.Stop(w,id.actor),EchoError::None);EXPECT_FALSE(w.Get(id.actor)->enabled);World resetWorld{4,2};EchoSystem resetEchoes;auto id2=resetEchoes.Spawn(resetWorld,r,{0,0});ASSERT_TRUE(id2.Succeeded());ASSERT_EQ(resetEchoes.Reset(resetWorld,id2.actor),EchoError::None);EXPECT_EQ(resetWorld.Get(id2.actor)->position,(Cell{0,0}));}
 }}
+
+TEST(Mechanism, EchoPlateOnlyActivatesForEchoAndKeepsLinkedDoorOpen) {
+    World w{4,2};
+    auto player=w.Spawn(Player({1,0}));
+    EntityDescriptor echo{};echo.position={0,0};echo.actor=ActorKind::Echo;echo.collider={true,false,true,2,0xffffffffU};auto echoId=w.Spawn(echo);
+    EntityDescriptor plate{};plate.position={1,0};plate.mechanism=MechanismKind::EchoPlate;auto plateId=w.Spawn(plate);
+    EntityDescriptor door=Solid({2,0});door.mechanism=MechanismKind::Door;auto doorId=w.Spawn(door);
+    ASSERT_TRUE(player.id.IsValid());ASSERT_TRUE(echoId.id.IsValid());ASSERT_TRUE(plateId.id.IsValid());ASSERT_TRUE(doorId.id.IsValid());
+    w.Get(plateId.id)->linkedEntity=doorId.id;
+    ASSERT_TRUE(w.Advance().Succeeded());EXPECT_FALSE(w.Get(plateId.id)->active);EXPECT_FALSE(w.Get(doorId.id)->open);
+    w.Get(echoId.id)->position={1,0};ASSERT_TRUE(w.Advance().Succeeded());EXPECT_TRUE(w.Get(plateId.id)->active);EXPECT_TRUE(w.Get(doorId.id)->open);
+    w.Get(echoId.id)->enabled=false;ASSERT_TRUE(w.Advance().Succeeded());EXPECT_FALSE(w.Get(plateId.id)->active);EXPECT_FALSE(w.Get(doorId.id)->open);
+}

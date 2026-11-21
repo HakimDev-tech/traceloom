@@ -4,7 +4,7 @@
 Chapter 11 tests sequential cooperation over three crossings, combining a standard pressure plate, an Echo-only plate, and a live player switch.
 
 ## Geometry
-- Grid 20 × 15; start (2,2); exit (18,14).
+- Grid 20 × 16; start (2,2); exit (18,14).
 - Divider y=5, gate x=5; PressurePlate (4,3) opens Door (5,5).
 - Divider y=9, gate x=12; EchoPlate (11,7) opens Door (12,9).
 - Divider y=12, gate x=16; Switch (16,11) opens Door (16,12).

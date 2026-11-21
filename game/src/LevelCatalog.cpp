@@ -162,7 +162,8 @@ std::span<const LevelDefinition> Campaign() noexcept {
         }
         {
             constexpr std::uint32_t width = 20;
-            auto walls = Divider(width, 5, std::span<const std::uint32_t>{});
+            const std::uint32_t firstGate[]{5};
+            auto walls = Divider(width, 5, firstGate);
             const std::uint32_t gateTwo[]{10};
             const std::uint32_t gateThree[]{15};
             const std::uint32_t finalGate[]{17};
@@ -172,9 +173,6 @@ std::span<const LevelDefinition> Campaign() noexcept {
             walls.insert(walls.end(), secondWalls.begin(), secondWalls.end());
             walls.insert(walls.end(), thirdWalls.begin(), thirdWalls.end());
             walls.insert(walls.end(), finalWalls.begin(), finalWalls.end());
-            // The first divider's gate is at x=5; the empty gate list above is
-            // replaced by the opening for its plate-linked door.
-            walls.erase(std::remove(walls.begin(), walls.end(), Cell{5, 5}), walls.end());
             std::vector<LevelPlacement> p;
             p.push_back({Actor({10, 2}, ActorKind::Player), {}});
             const auto doorOne = p.size();

@@ -275,7 +275,7 @@ private:
         if(bytes[4]!=kProfileVersion||bytes.size()!=16||
            Get32(bytes,12)!=Crc32(std::span<const std::uint8_t>(bytes).first(12)))return;
         const auto completed=static_cast<std::uint16_t>(bytes[7]|(static_cast<std::uint16_t>(bytes[8])<<8U));
-        if(bytes[5]<1||bytes[5]>9||bytes[6]>8||completed>511||bytes[9]>100||bytes[10]>1||bytes[11]>1||bytes[6]>=bytes[5])return;
+        if(bytes[5]<1||bytes[5]>16||bytes[6]>15||bytes[9]>100||bytes[10]>1||bytes[11]>1||bytes[6]>=bytes[5])return;
         data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=completed;
         data_.volume=bytes[9];data_.fullscreen=bytes[10]!=0;data_.highContrast=bytes[11]!=0;
     }

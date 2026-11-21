@@ -9,7 +9,8 @@
 - C7 branch created from the C6 integration branch.
 - Profile validation now accepts up to 6 unlocked chapters, level indices 0–5 and a six-bit completion mask (0–63). The binary profile format and version remain unchanged; existing three-chapter profiles remain valid.
 - Level-select keyboard count, pointer hit-testing and Back action now use the campaign size rather than a hard-coded three-item list. Layout spacing/card height was compacted to fit six entries.
-- Added Chapters 4–6 (RELAY, CROSSFADE, FOURFOLD) to the runtime catalog and authored deterministic solution tests for all three. Tests are added but **not executed**.\n- Current code is unbuild-verified; hosted CI startup/log access is unavailable. No claim of tested or playable C7 is made.
+- Added Chapters 4–6 (RELAY, CROSSFADE, FOURFOLD) to the runtime catalog and authored deterministic solution tests for all three. Tests are added but **not executed**.
+- Current code is unbuild-verified; hosted CI startup/log access is unavailable. No claim of tested or playable C7 is made.
 
 ## C7 goal
 

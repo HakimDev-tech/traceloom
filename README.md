@@ -83,6 +83,14 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - Source-level review only; no build, tests, or playtest performed.
 - See `docs/gameplay/GDD_C9_CAMPAIGN_QUALITY.md` and `docs/quality/C9_STATUS.md`.
 
+## C10 — Premium game feel & feedback (implementation pending validation)
+
+- Exit/trigger tile now has a slow breathing beacon outline; activated switches have a cyan pulse to strengthen state readability.
+- Chapter completion screen adds chapter position, persistent completion progress, and next-chapter/campaign-complete orientation.
+- No new assets or dependencies.
+- Source-level only; no build or runtime validation.
+- See `docs/gameplay/GDD_C10_GAME_FEEL.md` and `docs/quality/C10_STATUS.md`.
+
 ## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries

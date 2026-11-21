@@ -14,5 +14,5 @@
 - Static route review only; C++ compilation, GoogleTest/CTest, runtime and human playtesting are not performed.
 
 ## Blockers / next gates
-- CI runner failure continues to produce completed-failure jobs without step or log metadata. Root cause is unknown and not attributed to this change.
+- CI runs on C20 head: Build-and-test `44940790446` (9 jobs) and Quality follow-up `44940790447` (5 jobs) ended failed. Jobs expose no steps/logs; log download returns BlobNotFound. Root cause is unknown and not attributed to this change.
 - Full stacked-chain integration and human playtesting remain release gates.

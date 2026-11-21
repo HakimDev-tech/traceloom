@@ -12,6 +12,8 @@
 - Player solution traverses both gated passages, operates the final switch, and reaches the exit.
 
 ## Validation status
-- Test authored; execution pending CI result.
-- Not locally compiled or playtested in this edit pass.
-- Profile expansion requires regression testing with existing six-chapter profile files.
+- Test authored and CI was triggered through a temporary validation PR targeting `main` (PR #15, now closed without merge).
+- CI runs failed immediately across all jobs; GitHub returned empty step lists and unavailable logs (`BlobNotFound`), so failures could not be attributed to source or infrastructure from logs.
+- Local clone/build was attempted but the container could not resolve `github.com`; local compilation and tests were therefore unavailable.
+- Independent grid-path check confirms the authored player route reaches (18,14) without intersecting static walls, assuming the two Echo doors and final switch door are open.
+- Runtime playtest and profile-save regression testing remain pending.

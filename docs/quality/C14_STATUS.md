@@ -9,6 +9,7 @@
 ## Review notes
 - Intended Echo tape is East ×3, South, Interact. Switch is north of Echo position (5,3); Echo Interact defaults north.
 - Player route crosses the Echo-controlled gate, operates the live switch, crosses the second gate and reaches the exit.
+- Independently simulated the Echo path and the player path against the authored divider geometry; player route reaches (15,10) when both linked doors are open.
 - Source-level review only.
 
 ## Validation

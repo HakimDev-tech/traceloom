@@ -9,7 +9,7 @@ Chapter 8 introduces a recorded Echo operating a switch. The player must create 
 - Second divider y=8, gate x=12; live switch (11,6) controls door (12,8).
 
 ## Intended solution
-1. Record East ×3, South, Interact (the Echo interaction defaults north). Echo reaches (5,3) and interacts north with the switch at (5,2).
+1. Record East ×3, South, Interact. The Echo's nearest-target selection picks the adjacent switch north of its final cell. Echo reaches (5,3) and uses its Interact action; automatic target selection chooses the adjacent switch at (5,2).
 2. Player crosses the first gate and approaches the second switch from the west.
 3. Interact East, cross the second gate, and reach the exit.
 

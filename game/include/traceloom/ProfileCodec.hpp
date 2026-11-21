@@ -24,7 +24,7 @@ enum class CodecError : std::uint8_t {
     IntegrityFailure,
 };
 
-[[nodiscard]] CodecError Encode(const Profile& profile, std::vector<std::uint8_t>& output) noexcept;
-[[nodiscard]] CodecError Decode(std::span<const std::uint8_t> bytes, Profile& output) noexcept;
+[[nodiscard]] CodecError Encode(const Profile& profile, std::vector<std::uint8_t>& output);
+[[nodiscard]] CodecError Decode(std::span<const std::uint8_t> bytes, Profile& output);
 
 } // namespace traceloom::content::profile

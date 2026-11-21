@@ -706,7 +706,8 @@ private:
             Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),58.0F},Color{49,68,87});
             Text(renderer_,"L"+std::to_string(currentLevel_+1)+" "+level.data.name,20,68,1,kAccent,static_cast<float>(width-40));
             WrappedText(renderer_,level.objective,20,82,1,kText,static_cast<float>(width-40),1);
-            WrappedText(renderer_,messageTicks_>0?std::string_view(message_):std::string_view(level.hint),20,94,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
+            const std::string hintLine="TR "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  "+(messageTicks_>0?message_:level.hint);
+            WrappedText(renderer_,hintLine,20,94,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
             Text(renderer_,mechanismStatus,20,108,1,kGold,static_cast<float>(width-40));
             const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;
             Text(renderer_,recording_?(recordBlink?"REC":"REC "):"IDLE",static_cast<float>(width-56),68,1,recording_&&recordBlink?kDanger:kMuted);

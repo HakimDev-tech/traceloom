@@ -38,7 +38,7 @@ constexpr int kWindowWidth = 1200;
 constexpr int kWindowHeight = 780;
 constexpr std::uint32_t kTickMilliseconds = 125;
 constexpr std::size_t kMaxTracks = kMaxEchoes;
-constexpr std::uint8_t kProfileVersion = 1;
+constexpr std::uint8_t kProfileVersion = 2;
 
 struct Color final { std::uint8_t r, g, b, a{255}; };
 constexpr Color kInk{13, 19, 31}, kPanel{21, 31, 47};
@@ -223,7 +223,7 @@ std::uint32_t Get32(std::span<const std::uint8_t> bytes,std::size_t pos){return 
 struct Profile final {
     std::uint8_t unlocked{1};
     std::uint8_t lastLevel{0};
-    std::uint8_t completedMask{0};
+    std::uint16_t completedMask{0};
     std::uint8_t volume{55};
     bool fullscreen{false};
     bool highContrast{false};
@@ -248,7 +248,8 @@ public:
     std::filesystem::path SavePath(std::size_t level)const{return root_/("gameplay-level-"+std::to_string(level+1)+".tles");}
     void Save() {
         if(!initialized_)return;
-        std::vector<std::uint8_t> bytes{'T','L','P','R',kProfileVersion,data_.unlocked,data_.lastLevel,data_.completedMask,data_.volume,
+        std::vector<std::uint8_t> bytes{'T','L','P','R',kProfileVersion,data_.unlocked,data_.lastLevel,
+            static_cast<std::uint8_t>(data_.completedMask&0xffU),static_cast<std::uint8_t>(data_.completedMask>>8U),data_.volume,
             static_cast<std::uint8_t>(data_.fullscreen),static_cast<std::uint8_t>(data_.highContrast)};
         Put32(bytes,Crc32(bytes));
         (void)tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
@@ -257,22 +258,27 @@ private:
     void Load() {
         std::ifstream file(root_/"profile.bin",std::ios::binary);
         if(!file)return;
-        // The profile format is fixed-size (15 bytes). Reject oversized or
-        // truncated files before allocating/reading untrusted disk contents.
         file.seekg(0,std::ios::end);
-        if(file.tellg()!=std::streampos{15})return;
+        const auto size=file.tellg();
+        if(size!=std::streampos{15}&&size!=std::streampos{16})return;
         file.seekg(0,std::ios::beg);
-        std::array<std::uint8_t,15> bytes{};
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
         if(!file.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return;
-        if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=kProfileVersion||
-           Get32(bytes,11)!=Crc32(std::span<const std::uint8_t>(bytes).first(11)))return;
-        if(bytes[5]<1||bytes[5]>8||bytes[6]>7||bytes[8]>100||bytes[9]>1||bytes[10]>1||bytes[6]>=bytes[5])return;
-        data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=bytes[7];data_.volume=bytes[8];
-        data_.fullscreen=bytes[9]!=0;data_.highContrast=bytes[10]!=0;
+        if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R')return;
+        if(bytes[4]==1&&bytes.size()==15) {
+            if(Get32(bytes,11)!=Crc32(std::span<const std::uint8_t>(bytes).first(11)))return;
+            if(bytes[5]<1||bytes[5]>8||bytes[6]>7||bytes[8]>100||bytes[9]>1||bytes[10]>1||bytes[6]>=bytes[5])return;
+            data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=bytes[7];
+            data_.volume=bytes[8];data_.fullscreen=bytes[9]!=0;data_.highContrast=bytes[10]!=0;
+            return;
+        }
+        if(bytes[4]!=kProfileVersion||bytes.size()!=16||
+           Get32(bytes,12)!=Crc32(std::span<const std::uint8_t>(bytes).first(12)))return;
+        const auto completed=static_cast<std::uint16_t>(bytes[7]|(static_cast<std::uint16_t>(bytes[8])<<8U));
+        if(bytes[5]<1||bytes[5]>9||bytes[6]>8||completed>511||bytes[9]>100||bytes[10]>1||bytes[11]>1||bytes[6]>=bytes[5])return;
+        data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=completed;
+        data_.volume=bytes[9];data_.fullscreen=bytes[10]!=0;data_.highContrast=bytes[11]!=0;
     }
-    std::filesystem::path root_{};
-    Profile data_{};
-    bool initialized_{false};
 };
 
 class Audio final {
@@ -470,7 +476,7 @@ private:
         SDL_Log("TRACELOOM_LEVEL_COMPLETE:%zu",currentLevel_+1);
         audio_.SetTheme(Audio::Theme::Victory);
         screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
-        profile_.Mutable().completedMask=static_cast<std::uint8_t>(profile_.Data().completedMask|(1U<<currentLevel_));
+        profile_.Mutable().completedMask=static_cast<std::uint16_t>(profile_.Data().completedMask|(1U<<currentLevel_));
         if(currentLevel_+1<content::Campaign().size())
             profile_.Mutable().unlocked=std::max(profile_.Data().unlocked,static_cast<std::uint8_t>(currentLevel_+2));
         profile_.Save();Haptic(40);

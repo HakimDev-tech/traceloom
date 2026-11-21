@@ -78,7 +78,7 @@ void RunLiveSolution(World& world, EchoSystem& echoes, EntityId player, const st
 }
 TEST(Campaign, AllDefinitionsValidateAndInitialize) {
     const auto levels = traceloom::content::Campaign();
-    ASSERT_EQ(levels.size(), 7U);
+    ASSERT_EQ(levels.size(), 8U);
     for (const auto& level : levels) {
         EXPECT_EQ(ValidateLevel(level.data), LevelError::None) << level.data.name;
         const auto initialized = InitializeLevel(level.data);
@@ -443,6 +443,61 @@ TEST(Campaign, AfterimageSolutionUsesTwoEchoOnlyPlatesAndFinalSwitch) {
     EXPECT_TRUE(world.Get(sw)->active); EXPECT_TRUE(world.Get(finalDoor)->open);
     EXPECT_TRUE(world.Get(echoPlateOne)->active); EXPECT_TRUE(world.Get(doorOne)->open);
     EXPECT_TRUE(world.Get(echoPlateTwo)->active); EXPECT_TRUE(world.Get(doorTwo)->open);
+    EXPECT_EQ(world.Get(player)->position, level.goal);
+    EXPECT_TRUE(world.Get(goal)->active);
+}
+TEST(Campaign, SecondVoiceEchoOperatesSwitchThenPlayerCompletesRoute) {
+    const auto& level = traceloom::content::Campaign()[7];
+    auto initialized = InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world = std::move(initialized.world);
+    EntityId player{}, echoSwitch{}, echoDoor{}, liveSwitch{}, liveDoor{}, goal{};
+    for (const auto id : world.Entities()) {
+        const auto* entity = world.Get(id);
+        if (entity->actor == ActorKind::Player) player = id;
+        if (entity->mechanism == MechanismKind::Switch) {
+            if (entity->position == (Cell{5,2})) { echoSwitch = id; echoDoor = entity->linkedEntity; }
+            if (entity->position.x == 11) { liveSwitch = id; liveDoor = entity->linkedEntity; }
+        }
+        if (entity->mechanism == MechanismKind::Trigger) goal = id;
+    }
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(echoSwitch.IsValid()); ASSERT_TRUE(echoDoor.IsValid());
+    ASSERT_TRUE(liveSwitch.IsValid()); ASSERT_TRUE(liveDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
+
+    tle::recording::RecordingData tape{};
+    tape.initialState = tle::simulation::SimulationState{0, 0};
+    tape.finalTick = 5;
+    tape.commands = {
+        {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{3,3,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{4,4,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{5,5,static_cast<std::int64_t>(EchoAction::Interact)}}
+    };
+    EchoSystem echoes;
+    const auto spawned = echoes.Spawn(world, tape, level.playerStart);
+    ASSERT_TRUE(spawned.Succeeded());
+    for (int tick = 0; tick < 5; ++tick) ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    EXPECT_EQ(world.Get(spawned.actor)->position, (Cell{5,3}));
+    EXPECT_TRUE(world.Get(echoSwitch)->active);
+    EXPECT_TRUE(world.Get(echoDoor)->open);
+    EXPECT_FALSE(world.Get(liveDoor)->open);
+
+    const std::vector<TestAction> actions = {
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::North},{CommandKind::Interact,Direction::East},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::South}
+    };
+    RunLiveSolution(world, echoes, player, actions);
+    EXPECT_TRUE(world.Get(liveSwitch)->active);
+    EXPECT_TRUE(world.Get(liveDoor)->open);
+    EXPECT_TRUE(world.Get(echoSwitch)->active);
+    EXPECT_TRUE(world.Get(echoDoor)->open);
     EXPECT_EQ(world.Get(player)->position, level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
 }

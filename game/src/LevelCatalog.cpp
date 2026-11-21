@@ -219,6 +219,27 @@ std::span<const LevelDefinition> Campaign() noexcept {
                 "Two Echoes must hold different plates at once. Their routes are short; the exit route is not.",
                 std::move(walls), std::move(p)));
         }
+        {
+            constexpr std::uint32_t width = 18;
+            const std::uint32_t echoGate[]{6};
+            const std::uint32_t liveGate[]{12};
+            auto walls = Divider(width, 5, echoGate);
+            auto secondWalls = Divider(width, 8, liveGate);
+            walls.insert(walls.end(), secondWalls.begin(), secondWalls.end());
+            std::vector<LevelPlacement> p;
+            p.push_back({Actor({2, 2}, ActorKind::Player), {}});
+            const auto echoDoor = p.size();
+            p.push_back({Mechanism({6, 5}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({5, 2}, MechanismKind::Switch), echoDoor});
+            const auto liveDoor = p.size();
+            p.push_back({Mechanism({12, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({11, 6}, MechanismKind::Switch), liveDoor});
+            p.push_back({Mechanism({15, 10}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(8, "SECOND VOICE", width, 12, {2, 2}, {15, 10},
+                "Record an Echo to operate the first switch. Reach and operate the second switch yourself.",
+                "Echoes can interact. End beside the first switch, then record Interact.",
+                std::move(walls), std::move(p)));
+        }
         return result;
     }();
     return levels;

@@ -145,3 +145,11 @@ Build with a game-enabled preset, then run the traceloom_game executable. Contro
 
 ## License
 MIT. See LICENSE; dependencies retain upstream licenses.
+
+
+## C14 — SECOND VOICE (implementation pending validation)
+
+- Chapter 8 teaches that Echoes can operate switches, not only occupy plates; the player then completes a second live-switch route.
+- Added deterministic campaign solution coverage for Echo interaction and both doors.
+- Profile bounds now accommodate eight chapters and completion bits without changing its binary layout.
+- See `docs/gameplay/GDD_C14_SECOND_VOICE.md` and `docs/quality/C14_STATUS.md`.

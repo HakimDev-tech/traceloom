@@ -524,9 +524,9 @@ TEST(Campaign, ResonanceTwoEchoesAndLiveSwitchCompleteNine) {
     EchoSystem echoes;
     const auto tapeA = TapeFromDirections({Direction::East, Direction::South});
     const auto tapeB = TapeFromDirections({
-        Direction::East,Direction::East,Direction::South,Direction::South,
+        Direction::East,Direction::East,Direction::South,Direction::South,Direction::South,
         Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,
-        Direction::South,Direction::South,Direction::South
+        Direction::South,Direction::South
     });
     ASSERT_TRUE(echoes.Spawn(world,tapeA,level.playerStart).Succeeded());
     auto tapeBInteract = tapeB;

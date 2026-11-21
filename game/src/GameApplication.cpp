@@ -687,8 +687,8 @@ private:
             WrappedText(renderer_,level.hint,static_cast<float>(panelX+12),154,1,kMuted,panelTextWidth,2);
             Text(renderer_,"TRACKS "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+12),174,1,kEcho);
             const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+12),190,1,recording_&&recordBlink?kDanger:kMuted);
-            Text(renderer_,"ECHOES",static_cast<float>(panelX+12),208,1,kEcho);
-            int row=224;
+            Text(renderer_,"ECHOES",static_cast<float>(panelX+12),236,1,kEcho);
+            int row=252;
             for(const auto&track:echoes_.Snapshot()){
                 const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
                 Text(renderer_,state,static_cast<float>(panelX+12),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);

@@ -7,7 +7,7 @@
 - Profile validation bounds updated for eight unlocks / eight completion bits without changing serialized profile layout/version.
 
 ## Review notes
-- Intended Echo tape is East ×3, South, Interact. Switch is east of Echo position (5,3).
+- Intended Echo tape is East ×3, South, Interact. Switch is north of Echo position (5,3); Echo Interact defaults north.
 - Player route crosses the Echo-controlled gate, operates the live switch, crosses the second gate and reaches the exit.
 - Source-level review only.
 

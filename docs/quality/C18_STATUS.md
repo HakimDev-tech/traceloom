@@ -20,6 +20,7 @@ C18 resolves the audit's testability gap for the user profile persistence format
 - Build-and-test retry was requested for the failed jobs. The retry completed with all jobs marked failed, but GitHub exposed no job steps (`steps: []`) and no job log URLs; log download returned `BlobNotFound`/404.
 - This is evidence of a runner/workflow execution infrastructure failure before actionable job steps, not evidence that C++ compilation or tests failed. Root cause is not established; check repository Actions availability/billing/runner service before changing source to address the failure.
 - Workflow YAML was reviewed; triggers include feature-branch pushes, unrestricted PR targets, and manual dispatch. The connector exposes no workflow-dispatch action, so manual dispatch could not be initiated here.
+- The same no-steps/no-log pattern is present in C6 PR #7 run `44822291078` across its nine jobs, indicating the issue predates C18 and is not isolated to the profile-codec change.
 
 ## Remaining gates
 - Execute the new codec tests and full headless suite on a real CI runner.

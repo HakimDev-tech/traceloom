@@ -84,16 +84,16 @@ TEST(ProfileCodec, RejectsBadChecksumWithoutChangingOutput) {
 
 TEST(ProfileCodec, RejectsTruncatedAndUnexpectedLengths) {
     const std::vector<std::uint8_t> shortBytes{'T','L','P','R',2};
-    EXPECT_EQ(Decode(shortBytes,Profile{}),CodecError::Truncated);
+    Profile decoded{};
+    EXPECT_EQ(Decode(shortBytes,decoded),CodecError::Truncated);
     auto v1=LegacyV1Fixture();v1.push_back(0);
-    EXPECT_EQ(Decode(v1,Profile{}),CodecError::Truncated);
+    EXPECT_EQ(Decode(v1,decoded),CodecError::Truncated);
 }
 
 TEST(ProfileCodec, RejectsInvalidV1BoundsAndV2Bounds) {
     auto legacy=LegacyV1Fixture();
-    legacy[5]=9;AppendCrc(std::vector<std::uint8_t>{}); // no-op helper sanity
-    legacy.resize(11);AppendCrc(legacy);
-    EXPECT_EQ(Decode(legacy,Profile{}),CodecError::InvalidProfile);
+    legacy[5]=9;legacy.resize(11);AppendCrc(legacy);
+    EXPECT_EQ(Decode(legacy,decoded),CodecError::InvalidProfile);
 
     Profile invalid{};invalid.unlocked=0;
     std::vector<std::uint8_t> out{0xaa,0xbb};
@@ -103,8 +103,8 @@ TEST(ProfileCodec, RejectsInvalidV1BoundsAndV2Bounds) {
 
 TEST(ProfileCodec, RejectsInvalidBooleanAndUnknownVersion) {
     auto legacy=LegacyV1Fixture();legacy[9]=2;legacy.resize(11);AppendCrc(legacy);
-    EXPECT_EQ(Decode(legacy,Profile{}),CodecError::InvalidFile);
+    EXPECT_EQ(Decode(legacy,decoded),CodecError::InvalidFile);
     auto v2=std::vector<std::uint8_t>{'T','L','P','R',9,1,0,0,0,55,0,0};
     AppendCrc(v2);
-    EXPECT_EQ(Decode(v2,Profile{}),CodecError::UnsupportedVersion);
+    EXPECT_EQ(Decode(v2,decoded),CodecError::UnsupportedVersion);
 }

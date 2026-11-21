@@ -38,7 +38,7 @@ The top status claimed C7 was in progress, despite the repository branch carryin
 
 C15 changes profile serialization (15-byte v1 to 16-byte v2) and reads the legacy format inside SDL-bound `GameApplication.cpp`. Existing headless tests do not exercise that migration path. Source review indicates the conversion, bounds checks and CRC offsets, but that is insufficient for a release-critical persistence migration.
 
-**Required follow-up before integration:** extract the profile codec into a testable, SDL-independent unit and add fixtures for valid v1 migration, v2 round-trip, bad CRC, invalid bounds, truncated/extra bytes and preservation of default output on failure.
+**Remediation in C18:** extracted the codec into a testable, SDL-independent source/header and added fixtures for v1 migration, v2 round-trip and 16-bit masks, CRC failure, malformed lengths, invalid flags/bounds and unchanged output on failure. Tests are authored but not executed yet; validation remains pending CI.
 
 ### F-04 — Campaign branch has no verified full-head build/test evidence (HIGH)
 
@@ -59,10 +59,18 @@ Route tests can prove the intended deterministic command sequences, but not teac
 - README status corrected to reflect C6 evidence and C7–C16 validation limitations.
 - Audit findings and integration gates recorded.
 
+## CI runner incident follow-up (2026-11-21)
+
+- C18 Build-and-test run `44937818953` and Quality follow-up run `44937818932` are reported failed.
+- A retry of failed jobs was requested. Retry job records still have no steps (`steps: []`), and job logs are unavailable (404 `BlobNotFound`).
+- No compile/test step appears to have started in the accessible job payloads. The same pattern is present in the C6 PR #7 run `44822291078` (nine jobs), so this is not specific to C18. Treat it as an infrastructure/Actions availability issue pending confirmation, not a source-code diagnosis. Root cause remains unknown.
+- The workflow file was inspected and its triggers are configured for `feature/**` pushes, all pull-request base branches, and `workflow_dispatch`. This connector has no dispatch action, so an explicit manual run could not be started.
+- Next operational action: inspect repository Settings → Actions (workflow permissions, Actions enabled, runner/billing availability) and GitHub Status for Actions incidents; then trigger a fresh run. No source changes should be made solely to address this runner-level failure.
+
 ## Recommended integration order (no merges performed)
 
 1. Recover/understand hosted CI runner failures.
-2. Test the profile codec migration (F-03) and resolve any defects.
+2. Run C18 profile codec tests and fix any failures (F-03 remediation is implemented but not yet execution-verified).
 3. Integrate PR #7 (C6) to `main` only after owner review and validation.
 4. Integrate PRs #8 → #9 → #10 → #11 → #12 → #13 → #14 → #16 → #17 → #18 in dependency order, validating each resulting head.
 5. Perform full campaign QA and release gates (F-04/F-05).

@@ -12,7 +12,7 @@ C18 resolves the audit's testability gap for the user profile persistence format
 ## Validation status
 - Source and test files reviewed via GitHub API.
 - Layout/CRC offsets reviewed against legacy v1 (15 bytes) and v2 (16 bytes).
-- Independent Python layout/CRC check planned/performed separately; C++ compilation and actual test execution **not performed** in this environment.
+- Independent Python reference calculation confirmed the legacy fixture is 15 bytes (CRC `0xf391f32d`) and the v2 layout is 16 bytes with CRC stored at bytes 12–15 (CRC `0x5ffe0259`). This checks the expected layout, not the C++ implementation. C++ compilation and actual test execution **not performed**.
 - CI result not claimed.
 
 ## Remaining gates

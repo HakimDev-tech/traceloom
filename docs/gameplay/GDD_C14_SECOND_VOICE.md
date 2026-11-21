@@ -5,11 +5,11 @@ Chapter 8 introduces a recorded Echo operating a switch. The player must create 
 
 ## Layout
 - Grid: 18 × 12; start (2,2), exit (15,10).
-- First divider y=5, gate x=6; switch (6,3) controls door (6,5).
+- First divider y=5, gate x=6; switch (5,2) controls door (6,5).
 - Second divider y=8, gate x=12; live switch (11,6) controls door (12,8).
 
 ## Intended solution
-1. Record East ×3, South, Interact (East) from the start. Echo reaches (5,3), facing the switch at (6,3), and activates it.
+1. Record East ×3, South, Interact (the Echo interaction defaults north). Echo reaches (5,3) and interacts north with the switch at (5,2).
 2. Player crosses the first gate and approaches the second switch from the west.
 3. Interact East, cross the second gate, and reach the exit.
 

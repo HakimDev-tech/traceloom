@@ -75,6 +75,14 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - This is a small usability pass, not new puzzle mechanics. Source-only review; build and runtime checks not yet performed.
 - See `docs/gameplay/GDD_C8_GAME_FEEL.md` and `docs/quality/C8_STATUS.md`.
 
+## C9 — Campaign quality & puzzle progression (implementation pending validation)
+
+- Chapter 3's final switch is now placed after the two plate-gated regions; Chapter 6's final switch is placed after its three plate gates. This makes the intended sequence part of level topology rather than optional prose.
+- All six always-visible hints were rewritten from literal command sequences to conceptual, non-spoiler clues.
+- Campaign learning-curve intent and level-design acceptance criteria are documented.
+- Source-level review only; no build, tests, or playtest performed.
+- See `docs/gameplay/GDD_C9_CAMPAIGN_QUALITY.md` and `docs/quality/C9_STATUS.md`.
+
 ## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries

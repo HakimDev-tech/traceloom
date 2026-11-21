@@ -66,7 +66,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({goal, {}});
             result.push_back(MakeLevel(1, "FIRST THREAD", width, 11, {2, 2}, {14, 8},
                 "Record an Echo on the pressure plate. Cross the gate while it stays held.",
-                "Record: move EAST x3, SOUTH x1. Wait for the Echo to hold the plate, then cross.",
+                "A completed Echo stays in place. Use that persistence to cross the barrier.",
                 Divider(width, 5, gates), std::move(p)));
         }
         {
@@ -89,7 +89,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({15, 9}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(2, "DUAL SIGNAL", width, 12, {2, 2}, {15, 9},
                 "Hold the first gate with an Echo, then switch on the second gate.",
-                "Wait for the Echo to hold the plate. Then toggle the switch before crossing.",
+                "The plate opens the first route. Look for a second mechanism beyond it.",
                 std::move(walls), std::move(p)));
         }
         {
@@ -112,11 +112,11 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({12, 3}, MechanismKind::PressurePlate), secondPlateDoor});
             const auto switchDoor = p.size();
             p.push_back({Mechanism({17, 10}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({5, 2}, MechanismKind::Switch), switchDoor});
+            p.push_back({Mechanism({16, 9}, MechanismKind::Switch), switchDoor});
             p.push_back({Mechanism({18, 11}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(3, "CONVERGENCE", width, 13, {2, 2}, {18, 11},
                 "Hold two gates with separate Echoes, activate the final switch, and reach the exit.",
-                "Echo 1: EAST x2, SOUTH x1. Echo 2: EAST x10, SOUTH x1. Then switch the final gate.",
+                "Each plate controls a different crossing. The final switch is beyond both plate gates.",
                 std::move(walls), std::move(p)));
         }
         {
@@ -136,7 +136,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({15, 9}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(4, "RELAY", width, 12, {2, 2}, {15, 9},
                 "Stage two Echoes on separate plates. Cross the horizontal and vertical gates.",
-                "Echo 1: EAST x2, SOUTH. Echo 2: EAST x6, SOUTH. Then cross both open gates.",
+                "The two plates are on different sides of the route. Stage one Echo at each before crossing.",
                 std::move(walls), std::move(p)));
         }
         {
@@ -157,7 +157,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({15, 10}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(5, "CROSSFADE", width, 13, {2, 2}, {15, 10},
                 "Hold the first gate with an Echo, then reach the switch in the middle corridor.",
-                "Echo: EAST, SOUTH. Cross gate one, move to the middle switch, then open gate two.",
+                "The switch is in the middle corridor. First create a safe way through the opening barrier.",
                 std::move(walls), std::move(p)));
         }
         {
@@ -186,11 +186,11 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({15, 2}, MechanismKind::PressurePlate), doorThree});
             const auto finalDoor = p.size();
             p.push_back({Mechanism({17, 13}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({11, 2}, MechanismKind::Switch), finalDoor});
+            p.push_back({Mechanism({16, 12}, MechanismKind::Switch), finalDoor});
             p.push_back({Mechanism({18, 14}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(6, "FOURFOLD", width, 16, {10, 2}, {18, 14},
                 "Three Echoes hold three gates. Activate the final switch and cross the four barriers.",
-                "Echoes: WEST x5; SOUTH; EAST x5. Activate the switch EAST of spawn, then follow the gates.",
+                "Three Echoes hold three distinct gates. The final switch is only reachable after those crossings.",
                 std::move(walls), std::move(p)));
         }
         return result;

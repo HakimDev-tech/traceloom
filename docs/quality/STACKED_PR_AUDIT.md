@@ -63,7 +63,7 @@ Route tests can prove the intended deterministic command sequences, but not teac
 
 - C18 Build-and-test run `44937818953` and Quality follow-up run `44937818932` are reported failed.
 - A retry of failed jobs was requested. Retry job records still have no steps (`steps: []`), and job logs are unavailable (404 `BlobNotFound`).
-- No compile/test step appears to have started in the accessible job payloads. Treat this as an infrastructure/Actions availability issue pending confirmation, not a source-code diagnosis. Root cause remains unknown.
+- No compile/test step appears to have started in the accessible job payloads. The same pattern is present in the C6 PR #7 run `44822291078` (nine jobs), so this is not specific to C18. Treat it as an infrastructure/Actions availability issue pending confirmation, not a source-code diagnosis. Root cause remains unknown.
 - The workflow file was inspected and its triggers are configured for `feature/**` pushes, all pull-request base branches, and `workflow_dispatch`. This connector has no dispatch action, so an explicit manual run could not be started.
 - Next operational action: inspect repository Settings → Actions (workflow permissions, Actions enabled, runner/billing availability) and GitHub Status for Actions incidents; then trigger a fresh run. No source changes should be made solely to address this runner-level failure.
 

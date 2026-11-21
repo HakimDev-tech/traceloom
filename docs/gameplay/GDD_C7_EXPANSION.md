@@ -37,8 +37,8 @@ Add three distinct, authored puzzle chapters that deepen the core promise—plan
 ## Proposed chapter sequence
 
 ### Chapter 4 — RELAY
-**Theme:** staging two Echoes in order; use the first to open a route to the second staging position.  
-**Core challenge:** Echoes start from the same spawn and are rehearsed from the clean world. The board must allow both routes independently; no Echo route may require an earlier Echo to be present during rehearsal.
+**Theme:** coordinating two persistent Echoes across perpendicular barriers.  
+**Core challenge:** one Echo holds a horizontal gate while another holds a vertical gate. Both tapes are independently rehearsed from the same clean spawn; the live route must cross both barriers in sequence.
 
 **Mechanism pattern:** two pressure plates linked to two barriers; one live-player route to the exit through the opened barriers.  
 **Skill:** route planning and track order.  
@@ -58,7 +58,7 @@ Add three distinct, authored puzzle chapters that deepen the core promise—plan
 **Theme:** coordinated persistent actors; campaign capstone.  
 **Core challenge:** use three Echoes on three distinct pressure plates while the live player completes a fourth route. A fourth track remains available but is not required, avoiding a forced max-track grind.
 
-**Mechanism pattern:** three linked plate/barrier pairs arranged as a branching path; one live-player interaction activates a final switch-operated barrier.  
+**Mechanism pattern:** three plate-linked horizontal barriers crossed sequentially, followed by a switch-operated final barrier.  
 **Skill:** sequence decomposition and route independence.  
 **Target solution length:** 3 Echo tapes + 1 live route, about 28–40 commands.  
 **Design acceptance:** each Echo is independently recordable from the clean start, plate occupancy persists, all three plate gates must be open, the final switch is required, and the exit is unreachable before all constraints are met.

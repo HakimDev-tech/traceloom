@@ -775,7 +775,7 @@ private:
             CenterText(renderer_,"PAGE "+std::to_string(tutorialPage_+1)+" / "+std::to_string(tutorialPages_.size()),static_cast<float>(width)/2,static_cast<float>(top+panelH-94),1,kMuted);
             const int buttonW=std::min(150,(panelW-48)/3),buttonH=38,buttonY=top+panelH-58;
             Button(renderer_,ButtonRect(left+16,buttonY,buttonW,buttonH),"MENU",false);
-            Button(renderer_,ButtonRect(width/2-buttonW/2,buttonY,buttonW,buttonH),"PREVIOUS",tutorialPage_>0);
+            Button(renderer_,ButtonRect(width/2-buttonW/2,buttonY,buttonW,buttonH),"PREV",tutorialPage_>0);
             Button(renderer_,ButtonRect(left+panelW-buttonW-16,buttonY,buttonW,buttonH),tutorialPage_+1<tutorialPages_.size()?"NEXT":"FINISH",true);
             CenterText(renderer_,"LEFT / RIGHT OR ENTER TO NAVIGATE  |  ESC MENU",static_cast<float>(width)/2,static_cast<float>(top+panelH-18),1,kMuted);
             SDL_RenderPresent(renderer_);return;

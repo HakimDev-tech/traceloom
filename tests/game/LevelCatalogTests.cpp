@@ -456,7 +456,7 @@ TEST(Campaign, SecondVoiceEchoOperatesSwitchThenPlayerCompletesRoute) {
         const auto* entity = world.Get(id);
         if (entity->actor == ActorKind::Player) player = id;
         if (entity->mechanism == MechanismKind::Switch) {
-            if (entity->position.x == 6) { echoSwitch = id; echoDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{5,2})) { echoSwitch = id; echoDoor = entity->linkedEntity; }
             if (entity->position.x == 11) { liveSwitch = id; liveDoor = entity->linkedEntity; }
         }
         if (entity->mechanism == MechanismKind::Trigger) goal = id;
@@ -487,10 +487,10 @@ TEST(Campaign, SecondVoiceEchoOperatesSwitchThenPlayerCompletesRoute) {
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
         {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::North},{CommandKind::Interact,Direction::East},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Interact,Direction::East},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
         {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South}
     };

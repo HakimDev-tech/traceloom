@@ -12,7 +12,7 @@ Chapter 10 teaches sequential cooperation, not simultaneous setup: Echo A operat
 ## Solution sequence
 1. Echo A: East ×2, South, Interact east (tick 4). It activates the first switch.
 2. Echo B: East ×3, South ×3, East ×5, South ×2. It passes the first gate and holds the second plate at (10,7).
-3. Player: East ×3, South ×2, East ×6, South ×4, East ×4, South, Interact south, East, South ×3 to the exit.
+3. Player: East ×3, South ×2, East ×6, South ×4, East ×4, South to (15,9), Interact south, East, South ×2, East, South to the exit.
 
 The first Echo's switch is persistent (toggle); Echo B remains on its Echo-only plate after completion.
 

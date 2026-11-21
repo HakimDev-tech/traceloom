@@ -180,7 +180,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({5, 2}, MechanismKind::PressurePlate), doorOne});
             const auto doorTwo = p.size();
             p.push_back({Mechanism({10, 8}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({10, 3}, MechanismKind::PressurePlate), doorTwo});
+            p.push_back({Mechanism({10, 3}, MechanismKind::EchoPlate), doorTwo});
             const auto doorThree = p.size();
             p.push_back({Mechanism({15, 11}, MechanismKind::Door, true), {}});
             p.push_back({Mechanism({15, 2}, MechanismKind::PressurePlate), doorThree});

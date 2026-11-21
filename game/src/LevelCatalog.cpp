@@ -267,6 +267,33 @@ std::span<const LevelDefinition> Campaign() noexcept {
                 "The first Echo only needs to reach the plate. The second must pass through that gate before interacting north of its final tile.",
                 std::move(walls), std::move(p)));
         }
+        {
+            constexpr std::uint32_t width = 20;
+            const std::uint32_t firstGate[]{5};
+            const std::uint32_t secondGate[]{11};
+            const std::uint32_t finalGate[]{16};
+            auto walls = Divider(width, 4, firstGate);
+            auto secondWalls = Divider(width, 8, secondGate);
+            auto finalWalls = Divider(width, 11, finalGate);
+            walls.insert(walls.end(), secondWalls.begin(), secondWalls.end());
+            walls.insert(walls.end(), finalWalls.begin(), finalWalls.end());
+            std::vector<LevelPlacement> p;
+            p.push_back({Actor({2, 2}, ActorKind::Player), {}});
+            const auto echoSwitchDoor = p.size();
+            p.push_back({Mechanism({5, 4}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({5, 3}, MechanismKind::Switch), echoSwitchDoor});
+            const auto echoPlateDoor = p.size();
+            p.push_back({Mechanism({11, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({10, 7}, MechanismKind::EchoPlate), echoPlateDoor});
+            const auto liveDoor = p.size();
+            p.push_back({Mechanism({16, 11}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({15, 10}, MechanismKind::Switch), liveDoor});
+            p.push_back({Mechanism({17, 12}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(10, "CONTRAPASS", width, 14, {2, 2}, {17, 12},
+                "Echo one unlocks the first crossing. Echo two holds the next gate. You open the final route.",
+                "Record the first Echo beside the switch and interact east. Then record the second Echo through the open gate to the plate.",
+                std::move(walls), std::move(p)));
+        }
         return result;
     }();
     return levels;

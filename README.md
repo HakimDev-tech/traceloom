@@ -200,3 +200,11 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Added catalog count and deterministic full-route coverage; no new engine rules or profile-format changes.
 - Static review only. Build/test/runtime and playtest remain unverified.
 - See `docs/gameplay/GDD_C20_LAST_THREAD.md` and `docs/quality/C20_STATUS.md`.
+
+
+## C21 — Onboarding & Tutorial (implementation pending validation)
+
+- Main menu adds optional **HOW TO PLAY** with five concise pages covering the objective, recording, persistent Echoes, switches, and layered puzzle planning.
+- Keyboard, pointer, and mobile touch navigation; tutorial can be revisited and does not auto-interrupt.
+- No simulation, campaign, or save-format changes. Source review only; build/runtime/usability checks pending.
+- See `docs/gameplay/GDD_C21_ONBOARDING.md` and `docs/quality/C21_STATUS.md`.

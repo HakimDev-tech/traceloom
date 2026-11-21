@@ -13,7 +13,7 @@ Added campaign chapter 11, PARALLAX, without introducing a new engine mechanic o
 ## Validation
 - Reviewed level topology, placement links, and deterministic route sequence; corrected the route to cross each divider only at its gate and moved the exit off the boundary wall.
 - Test is authored but not executed. No C++ compilation, CTest, runtime, or human playtest is claimed.
-- CI runner incident remains unresolved; see C18 status and stacked audit.
+- PR #21's Build-and-test run `44938701499` (9 jobs) and Quality follow-up `44938701421` (5 jobs) failed with no step/log metadata. GitHub Status reported Actions operational at inspection time; this is not enough to establish the repository-specific cause. See C18 status and stacked audit.
 
 ## Remaining
 - Validate on functioning CI.

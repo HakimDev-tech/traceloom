@@ -428,10 +428,10 @@ TEST(Campaign, AfterimageSolutionUsesTwoEchoOnlyPlatesAndFinalSwitch) {
 
     std::vector<TestAction> actions;
     actions.insert(actions.end(), 3, {CommandKind::Move, Direction::East});
-    actions.insert(actions.end(), 3, {CommandKind::Move, Direction::South});
+    actions.insert(actions.end(), 4, {CommandKind::Move, Direction::South});
     actions.insert(actions.end(), 3, {CommandKind::Move, Direction::East});
     actions.insert(actions.end(), 2, {CommandKind::Move, Direction::South});
-    actions.push_back({CommandKind::Move, Direction::East});
+    actions.insert(actions.end(), 2, {CommandKind::Move, Direction::East});
     actions.insert(actions.end(), 2, {CommandKind::Move, Direction::South});
     actions.insert(actions.end(), 5, {CommandKind::Move, Direction::East});
     actions.push_back({CommandKind::Interact, Direction::East});

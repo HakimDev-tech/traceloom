@@ -1,5 +1,6 @@
 #include "tle/platform/Application.hpp"
 #include "traceloom/LevelCatalog.hpp"
+#include "traceloom/ProfileCodec.hpp"
 #include "traceloom/TouchControlLayout.hpp"
 
 #include "tle/core/AtomicFile.hpp"
@@ -38,7 +39,6 @@ constexpr int kWindowWidth = 1200;
 constexpr int kWindowHeight = 780;
 constexpr std::uint32_t kTickMilliseconds = 125;
 constexpr std::size_t kMaxTracks = kMaxEchoes;
-constexpr std::uint8_t kProfileVersion = 2;
 
 struct Color final { std::uint8_t r, g, b, a{255}; };
 constexpr Color kInk{13, 19, 31}, kPanel{21, 31, 47};
@@ -213,21 +213,7 @@ void Logo(SDL_Renderer* renderer,float x,float y,int scale) {
     Fill(renderer,{x+4*static_cast<float>(scale),y,12*static_cast<float>(scale),12*static_cast<float>(scale)},kEcho);
     Fill(renderer,{x+8*static_cast<float>(scale),y+4*static_cast<float>(scale),12*static_cast<float>(scale),12*static_cast<float>(scale)},kGold);
 }
-std::uint32_t Crc32(std::span<const std::uint8_t> bytes) {
-    std::uint32_t crc=0xffffffffU;
-    for(const auto byte:bytes){crc^=byte;for(unsigned bit=0;bit<8;++bit)crc=(crc>>1U)^(0xedb88320U&(0U-(crc&1U)));}
-    return ~crc;
-}
-void Put32(std::vector<std::uint8_t>& out,std::uint32_t v){for(unsigned i=0;i<4;++i)out.push_back(static_cast<std::uint8_t>(v>>(8U*i)));}
-std::uint32_t Get32(std::span<const std::uint8_t> bytes,std::size_t pos){return static_cast<std::uint32_t>(bytes[pos])|(static_cast<std::uint32_t>(bytes[pos+1])<<8U)|(static_cast<std::uint32_t>(bytes[pos+2])<<16U)|(static_cast<std::uint32_t>(bytes[pos+3])<<24U);}
-struct Profile final {
-    std::uint8_t unlocked{1};
-    std::uint8_t lastLevel{0};
-    std::uint16_t completedMask{0};
-    std::uint8_t volume{55};
-    bool fullscreen{false};
-    bool highContrast{false};
-};
+using Profile = profile::Profile;
 class ProfileStore final {
 public:
     bool Initialize() {
@@ -248,10 +234,8 @@ public:
     std::filesystem::path SavePath(std::size_t level)const{return root_/("gameplay-level-"+std::to_string(level+1)+".tles");}
     void Save() {
         if(!initialized_)return;
-        std::vector<std::uint8_t> bytes{'T','L','P','R',kProfileVersion,data_.unlocked,data_.lastLevel,
-            static_cast<std::uint8_t>(data_.completedMask&0xffU),static_cast<std::uint8_t>(data_.completedMask>>8U),data_.volume,
-            static_cast<std::uint8_t>(data_.fullscreen),static_cast<std::uint8_t>(data_.highContrast)};
-        Put32(bytes,Crc32(bytes));
+        std::vector<std::uint8_t> bytes;
+        if(profile::Encode(data_,bytes)!=profile::CodecError::None)return;
         (void)tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
     }
 private:
@@ -264,23 +248,10 @@ private:
         file.seekg(0,std::ios::beg);
         std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
         if(!file.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return;
-        if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R')return;
-        if(bytes[4]==1&&bytes.size()==15) {
-            if(Get32(bytes,11)!=Crc32(std::span<const std::uint8_t>(bytes).first(11)))return;
-            if(bytes[5]<1||bytes[5]>8||bytes[6]>7||bytes[8]>100||bytes[9]>1||bytes[10]>1||bytes[6]>=bytes[5])return;
-            data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=bytes[7];
-            data_.volume=bytes[8];data_.fullscreen=bytes[9]!=0;data_.highContrast=bytes[10]!=0;
-            return;
-        }
-        if(bytes[4]!=kProfileVersion||bytes.size()!=16||
-           Get32(bytes,12)!=Crc32(std::span<const std::uint8_t>(bytes).first(12)))return;
-        const auto completed=static_cast<std::uint16_t>(bytes[7]|(static_cast<std::uint16_t>(bytes[8])<<8U));
-        if(bytes[5]<1||bytes[5]>16||bytes[6]>15||bytes[9]>100||bytes[10]>1||bytes[11]>1||bytes[6]>=bytes[5])return;
-        data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=completed;
-        data_.volume=bytes[9];data_.fullscreen=bytes[10]!=0;data_.highContrast=bytes[11]!=0;
+        Profile loaded{};
+        if(profile::Decode(bytes,loaded)==profile::CodecError::None)data_=loaded;
     }
 };
-
 class Audio final {
 public:
     enum class Theme : std::uint8_t { Menu, Gameplay, Pause, Victory };

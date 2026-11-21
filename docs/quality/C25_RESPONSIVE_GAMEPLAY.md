@@ -10,8 +10,7 @@
 
 ## Constraints
 - Simulation, command scheduling, tick cadence, recording, Echo behavior, save/profile formats and level geometry are unchanged.
-- Compact HUD prioritizes objective and transient feedback; hints are intentionally single-line and may be truncated by the text wrapper.
-- The compact HUD omits the detailed Echo track list; players can still see track count indirectly? **Note:** the compact HUD currently shows mechanism summary and recording indicator, but not a track count. Consider adding it if space permits after runtime review.
+- Compact HUD prioritizes objective and transient feedback; hint/message line includes the Echo track count and is intentionally single-line, so long text may be truncated.
 
 ## Validation
 - Source diff and geometry logic reviewed.

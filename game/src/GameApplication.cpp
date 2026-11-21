@@ -214,7 +214,7 @@ void Logo(SDL_Renderer* renderer,float x,float y,int scale) {
     Fill(renderer,{x+8*static_cast<float>(scale),y+4*static_cast<float>(scale),12*static_cast<float>(scale),12*static_cast<float>(scale)},kGold);
 }
 namespace profile = content::profile;
-using Profile = content::Profile;
+using Profile = profile::Profile;
 class ProfileStore final {
 public:
     bool Initialize() {

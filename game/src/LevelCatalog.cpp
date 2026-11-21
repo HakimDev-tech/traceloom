@@ -189,8 +189,8 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({16, 12}, MechanismKind::Switch), finalDoor});
             p.push_back({Mechanism({18, 14}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(6, "FOURFOLD", width, 16, {10, 2}, {18, 14},
-                "Two plates accept any actor; the third accepts Echoes only. Hold all three gates, then activate the final switch.",
-                "An Echo-only plate sits on the central route. Record an Echo to hold it; the final switch follows the three crossings.",
+                "Hold three gates; the center plate needs an Echo. Then activate the final switch.",
+                "The player cannot hold the center plate. Record an Echo there.",
                 std::move(walls), std::move(p)));
         }
         return result;

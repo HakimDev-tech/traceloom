@@ -63,7 +63,7 @@ Route tests can prove the intended deterministic command sequences, but not teac
 
 1. Recover/understand hosted CI runner failures.
 2. Test the profile codec migration (F-03) and resolve any defects.
-3. Integrate PR #7 (C6) to `main) only after owner review and validation.
+3. Integrate PR #7 (C6) to `main` only after owner review and validation.
 4. Integrate PRs #8 → #9 → #10 → #11 → #12 → #13 → #14 → #16 → #17 → #18 in dependency order, validating each resulting head.
 5. Perform full campaign QA and release gates (F-04/F-05).
 

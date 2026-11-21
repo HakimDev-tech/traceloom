@@ -286,8 +286,8 @@ TEST(Campaign, FourfoldSolutionUsesThreeEchoesAndFinalSwitch) {
     actions.push_back({CommandKind::Move,Direction::South});
     actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
     actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
-    // Cross the final divider through its gate at x=17, then reach the trigger.
-    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
+    // Cross the final divider through its gate at x=17, reach row 14, then the trigger.
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
     actions.push_back({CommandKind::Move,Direction::East});
     RunLiveSolution(world,echoes,player,actions);
     EXPECT_TRUE(world.Get(sw)->active); EXPECT_TRUE(world.Get(finalDoor)->open);

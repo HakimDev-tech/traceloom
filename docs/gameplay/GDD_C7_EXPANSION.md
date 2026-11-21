@@ -1,10 +1,17 @@
 # TRACELOOM — C7 Campaign Expansion & Level Design
 
-**Status:** C7 in progress — six-level profile capacity and dynamic level-select groundwork implemented; chapters 4–6 are not yet runtime content  
+**Status:** C7 implementation in progress — Chapters 4–6, profile capacity and dynamic level-select implemented; validation pending  
 **Branch:** `feature/chantier-7-campaign-expansion`  
 **Target:** extend the playable campaign from 3 to 6 authored puzzles without adding engine mechanics.
 
-## Progress snapshot (2026-11-21)\n\n- C7 branch created from the C6 integration branch.\n- Profile validation now accepts up to 6 unlocked chapters, level indices 0–5 and a six-bit completion mask (0–63). The binary profile format and version remain unchanged; existing three-chapter profiles remain valid.\n- Level-select keyboard count, pointer hit-testing and Back action now use the campaign size rather than a hard-coded three-item list. Layout spacing/card height was compacted to fit six entries.\n- No new puzzle levels or runtime solutions have been added yet. This progress is code-level but **not build-verified** because the current hosted CI environment is failing before jobs expose steps/logs; avoid representing it as tested.\n\n## C7 goal
+## Progress snapshot (2026-11-21)
+
+- C7 branch created from the C6 integration branch.
+- Profile validation now accepts up to 6 unlocked chapters, level indices 0–5 and a six-bit completion mask (0–63). The binary profile format and version remain unchanged; existing three-chapter profiles remain valid.
+- Level-select keyboard count, pointer hit-testing and Back action now use the campaign size rather than a hard-coded three-item list. Layout spacing/card height was compacted to fit six entries.
+- Added Chapters 4–6 (RELAY, CROSSFADE, FOURFOLD) to the runtime catalog and authored deterministic solution tests for all three. Tests are added but **not executed**.\n- Current code is unbuild-verified; hosted CI startup/log access is unavailable. No claim of tested or playable C7 is made.
+
+## C7 goal
 
 Add three distinct, authored puzzle chapters that deepen the core promise—planning a route, recording an Echo, and using multiple timelines as persistent spatial collaborators—rather than simply increasing board size or repeating the same plate-and-door arrangement.
 

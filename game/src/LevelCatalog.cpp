@@ -240,6 +240,33 @@ std::span<const LevelDefinition> Campaign() noexcept {
                 "Echoes can interact. End beside the first switch, then record Interact.",
                 std::move(walls), std::move(p)));
         }
+        {
+            constexpr std::uint32_t width = 20;
+            const std::uint32_t plateGate[]{4};
+            const std::uint32_t echoSwitchGate[]{10};
+            const std::uint32_t liveGate[]{16};
+            auto walls = Divider(width, 4, plateGate);
+            auto secondWalls = Divider(width, 8, echoSwitchGate);
+            auto thirdWalls = Divider(width, 11, liveGate);
+            walls.insert(walls.end(), secondWalls.begin(), secondWalls.end());
+            walls.insert(walls.end(), thirdWalls.begin(), thirdWalls.end());
+            std::vector<LevelPlacement> p;
+            p.push_back({Actor({2, 2}, ActorKind::Player), {}});
+            const auto plateDoor = p.size();
+            p.push_back({Mechanism({4, 4}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({3, 3}, MechanismKind::EchoPlate), plateDoor});
+            const auto echoSwitchDoor = p.size();
+            p.push_back({Mechanism({10, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({9, 6}, MechanismKind::Switch), echoSwitchDoor});
+            const auto liveDoor = p.size();
+            p.push_back({Mechanism({16, 11}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({15, 10}, MechanismKind::Switch), liveDoor});
+            p.push_back({Mechanism({17, 12}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(9, "RESONANCE", width, 14, {2, 2}, {17, 12},
+                "Hold the first gate with an Echo, let a second Echo activate the relay, then open the final gate yourself.",
+                "The first Echo only needs to reach the plate. The second must pass through that gate before interacting north of its final tile.",
+                std::move(walls), std::move(p)));
+        }
         return result;
     }();
     return levels;

@@ -2,7 +2,7 @@
 
 **TRACELOOM** is a deterministic 2D puzzle game built on TLE, a modular C++20 engine.
 
-> **Development status:** C1–C5 are merged into `main`. C6 (PR #7) is open as a Draft and has a detailed Linux sandbox validation report in its PR description; hosted Actions currently fail before starting runner steps. C7–C16 are stacked Draft PRs with campaign/features implemented and route/source reviews, but **their builds and tests have not been executed**. C17 audits the integration chain and corrects CI branch triggers; C18 extracts the profile codec and adds migration/corruption unit tests (execution pending). Android runtime/physical-device and human playtesting remain release gates.
+> **Development status:** C1–C5 are merged into `main`. C6 (PR #7) is open as a Draft and has a detailed Linux sandbox validation report in its PR description; hosted Actions currently fail before exposing runner steps/logs (root cause unresolved; GitHub Status reports Actions operational). C7–C16 are stacked Draft PRs with campaign/features implemented and route/source reviews, but **their builds and tests have not been executed**. C17 audits the integration chain and corrects CI branch triggers; C18 extracts the profile codec and adds migration/corruption unit tests (execution pending). Android runtime/physical-device and human playtesting remain release gates.
 
 ## Technology
 - C++20, CMake 3.25+, Ninja / Visual Studio 2022
@@ -184,3 +184,11 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - The application now delegates profile encode/decode to the codec; legacy profiles are migrated in memory and saved in v2 on the next save.
 - Test execution is pending CI recovery; no build/test pass is claimed.
 - See `docs/quality/C18_STATUS.md`.
+
+
+## C19 — PARALLAX (implementation pending validation)
+
+- Chapter 11 expands the campaign with a three-stage route: an Echo-held pressure plate, a second Echo-only relay beyond the first crossing, and a final player-operated switch.
+- Profile v2 already supports 16 chapter completion bits; this level requires no profile format change.
+- Added deterministic route coverage and raised campaign catalog validation to eleven levels. Chapter Select now uses width/height-aware compact/expanded geometry, consistent hitboxes, and automatic scrolling for short viewports. Build/test/runtime validation remains pending.
+- See `docs/gameplay/GDD_C19_PARALLAX.md` and `docs/quality/C19_STATUS.md`.

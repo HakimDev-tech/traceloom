@@ -78,7 +78,7 @@ void RunLiveSolution(World& world, EchoSystem& echoes, EntityId player, const st
 }
 TEST(Campaign, AllDefinitionsValidateAndInitialize) {
     const auto levels = traceloom::content::Campaign();
-    ASSERT_EQ(levels.size(), 10U);
+    ASSERT_EQ(levels.size(), 11U);
     for (const auto& level : levels) {
         EXPECT_EQ(ValidateLevel(level.data), LevelError::None) << level.data.name;
         const auto initialized = InitializeLevel(level.data);
@@ -624,6 +624,58 @@ TEST(Campaign, ContrapassSequentialEchoRelayAndPlate) {
     EXPECT_TRUE(world.Get(switchDoor)->open);
     EXPECT_TRUE(world.Get(echoPlate)->active);
     EXPECT_TRUE(world.Get(plateDoor)->open);
+    EXPECT_EQ(world.Get(player)->position,level.goal);
+    EXPECT_TRUE(world.Get(goal)->active);
+}
+
+TEST(Campaign, ParallaxStagesPlateAndEchoOnlyRelayBeforeLiveFinalSwitch) {
+    const auto& level = traceloom::content::Campaign()[10];
+    auto initialized = InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world = std::move(initialized.world);
+    EntityId player{}, firstPlate{}, firstDoor{}, relay{}, relayDoor{}, finalSwitch{}, finalDoor{}, goal{};
+    for (const auto id : world.Entities()) {
+        const auto* entity = world.Get(id);
+        if (entity->actor == ActorKind::Player) player = id;
+        if (entity->mechanism == MechanismKind::PressurePlate) { firstPlate = id; firstDoor = entity->linkedEntity; }
+        if (entity->mechanism == MechanismKind::EchoPlate) { relay = id; relayDoor = entity->linkedEntity; }
+        if (entity->mechanism == MechanismKind::Switch) { finalSwitch = id; finalDoor = entity->linkedEntity; }
+        if (entity->mechanism == MechanismKind::Trigger) goal = id;
+    }
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(firstPlate.IsValid()); ASSERT_TRUE(firstDoor.IsValid());
+    ASSERT_TRUE(relay.IsValid()); ASSERT_TRUE(relayDoor.IsValid()); ASSERT_TRUE(finalSwitch.IsValid());
+    ASSERT_TRUE(finalDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
+    EXPECT_EQ(world.Get(firstPlate)->position, (Cell{4,3}));
+    EXPECT_EQ(world.Get(relay)->position, (Cell{11,7}));
+    EXPECT_EQ(world.Get(relay)->mechanism, MechanismKind::EchoPlate);
+
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world, TapeFromDirections({Direction::East,Direction::East,Direction::South}), level.playerStart).Succeeded());
+    ASSERT_TRUE(echoes.Spawn(world, TapeFromDirections({
+        Direction::East,Direction::East,Direction::East,
+        Direction::South,Direction::South,Direction::South,Direction::South,
+        Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,
+        Direction::South
+    }), level.playerStart).Succeeded());
+    for (int tick=0; tick<14; ++tick) ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_TRUE(world.Get(firstPlate)->active); EXPECT_TRUE(world.Get(firstDoor)->open);
+    EXPECT_TRUE(world.Get(relay)->active); EXPECT_TRUE(world.Get(relayDoor)->open);
+    EXPECT_FALSE(world.Get(finalDoor)->open);
+
+    std::vector<TestAction> route;
+    route.insert(route.end(),3,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),7,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::East});
+    route.push_back({CommandKind::Interact,Direction::South});
+    route.insert(route.end(),3,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),2,{CommandKind::Move,Direction::East});
+    route.push_back({CommandKind::Move,Direction::South});
+    RunLiveSolution(world,echoes,player,route);
+    EXPECT_TRUE(world.Get(finalSwitch)->active); EXPECT_TRUE(world.Get(finalDoor)->open);
+    EXPECT_TRUE(world.Get(firstPlate)->active); EXPECT_TRUE(world.Get(firstDoor)->open);
+    EXPECT_TRUE(world.Get(relay)->active); EXPECT_TRUE(world.Get(relayDoor)->open);
     EXPECT_EQ(world.Get(player)->position,level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
 }

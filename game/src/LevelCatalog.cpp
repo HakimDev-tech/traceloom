@@ -316,7 +316,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({16, 12}, MechanismKind::Door, true), {}});
             p.push_back({Mechanism({16, 11}, MechanismKind::Switch), finalDoor});
             p.push_back({Mechanism({18, 14}, MechanismKind::Trigger), {}});
-            result.push_back(MakeLevel(11, "PARALLAX", width, 15, {2, 2}, {18, 14},
+            result.push_back(MakeLevel(11, "PARALLAX", width, 16, {2, 2}, {18, 14},
                 "Keep the first crossing held, stage an Echo-only relay beyond it, then open the final route yourself.",
                 "The second relay cannot be held by the player. The first Echo opens the way for a longer recording.",
                 std::move(walls), std::move(p)));

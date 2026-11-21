@@ -671,6 +671,14 @@ private:
         const int panelTop=compactGame?68:80,panelH=height-panelTop-(compactGame?88:112),panelW=width-panelX-28;
         Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
         const float panelTextWidth=static_cast<float>(compactGame?std::max(60,panelW-150):panelW-42);
+        std::size_t activePlates=0,totalPlates=0,openDoors=0,totalDoors=0,activeSwitches=0,totalSwitches=0;
+        for(const auto id:world_.Entities()){
+            const auto*entity=world_.Get(id);if(!entity)continue;
+            if(entity->mechanism==MechanismKind::PressurePlate){++totalPlates;if(entity->active)++activePlates;}
+            else if(entity->mechanism==MechanismKind::Door){++totalDoors;if(entity->open)++openDoors;}
+            else if(entity->mechanism==MechanismKind::Switch){++totalSwitches;if(entity->active)++activeSwitches;}
+        }
+        const std::string mechanismStatus="PLT "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  DR "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  SW "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(compactGame){
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+12),82,1,kAccent);
             Text(renderer_,level.data.name,static_cast<float>(panelX+12),100,1,kText);
@@ -679,14 +687,15 @@ private:
             WrappedText(renderer_,level.hint,static_cast<float>(panelX+12),154,1,kMuted,panelTextWidth,2);
             Text(renderer_,"TRACKS "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+12),174,1,kEcho);
             const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+12),190,1,recording_&&recordBlink?kDanger:kMuted);
-            Text(renderer_,"ECHOES",static_cast<float>(panelX+12),208,1,kEcho);
-            int row=224;
+            Text(renderer_,"ECHOES",static_cast<float>(panelX+12),236,1,kEcho);
+            int row=252;
             for(const auto&track:echoes_.Snapshot()){
                 const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
                 Text(renderer_,state,static_cast<float>(panelX+12),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);
                 row+=14;
             }
             if(tracks_.empty())Text(renderer_,"NO TRACK",static_cast<float>(panelX+12),static_cast<float>(row),1,kMuted);
+            Text(renderer_,mechanismStatus,static_cast<float>(panelX+12),220,1,kGold,panelTextWidth);
             if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+12),static_cast<float>(height-38),1,kGold,panelTextWidth);
         }else{
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent);
@@ -696,6 +705,7 @@ private:
             WrappedText(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(panelW-42),2);
             Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
             const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+18),290,2,recording_&&recordBlink?kDanger:kMuted);
+            Text(renderer_,mechanismStatus,static_cast<float>(panelX+18),310,1,kGold,static_cast<float>(panelW-40));
             Text(renderer_,"R  RECORD / FINISH TRACK",static_cast<float>(panelX+18),330,1,kText);
             Text(renderer_,"E / SPACE  INTERACT",static_cast<float>(panelX+18),352,1,kText);
             Text(renderer_,"WASD / ARROWS  MOVE",static_cast<float>(panelX+18),374,1,kText);

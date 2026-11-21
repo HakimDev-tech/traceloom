@@ -38,7 +38,7 @@ constexpr int kWindowWidth = 1200;
 constexpr int kWindowHeight = 780;
 constexpr std::uint32_t kTickMilliseconds = 125;
 constexpr std::size_t kMaxTracks = kMaxEchoes;
-constexpr std::uint8_t kProfileVersion = 1;
+constexpr std::uint8_t kProfileVersion = 2;
 
 struct Color final { std::uint8_t r, g, b, a{255}; };
 constexpr Color kInk{13, 19, 31}, kPanel{21, 31, 47};
@@ -180,9 +180,9 @@ int MainMenuTop(int height) noexcept { return height < 600 ? 145 : height < 700 
 int MainMenuStep(int height) noexcept { return height < 600 ? 43 : height < 700 ? 50 : 66; }
 int MainMenuButtonHeight(int height) noexcept { return height < 600 ? 36 : height < 700 ? 40 : 46; }
 int MainMenuButtonWidth(int width) noexcept { return std::max(220, std::min(340, width - 40)); }
-int LevelListTop(int height) noexcept { return height < 700 ? 54 : 112; }
-int LevelListStep(int height) noexcept { return height < 700 ? 46 : 84; }
-int LevelCardHeight(int height) noexcept { return height < 700 ? 40 : 68; }
+int LevelListTop(int height) noexcept { return height < 700 ? 50 : 82; }
+int LevelListStep(int height) noexcept { return height < 700 ? 42 : 56; }
+int LevelCardHeight(int height) noexcept { return height < 700 ? 36 : 48; }
 int OptionsTop(int height) noexcept { return height < 700 ? 90 : 300; }
 int OptionsStep(int height) noexcept { return height < 700 ? 42 : 64; }
 int OptionsButtonHeight(int height) noexcept { return height < 700 ? 34 : 48; }
@@ -223,7 +223,7 @@ std::uint32_t Get32(std::span<const std::uint8_t> bytes,std::size_t pos){return 
 struct Profile final {
     std::uint8_t unlocked{1};
     std::uint8_t lastLevel{0};
-    std::uint8_t completedMask{0};
+    std::uint16_t completedMask{0};
     std::uint8_t volume{55};
     bool fullscreen{false};
     bool highContrast{false};
@@ -248,7 +248,8 @@ public:
     std::filesystem::path SavePath(std::size_t level)const{return root_/("gameplay-level-"+std::to_string(level+1)+".tles");}
     void Save() {
         if(!initialized_)return;
-        std::vector<std::uint8_t> bytes{'T','L','P','R',kProfileVersion,data_.unlocked,data_.lastLevel,data_.completedMask,data_.volume,
+        std::vector<std::uint8_t> bytes{'T','L','P','R',kProfileVersion,data_.unlocked,data_.lastLevel,
+            static_cast<std::uint8_t>(data_.completedMask&0xffU),static_cast<std::uint8_t>(data_.completedMask>>8U),data_.volume,
             static_cast<std::uint8_t>(data_.fullscreen),static_cast<std::uint8_t>(data_.highContrast)};
         Put32(bytes,Crc32(bytes));
         (void)tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
@@ -257,22 +258,27 @@ private:
     void Load() {
         std::ifstream file(root_/"profile.bin",std::ios::binary);
         if(!file)return;
-        // The profile format is fixed-size (15 bytes). Reject oversized or
-        // truncated files before allocating/reading untrusted disk contents.
         file.seekg(0,std::ios::end);
-        if(file.tellg()!=std::streampos{15})return;
+        const auto size=file.tellg();
+        if(size!=std::streampos{15}&&size!=std::streampos{16})return;
         file.seekg(0,std::ios::beg);
-        std::array<std::uint8_t,15> bytes{};
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
         if(!file.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return;
-        if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=kProfileVersion||
-           Get32(bytes,11)!=Crc32(std::span<const std::uint8_t>(bytes).first(11)))return;
-        if(bytes[5]<1||bytes[5]>8||bytes[6]>7||bytes[8]>100||bytes[9]>1||bytes[10]>1||bytes[6]>=bytes[5])return;
-        data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=bytes[7];data_.volume=bytes[8];
-        data_.fullscreen=bytes[9]!=0;data_.highContrast=bytes[10]!=0;
+        if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R')return;
+        if(bytes[4]==1&&bytes.size()==15) {
+            if(Get32(bytes,11)!=Crc32(std::span<const std::uint8_t>(bytes).first(11)))return;
+            if(bytes[5]<1||bytes[5]>8||bytes[6]>7||bytes[8]>100||bytes[9]>1||bytes[10]>1||bytes[6]>=bytes[5])return;
+            data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=bytes[7];
+            data_.volume=bytes[8];data_.fullscreen=bytes[9]!=0;data_.highContrast=bytes[10]!=0;
+            return;
+        }
+        if(bytes[4]!=kProfileVersion||bytes.size()!=16||
+           Get32(bytes,12)!=Crc32(std::span<const std::uint8_t>(bytes).first(12)))return;
+        const auto completed=static_cast<std::uint16_t>(bytes[7]|(static_cast<std::uint16_t>(bytes[8])<<8U));
+        if(bytes[5]<1||bytes[5]>16||bytes[6]>15||bytes[9]>100||bytes[10]>1||bytes[11]>1||bytes[6]>=bytes[5])return;
+        data_.unlocked=bytes[5];data_.lastLevel=bytes[6];data_.completedMask=completed;
+        data_.volume=bytes[9];data_.fullscreen=bytes[10]!=0;data_.highContrast=bytes[11]!=0;
     }
-    std::filesystem::path root_{};
-    Profile data_{};
-    bool initialized_{false};
 };
 
 class Audio final {
@@ -470,7 +476,7 @@ private:
         SDL_Log("TRACELOOM_LEVEL_COMPLETE:%zu",currentLevel_+1);
         audio_.SetTheme(Audio::Theme::Victory);
         screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
-        profile_.Mutable().completedMask=static_cast<std::uint8_t>(profile_.Data().completedMask|(1U<<currentLevel_));
+        profile_.Mutable().completedMask=static_cast<std::uint16_t>(profile_.Data().completedMask|(1U<<currentLevel_));
         if(currentLevel_+1<content::Campaign().size())
             profile_.Mutable().unlocked=std::max(profile_.Data().unlocked,static_cast<std::uint8_t>(currentLevel_+2));
         profile_.Save();Haptic(40);
@@ -752,7 +758,7 @@ private:
         if(screen_==Screen::Pause){DrawBoard(width,height);const int panelW=std::min(460,width-30),panelTop=PausePanelTop(height),panelH=PausePanelHeight(height),buttonW=std::min(360,width-60),buttonTop=PauseButtonTop(height),buttonStep=PauseButtonStep(height),buttonH=PauseButtonHeight(height);Fill(renderer_,{static_cast<float>(width/2-panelW/2),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(width/2-panelW/2),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kAccent);CenterText(renderer_,"PAUSED",static_cast<float>(width)/2,static_cast<float>(panelTop+(height<700?20:30)),height<700?3:4,kText);const char*labels[]{"RESUME","RESTART LEVEL","SAVE GAME","LOAD GAME","OPTIONS","MAIN MENU"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,buttonTop+i*buttonStep,buttonW,buttonH),labels[i],selected_==i);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Confirm){DrawBoard(width,height);const int cx=width/2,cy=height/2,panelW=std::min(440,width-20),panelH=height<700?200:220,buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;Fill(renderer_,{static_cast<float>(cx-panelW/2),static_cast<float>(cy-panelH/2),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(cx-panelW/2),static_cast<float>(cy-panelH/2),static_cast<float>(panelW),static_cast<float>(panelH)},kDanger);const char*title=confirmAction_==ConfirmAction::RestartLevel?"RESTART THIS LEVEL?":confirmAction_==ConfirmAction::LoadSave?"LOAD SAVED GAME?":"RETURN TO MAIN MENU?";CenterText(renderer_,title,static_cast<float>(cx),static_cast<float>(cy-55),height<700?1:2,kText);Button(renderer_,ButtonRect(cx-buttonW-gap/2,cy+20,buttonW,buttonH),"CANCEL",selected_==0);Button(renderer_,ButtonRect(cx+gap/2,cy+20,buttonW,buttonH),"CONFIRM",selected_==1);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Main){const bool compact=CompactUi(height);const int top=MainMenuTop(height),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);Logo(renderer_,static_cast<float>(width/2-(compact?56:140)),static_cast<float>(compact?35:122),compact?2:4);CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?75:165,compact?3:5,kText);CenterText(renderer_,"A PUZZLE OF TIME, MEMORY AND MOTION",static_cast<float>(width)/2,compact?120:225,compact?1:2,kAccent);const char*labels[]{"CONTINUE","LEVEL SELECT","OPTIONS","CREDITS","QUIT"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i);if(!compact)CenterText(renderer_,"RECORD A PATH. LET IT BECOME YOUR PARTNER.",static_cast<float>(width)/2,static_cast<float>(height-48),1,kMuted);SDL_RenderPresent(renderer_);return;}
-        if(screen_==Screen::Levels){const bool compact=height<700;const int top=LevelListTop(height),step=LevelListStep(height),cardH=LevelCardHeight(height),margin=compact?20:130;CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,compact?28:92,compact?3:4,kText);const auto levels=content::Campaign();for(std::size_t i=0;i<levels.size();++i){const bool unlocked=i<profile_.Data().unlocked;const auto y=top+static_cast<int>(i)*step;Fill(renderer_,ButtonRect(margin,y,width-2*margin,cardH),unlocked?kPanel:Color{18,24,34});Outline(renderer_,ButtonRect(margin,y,width-2*margin,cardH),selected_==static_cast<int>(i)?kAccent:Color{48,67,87});Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",static_cast<float>(margin+12),static_cast<float>(y+(compact?14:22)),compact?1:3,unlocked?kAccent:kMuted);const int nameX=compact?margin+70:260;Text(renderer_,levels[i].data.name,static_cast<float>(nameX),static_cast<float>(y+(compact?10:22)),compact?1:3,kText);const bool completed=(profile_.Data().completedMask&(1U<<i))!=0U;const std::string status=completed?"CLEARED":unlocked?"AVAILABLE":"LOCKED";Text(renderer_,levels[i].objective,static_cast<float>(nameX),static_cast<float>(y+(compact?32:54)),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(width-nameX-margin-92));Text(renderer_,status,static_cast<float>(width-margin-78),static_cast<float>(y+(compact?14:24)),1,completed?kAccent:unlocked?kGold:kMuted);}Button(renderer_,ButtonRect(width/2-100,height-(compact?54:80),200,compact?36:48),"BACK",selected_==static_cast<int>(levels.size()));if(!compact)CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,static_cast<float>(height-24),2,kMuted);SDL_RenderPresent(renderer_);return;}
+        if(screen_==Screen::Levels){const bool compact=true;const int top=LevelListTop(height),step=LevelListStep(height),cardH=LevelCardHeight(height),margin=compact?20:130;CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,compact?28:92,compact?3:4,kText);const auto levels=content::Campaign();for(std::size_t i=0;i<levels.size();++i){const bool unlocked=i<profile_.Data().unlocked;const auto y=top+static_cast<int>(i)*step;Fill(renderer_,ButtonRect(margin,y,width-2*margin,cardH),unlocked?kPanel:Color{18,24,34});Outline(renderer_,ButtonRect(margin,y,width-2*margin,cardH),selected_==static_cast<int>(i)?kAccent:Color{48,67,87});Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",static_cast<float>(margin+12),static_cast<float>(y+(compact?14:22)),compact?1:3,unlocked?kAccent:kMuted);const int nameX=compact?margin+70:260;Text(renderer_,levels[i].data.name,static_cast<float>(nameX),static_cast<float>(y+(compact?10:22)),compact?1:3,kText);const bool completed=(profile_.Data().completedMask&(1U<<i))!=0U;const std::string status=completed?"CLEARED":unlocked?"AVAILABLE":"LOCKED";Text(renderer_,levels[i].objective,static_cast<float>(nameX),static_cast<float>(y+(compact?32:54)),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(width-nameX-margin-92));Text(renderer_,status,static_cast<float>(width-margin-78),static_cast<float>(y+(compact?14:24)),1,completed?kAccent:unlocked?kGold:kMuted);}Button(renderer_,ButtonRect(width/2-100,height-(compact?54:80),200,compact?36:48),"BACK",selected_==static_cast<int>(levels.size()));if(!compact)CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,static_cast<float>(height-24),2,kMuted);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Options){const bool compact=height<700;const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(440,width-30);CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,compact?45:145,compact?3:4,kText);const char*labels[]{"FULLSCREEN","VOLUME -","VOLUME +","HIGH CONTRAST","BACK"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i);const int valueX=width/2+buttonW/2-90;Text(renderer_,profile_.Data().fullscreen?"ON":"OFF",static_cast<float>(valueX),static_cast<float>(top+14),1,kAccent);Text(renderer_,"MASTER "+std::to_string(profile_.Data().volume)+"%",static_cast<float>(valueX-10),static_cast<float>(top+step+14),1,kAccent);Text(renderer_,profile_.Data().highContrast?"ON":"OFF",static_cast<float>(valueX),static_cast<float>(top+3*step+14),1,kAccent);CenterText(renderer_,"F11 TOGGLE FULLSCREEN  |  ARROWS SELECT",static_cast<float>(width)/2,static_cast<float>(height-24),1,kMuted);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);SDL_RenderPresent(renderer_);return;}
         if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?150:300,compact?1:2,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?190:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked));SDL_RenderPresent(renderer_);return;}

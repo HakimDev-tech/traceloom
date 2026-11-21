@@ -107,6 +107,14 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - Added gameplay unit coverage and a campaign solution assertion. Tests/build have not been run.
 - See `docs/gameplay/GDD_C12_ECHO_PLATE.md` and `docs/quality/C12_STATUS.md`.
 
+
+## C13 — AFTERIMAGE (implementation pending validation)
+
+- Campaign chapter 7 adds two Echo-only plate gates and a final live-operated switch gate.
+- Deterministic full-solution coverage asserts both Echoes hold their gates, the switch opens the final gate, and the exit is reached.
+- Profile validation accepts seven unlockable chapters and seven completion bits without changing the existing profile byte layout/version.
+- See `docs/gameplay/GDD_C13_AFTERIMAGE.md` and `docs/quality/C13_STATUS.md`.
+
 ## Chantier 4 systems
 - bounded grid World and generation-checked entity handles
 - deterministic movement, occupancy collision and sorted queries

@@ -168,4 +168,5 @@ TEST(Mechanism, EchoPlateOnlyActivatesForEchoAndKeepsLinkedDoorOpen) {
     ASSERT_TRUE(w.Advance().Succeeded());EXPECT_FALSE(w.Get(plateId.id)->active);EXPECT_FALSE(w.Get(doorId.id)->open);
     w.Get(echoId.id)->position={1,0};ASSERT_TRUE(w.Advance().Succeeded());EXPECT_TRUE(w.Get(plateId.id)->active);EXPECT_TRUE(w.Get(doorId.id)->open);
     w.Get(echoId.id)->enabled=false;ASSERT_TRUE(w.Advance().Succeeded());EXPECT_FALSE(w.Get(plateId.id)->active);EXPECT_FALSE(w.Get(doorId.id)->open);
+    SaveData save{w.Snapshot(),{}};std::vector<std::uint8_t> bytes;ASSERT_EQ(SerializeSave(save,bytes),SaveError::None);SaveData decoded{};ASSERT_EQ(DeserializeSave(bytes,decoded),SaveError::None);EXPECT_EQ(decoded.world,w.Snapshot());
 }

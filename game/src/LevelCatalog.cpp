@@ -335,7 +335,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Actor({2, 2}, ActorKind::Player), {}});
             const auto firstDoor = p.size();
             p.push_back({Mechanism({5, 4}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({4, 3}, MechanismKind::Switch), firstDoor});
+            p.push_back({Mechanism({5, 3}, MechanismKind::Switch), firstDoor});
             const auto secondDoor = p.size();
             p.push_back({Mechanism({11, 8}, MechanismKind::Door, true), {}});
             p.push_back({Mechanism({10, 7}, MechanismKind::EchoPlate), secondDoor});

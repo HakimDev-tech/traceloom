@@ -72,7 +72,7 @@ bool ReadProfile(const std::filesystem::path& path,std::array<std::uint8_t,16>& 
 int RunProgressionAfterRestart(const std::filesystem::path& path) {
     ConfigureSDL();
     const int result=RunApplicationWithDriver([](const auto& send,auto& accepted){
-        send(SDLK_DOWN); send(SDLK_RETURN); // Main menu -> Level Selection.
+        send(SDLK_DOWN); send(SDLK_DOWN); send(SDLK_RETURN); // Main menu -> Level Selection.
         send(SDLK_DOWN); send(SDLK_RETURN); // Select unlocked level 2.
         std::this_thread::sleep_for(250ms);
         if(!PushQuit())accepted.store(false);

@@ -605,17 +605,17 @@ TEST(Campaign, ContrapassSequentialEchoRelayAndPlate) {
     EXPECT_TRUE(world.Get(plateDoor)->open);
     EXPECT_FALSE(world.Get(liveDoor)->open);
 
-    const std::vector<TestAction> route = {
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Interact,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South}
-    };
+    std::vector<TestAction> route;
+    route.insert(route.end(),3,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),3,{CommandKind::Move,Direction::South}); // cross first gate at x=5
+    route.insert(route.end(),6,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::South}); // cross relay gate at x=11
+    route.insert(route.end(),4,{CommandKind::Move,Direction::East});
+    route.push_back({CommandKind::Move,Direction::South});
+    route.push_back({CommandKind::Interact,Direction::South}); // live switch at 15,10
+    route.push_back({CommandKind::Move,Direction::East});
+    route.insert(route.end(),2,{CommandKind::Move,Direction::South}); // cross final gate at x=16
+    route.push_back({CommandKind::Move,Direction::East});
     RunLiveSolution(world,echoes,player,route);
     EXPECT_TRUE(world.Get(liveSwitch)->active);
     EXPECT_TRUE(world.Get(liveDoor)->open);

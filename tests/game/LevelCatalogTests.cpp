@@ -150,15 +150,13 @@ TEST(Campaign, ConvergenceRequiresTwoEchoesAndTheLiveSwitch) {
     std::vector<LiveAction> actions;
     // Reach the first gate at x=7, cross it, then use the second gate at x=14.
     actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
-    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
-    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::South}); // cross gate one at x=7
     actions.insert(actions.end(),7,{CommandKind::Move,Direction::East});
-    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
-    actions.push_back({CommandKind::Move,Direction::East}); // stand west of the live switch
-    actions.push_back({CommandKind::Interact,Direction::East});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South}); // cross gate two at x=14
+    actions.push_back({CommandKind::Move,Direction::East}); // x=15,9
+    actions.push_back({CommandKind::Interact,Direction::East}); // live switch at x=16,9
     actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
-    actions.push_back({CommandKind::Move,Direction::South});
+    actions.push_back({CommandKind::Move,Direction::South}); // cross final gate
     actions.push_back({CommandKind::Move,Direction::East});
     actions.push_back({CommandKind::Move,Direction::South});
     for(std::size_t tick=0;tick<actions.size();++tick){

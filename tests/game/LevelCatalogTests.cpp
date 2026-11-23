@@ -72,9 +72,19 @@ tle::recording::RecordingData TapeFromDirections(const std::vector<Direction>& d
 }
 void RunLiveSolution(World& world, EchoSystem& echoes, EntityId player, const std::vector<TestAction>& actions) {
     for (const auto& [kind, direction] : actions) {
+        const auto* beforeActor=world.Get(player);
+        ASSERT_NE(beforeActor,nullptr);
+        const Cell before=beforeActor->position;
         GameplayCommand command{world.Tick() + 1, 1, kind, player, {}, direction};
         ASSERT_EQ(world.Queue(command), WorldError::None);
         ASSERT_EQ(echoes.Advance(world), WorldError::None);
+        if(kind==CommandKind::Move){
+            const auto* afterActor=world.Get(player);
+            ASSERT_NE(afterActor,nullptr);
+            EXPECT_NE(afterActor->position,before)
+                << "Live solution movement was blocked at tick " << command.targetTick
+                << " (direction=" << static_cast<int>(direction) << ")";
+        }
     }
 }
 TEST(Campaign, AllDefinitionsValidateAndInitialize) {

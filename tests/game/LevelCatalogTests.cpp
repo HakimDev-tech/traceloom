@@ -448,7 +448,7 @@ TEST(Campaign, AfterimageSolutionUsesTwoEchoOnlyPlatesAndFinalSwitch) {
     actions.insert(actions.end(), 2, {CommandKind::Move, Direction::East});
     actions.insert(actions.end(), 4, {CommandKind::Move, Direction::South});
     actions.push_back({CommandKind::Move, Direction::East});
-    RunLiveSolution(world, echoes, player, actions, liveSwitch);
+    RunLiveSolution(world, echoes, player, actions, sw);
 
     EXPECT_TRUE(world.Get(sw)->active); EXPECT_TRUE(world.Get(finalDoor)->open);
     EXPECT_TRUE(world.Get(echoPlateOne)->active); EXPECT_TRUE(world.Get(doorOne)->open);

@@ -249,8 +249,14 @@ public:
     void Save() {
         if(!initialized_)return;
         std::vector<std::uint8_t> bytes;
-        if(profile::Encode(data_,bytes)!=profile::CodecError::None)return;
-        (void)tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
+        const auto encoded=profile::Encode(data_,bytes);
+        if(encoded!=profile::CodecError::None){
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Profile encoding failed (%u)",static_cast<unsigned>(encoded));
+            return;
+        }
+        const auto written=tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
+        if(written!=tle::core::AtomicFileError::None)
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Profile write failed (%u)",static_cast<unsigned>(written));
     }
 private:
     std::filesystem::path root_{};

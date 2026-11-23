@@ -730,9 +730,10 @@ TEST(Campaign, LastThreadFinaleRequiresEchoSwitchRelayAndLiveSwitch) {
         {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
         {CommandKind::Move,Direction::South},{CommandKind::Interact,Direction::East},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::South},
+        {CommandKind::Move,Direction::East},
+        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
         {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South}
+        {CommandKind::Move,Direction::South}
     };
     RunLiveSolution(world,echoes,player,route);
     EXPECT_TRUE(world.Get(echoSwitch)->active); EXPECT_TRUE(world.Get(firstDoor)->open);

@@ -86,6 +86,7 @@ int RunProgressionAfterRestart(const std::filesystem::path& path) {
 }
 int main(int argc,char** argv) {
     if(argc>1&&std::string_view{argv[1]}=="--phase=progression"){
+        ConfigureSDL();
         const auto directory=ProfileDirectory(); if(directory.empty()){std::cerr<<"SDL profile directory is unavailable\n";return 5;}
         return RunProgressionAfterRestart(directory/"profile.bin");
     }

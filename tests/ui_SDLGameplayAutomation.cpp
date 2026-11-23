@@ -86,8 +86,8 @@ int RunProgressionAfterRestart(const std::filesystem::path& path) {
 }
 int main(int argc,char** argv) {
     if(argc>1&&std::string_view{argv[1]}=="--phase=progression"){
-        const auto root=ProfileRoot(); if(root.empty()){std::cerr<<"Profile root is missing\n";return 5;}
-        return RunProgressionAfterRestart(root/"HK Labs"/"TRACELOOM"/"profile.bin");
+        const auto directory=ProfileDirectory(); if(directory.empty()){std::cerr<<"SDL profile directory is unavailable\n";return 5;}
+        return RunProgressionAfterRestart(directory/"profile.bin");
     }
 #if defined(_WIN32)
     const auto root=std::filesystem::temp_directory_path()/"traceloom-ui-automation";

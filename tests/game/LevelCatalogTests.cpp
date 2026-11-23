@@ -79,12 +79,25 @@ void RunLiveSolution(World& world, EchoSystem& echoes, EntityId player, const st
                                 kind == CommandKind::Interact ? interactionTarget : EntityId{}, direction};
         ASSERT_EQ(world.Queue(command), WorldError::None);
         ASSERT_EQ(echoes.Advance(world), WorldError::None);
+        const auto* afterActor=world.Get(player);
+        ASSERT_NE(afterActor,nullptr);
         if(kind==CommandKind::Move){
-            const auto* afterActor=world.Get(player);
-            ASSERT_NE(afterActor,nullptr);
             EXPECT_NE(afterActor->position,before)
                 << "Live solution movement was blocked at tick " << command.targetTick
                 << " (direction=" << static_cast<int>(direction) << ")";
+        }else if(interactionTarget.IsValid()){
+            const auto* target=world.Get(interactionTarget);
+            ASSERT_NE(target,nullptr);
+            EXPECT_TRUE(target->active)
+                << "Interaction failed at tick " << command.targetTick
+                << "; actor=(" << afterActor->position.x << "," << afterActor->position.y << ")"
+                << " target=(" << target->position.x << "," << target->position.y << ")"
+                << " mechanism=" << static_cast<int>(target->mechanism);
+            if(target->linkedEntity.IsValid()){
+                const auto* linked=world.Get(target->linkedEntity);
+                ASSERT_NE(linked,nullptr);
+                EXPECT_TRUE(linked->open) << "Switch interaction did not open linked door";
+            }
         }
     }
 }

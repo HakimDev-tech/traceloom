@@ -52,10 +52,11 @@ void VerifyMultiMechanismSolution(std::size_t levelIndex, const std::vector<Live
 }
 
 using TestAction = std::pair<CommandKind, Direction>;
-tle::recording::RecordingData TapeFromDirections(const std::vector<Direction>& directions) {
+tle::recording::RecordingData TapeFromDirections(const std::vector<Direction>& directions,
+                                                       std::uint64_t startTick = 0) {
     tle::recording::RecordingData tape{};
-    tape.initialState = tle::simulation::SimulationState{0, 0};
-    tape.finalTick = directions.size();
+    tape.initialState = tle::simulation::SimulationState{startTick, 0};
+    tape.finalTick = startTick + directions.size();
     for (std::size_t i = 0; i < directions.size(); ++i) {
         EchoAction action = EchoAction::MoveNorth;
         switch (directions[i]) {
@@ -64,7 +65,7 @@ tle::recording::RecordingData TapeFromDirections(const std::vector<Direction>& d
         case Direction::South: action = EchoAction::MoveSouth; break;
         case Direction::West: action = EchoAction::MoveWest; break;
         }
-        const auto tick = static_cast<std::uint64_t>(i + 1);
+        const auto tick = startTick + static_cast<std::uint64_t>(i + 1);
         tape.commands.push_back({{tick, tick, static_cast<std::int64_t>(action)}});
     }
     return tape;
@@ -147,17 +148,19 @@ TEST(Campaign, ConvergenceRequiresTwoEchoesAndTheLiveSwitch) {
     EXPECT_FALSE(world.Get(switchDoor)->open);
 
     std::vector<LiveAction> actions;
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
-    actions.push_back({CommandKind::Interact,Direction::North});
-    for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::East});
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::South});
-    for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
-    for(int i=0;i<7;++i)actions.push_back({CommandKind::Move,Direction::East});
+    // Reach the first gate at x=7, cross it, then use the second gate at x=14.
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),7,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
+    actions.push_back({CommandKind::Move,Direction::East}); // stand west of the live switch
+    actions.push_back({CommandKind::Interact,Direction::East});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
     actions.push_back({CommandKind::Move,Direction::South});
-    actions.push_back({CommandKind::Move,Direction::South});
-    for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
-    for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
     actions.push_back({CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Move,Direction::South});
     for(std::size_t tick=0;tick<actions.size();++tick){
         const auto action=actions[tick];
         GameplayCommand command{world.Tick()+1,1,action.first,player,{},action.second};
@@ -275,20 +278,18 @@ TEST(Campaign, FourfoldSolutionUsesThreeEchoesAndFinalSwitch) {
     for(int i=0;i<3;++i){ASSERT_TRUE(world.Get(plates[i])->active);ASSERT_TRUE(world.Get(doors[i])->open);}
     EXPECT_FALSE(world.Get(finalDoor)->open);
     std::vector<TestAction> actions;
-    actions.push_back({CommandKind::Interact,Direction::East});
-    actions.insert(actions.end(),2,{CommandKind::Move,Direction::West});
-    actions.push_back({CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),3,{CommandKind::Move,Direction::West});
-    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
-    actions.push_back({CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
-    actions.push_back({CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
-    // Cross the final divider through its gate at x=17, reach row 14, then the trigger.
+    // Cross the first gate at x=5, the Echo relay gate at x=10, and the third
+    // gate at x=15. Approach the final switch from its west side.
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::West});
     actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Move,Direction::South}); // x=15,y=12
+    actions.push_back({CommandKind::Interact,Direction::East}); // switch at 16,12
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});
     actions.push_back({CommandKind::Move,Direction::East});
     RunLiveSolution(world,echoes,player,actions);
     EXPECT_TRUE(world.Get(sw)->active); EXPECT_TRUE(world.Get(finalDoor)->open);
@@ -598,7 +599,7 @@ TEST(Campaign, ContrapassSequentialEchoRelayAndPlate) {
         Direction::South,Direction::South,Direction::South,
         Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,
         Direction::South,Direction::South
-    });
+    }, world.Tick());
     ASSERT_TRUE(echoes.Spawn(world,secondTape,level.playerStart).Succeeded());
     for (int tick=0; tick<13; ++tick) ASSERT_EQ(echoes.Advance(world),WorldError::None);
     EXPECT_EQ(world.Get(echoPlate)->position,(Cell{10,7}));
@@ -715,7 +716,7 @@ TEST(Campaign, LastThreadFinaleRequiresEchoSwitchRelayAndLiveSwitch) {
         Direction::South,Direction::South,Direction::South,
         Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,
         Direction::South,Direction::South
-    });
+    }, world.Tick());
     ASSERT_TRUE(echoes.Spawn(world,relayTape,level.playerStart).Succeeded());
     for(int tick=0;tick<13;++tick) ASSERT_EQ(echoes.Advance(world),WorldError::None);
     EXPECT_EQ(world.Get(echoPlate)->position,(Cell{10,7}));

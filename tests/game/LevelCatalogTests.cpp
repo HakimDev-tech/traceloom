@@ -156,9 +156,8 @@ TEST(Campaign, ConvergenceRequiresTwoEchoesAndTheLiveSwitch) {
     actions.push_back({CommandKind::Move,Direction::East}); // x=15,9
     actions.push_back({CommandKind::Interact,Direction::East}); // live switch at x=16,9
     actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
-    actions.push_back({CommandKind::Move,Direction::South}); // cross final gate
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South}); // cross final gate and reach row 11
     actions.push_back({CommandKind::Move,Direction::East});
-    actions.push_back({CommandKind::Move,Direction::South});
     for(std::size_t tick=0;tick<actions.size();++tick){
         const auto action=actions[tick];
         GameplayCommand command{world.Tick()+1,1,action.first,player,{},action.second};
@@ -279,9 +278,10 @@ TEST(Campaign, FourfoldSolutionUsesThreeEchoesAndFinalSwitch) {
     // Cross the first gate at x=5, the Echo relay gate at x=10, and the third
     // gate at x=15. Approach the final switch from its west side.
     actions.insert(actions.end(),5,{CommandKind::Move,Direction::West});
-    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
-    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South}); // cross Echo gate at x=10
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South}); // reach first gate at x=5
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South}); // cross it to y=7
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East}); // line up with Echo gate x=10
+    actions.push_back({CommandKind::Move,Direction::South}); // cross second gate
     actions.insert(actions.end(),2,{CommandKind::Move,Direction::South}); // stop before divider three
     actions.insert(actions.end(),5,{CommandKind::Move,Direction::East}); // line up with gate x=15
     actions.insert(actions.end(),2,{CommandKind::Move,Direction::South}); // cross gate to y=12

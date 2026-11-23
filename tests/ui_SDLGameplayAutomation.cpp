@@ -27,13 +27,20 @@ void ConfigureSDL() {
     setenv("SDL_VIDEODRIVER","dummy",1); setenv("SDL_AUDIODRIVER","dummy",1); setenv("SDL_RENDER_DRIVER","software",1);
 #endif
 }
-std::filesystem::path ProfileRoot() {
-#if defined(_WIN32)
-    const char* value=std::getenv("APPDATA");
-#else
-    const char* value=std::getenv("XDG_DATA_HOME");
-#endif
-    return value==nullptr?std::filesystem::path{}:std::filesystem::path{value};
+std::filesystem::path ProfileDirectory() {
+    char* raw=SDL_GetPrefPath("HK Labs","TRACELOOM");
+    if(raw==nullptr)return {};
+    const std::filesystem::path path{raw};
+    SDL_free(raw);
+    return path;
+}
+std::uint32_t ProfileCrc32(const std::uint8_t* bytes,std::size_t count) {
+    std::uint32_t crc=0xffffffffU;
+    for(std::size_t i=0;i<count;++i){
+        crc^=bytes[i];
+        for(unsigned bit=0;bit<8;++bit)crc=(crc>>1U)^(0xedb88320U&(0U-(crc&1U)));
+    }
+    return ~crc;
 }
 template <typename Script> int RunApplicationWithDriver(Script script) {
     std::atomic<bool> eventsAccepted{true};
@@ -51,10 +58,16 @@ template <typename Script> int RunApplicationWithDriver(Script script) {
     if(!eventsAccepted.load()){std::cerr<<"SDL rejected scripted events\n";return 2;}
     return 0;
 }
-bool ReadProfile(const std::filesystem::path& path,std::array<std::uint8_t,15>& bytes) {
+bool ReadProfile(const std::filesystem::path& path,std::array<std::uint8_t,16>& bytes) {
     std::ifstream profile(path,std::ios::binary);
     profile.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));
-    return profile.gcount()==static_cast<std::streamsize>(bytes.size())&&bytes[0]=='T'&&bytes[1]=='L'&&bytes[2]=='P'&&bytes[3]=='R';
+    if(profile.gcount()!=static_cast<std::streamsize>(bytes.size()))return false;
+    if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=2)return false;
+    const auto expected=static_cast<std::uint32_t>(bytes[12])|
+        (static_cast<std::uint32_t>(bytes[13])<<8U)|
+        (static_cast<std::uint32_t>(bytes[14])<<16U)|
+        (static_cast<std::uint32_t>(bytes[15])<<24U);
+    return ProfileCrc32(bytes.data(),12)==expected;
 }
 int RunProgressionAfterRestart(const std::filesystem::path& path) {
     ConfigureSDL();
@@ -65,7 +78,7 @@ int RunProgressionAfterRestart(const std::filesystem::path& path) {
         if(!PushQuit())accepted.store(false);
     });
     if(result!=0)return result;
-    std::array<std::uint8_t,15> bytes{};
+    std::array<std::uint8_t,16> bytes{};
     if(!ReadProfile(path,bytes)){std::cerr<<"Profile missing/corrupt after process restart\n";return 3;}
     if(bytes[5]<2U||bytes[6]!=1U||(bytes[7]&1U)==0U){std::cerr<<"Restarted progression mismatch\n";return 4;}
     return 0;
@@ -98,8 +111,10 @@ int main(int argc,char** argv) {
         std::this_thread::sleep_for(500ms); if(!PushQuit())accepted.store(false);
     });
     if(first!=0)return 11;
-    const auto profilePath=root/"HK Labs"/"TRACELOOM"/"profile.bin";
-    std::array<std::uint8_t,15> bytes{};
+    const auto profileDirectory=ProfileDirectory();
+    if(profileDirectory.empty()){std::cerr<<"SDL profile directory is unavailable after application run\n";return 12;}
+    const auto profilePath=profileDirectory/"profile.bin";
+    std::array<std::uint8_t,16> bytes{};
     if(!ReadProfile(profilePath,bytes)){std::cerr<<"Expected valid TLP profile was not written\n";return 12;}
     if((bytes[7]&1U)==0U||bytes[5]<2U){std::cerr<<"First Thread completion/unlock was not persisted\n";return 13;}
     const std::string command="\""+std::filesystem::absolute(argv[0]).string()+"\" --phase=progression";

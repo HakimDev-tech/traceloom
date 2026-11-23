@@ -80,7 +80,7 @@ int RunProgressionAfterRestart(const std::filesystem::path& path) {
     if(result!=0)return result;
     std::array<std::uint8_t,16> bytes{};
     if(!ReadProfile(path,bytes)){std::cerr<<"Profile missing/corrupt after process restart\n";return 3;}
-    if(bytes[5]<2U||bytes[6]!=1U||(bytes[7]&1U)==0U){std::cerr<<"Restarted progression mismatch\n";return 4;}
+    if(bytes[5]<2U||bytes[6]!=1U||(bytes[7]&1U)==0U){std::cerr<<"Restarted progression mismatch: unlocked="<<static_cast<unsigned>(bytes[5])<<", lastLevel="<<static_cast<unsigned>(bytes[6])<<", completedMaskLow="<<static_cast<unsigned>(bytes[7])<<", completedMaskHigh="<<static_cast<unsigned>(bytes[8])<<"\n";return 4;}
     return 0;
 }
 }

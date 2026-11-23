@@ -99,6 +99,9 @@ int main(int argc,char** argv) {
     const std::filesystem::path root{created}; setenv("XDG_DATA_HOME",root.c_str(),1);
 #endif
     std::filesystem::create_directories(root); ConfigureSDL();
+    const auto profileDirectory=ProfileDirectory();
+    if(profileDirectory.empty()){std::cerr<<"SDL profile directory is unavailable before application run\n";return 10;}
+    std::filesystem::create_directories(profileDirectory);
     const int first=RunApplicationWithDriver([](const auto& send,auto& accepted){
         send(SDLK_RETURN); std::this_thread::sleep_for(250ms);
         send(SDLK_R); send(SDLK_D); send(SDLK_D); send(SDLK_D); send(SDLK_S); send(SDLK_R);
@@ -111,8 +114,6 @@ int main(int argc,char** argv) {
         std::this_thread::sleep_for(500ms); if(!PushQuit())accepted.store(false);
     });
     if(first!=0)return 11;
-    const auto profileDirectory=ProfileDirectory();
-    if(profileDirectory.empty()){std::cerr<<"SDL profile directory is unavailable after application run\n";return 12;}
     const auto profilePath=profileDirectory/"profile.bin";
     std::array<std::uint8_t,16> bytes{};
     if(!ReadProfile(profilePath,bytes)){std::cerr<<"Expected valid TLP profile was not written\n";return 12;}

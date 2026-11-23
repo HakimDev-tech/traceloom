@@ -253,6 +253,10 @@ public:
         (void)tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
     }
 private:
+    std::filesystem::path root_{};
+    bool initialized_{false};
+    Profile data_{};
+
     void Load() {
         std::ifstream file(root_/"profile.bin",std::ios::binary);
         if(!file)return;
@@ -458,7 +462,7 @@ private:
         if(player&&!recording_&&player->position==content::Campaign()[currentLevel_].goal){CompleteLevel();}
     }
     void CompleteLevel() {
-        SDL_Log("TRACELOOM_LEVEL_COMPLETE:%zu",currentLevel_+1);
+        SDL_Log("TRACELOOM_LEVEL_COMPLETE:%u",static_cast<unsigned>(currentLevel_+1));
         audio_.SetTheme(Audio::Theme::Victory);
         screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
         profile_.Mutable().completedMask=static_cast<std::uint16_t>(profile_.Data().completedMask|(1U<<currentLevel_));
@@ -691,7 +695,6 @@ private:
         const int panelX=compactGame?width+20:ox+boardW+36;
         const int panelTop=80,panelH=height-panelTop-112,panelW=compactGame?0:width-panelX-28;
         if(!compactGame)Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
-        const float panelTextWidth=static_cast<float>(compactGame?0:panelW-42);
         std::size_t activePlates=0,totalPlates=0,activeEchoPlates=0,totalEchoPlates=0,openDoors=0,totalDoors=0,activeSwitches=0,totalSwitches=0;
         for(const auto id:world_.Entities()){
             const auto*entity=world_.Get(id);if(!entity)continue;

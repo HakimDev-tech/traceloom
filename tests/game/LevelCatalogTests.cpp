@@ -281,10 +281,10 @@ TEST(Campaign, FourfoldSolutionUsesThreeEchoesAndFinalSwitch) {
     actions.insert(actions.end(),5,{CommandKind::Move,Direction::West});
     actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
     actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
-    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South});
-    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East});
-    actions.push_back({CommandKind::Move,Direction::South}); // x=15,y=12
+    actions.insert(actions.end(),3,{CommandKind::Move,Direction::South}); // cross Echo gate at x=10
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South}); // stop before divider three
+    actions.insert(actions.end(),5,{CommandKind::Move,Direction::East}); // line up with gate x=15
+    actions.insert(actions.end(),2,{CommandKind::Move,Direction::South}); // cross gate to y=12
     actions.push_back({CommandKind::Interact,Direction::East}); // switch at 16,12
     actions.insert(actions.end(),2,{CommandKind::Move,Direction::East});
     actions.insert(actions.end(),2,{CommandKind::Move,Direction::South});

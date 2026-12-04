@@ -661,7 +661,7 @@ private:
             tracks_.pop_back();screen_=Screen::Pause;
             message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
         }
-        Haptic(24);message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
+        Haptic(24);message_="ECHO CREATED - PLAYBACK STARTED";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
     }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
         if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
@@ -1287,6 +1287,11 @@ private:
         const int panelTop=80,panelH=height-panelTop-112,panelW=integratedHud?0:width-panelX-28;
         if(!integratedHud)Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
         std::size_t activePlates=0,totalPlates=0,activeEchoPlates=0,totalEchoPlates=0,openDoors=0,totalDoors=0,activeSwitches=0,totalSwitches=0;
+        std::size_t playingEchoes=0,holdingEchoes=0;
+        for(const auto& echo:echoes_.Snapshot()) {
+            if(echo.state==EchoState::Running)++playingEchoes;
+            else if(echo.state==EchoState::Completed)++holdingEchoes;
+        }
         for(const auto id:world_.Entities()){
             const auto*entity=world_.Get(id);if(!entity)continue;
             if(entity->mechanism==MechanismKind::PressurePlate){++totalPlates;if(entity->active)++activePlates;}
@@ -1302,8 +1307,9 @@ private:
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
             const std::string statusLine="ECHO "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
+                "  |  PLAY "+std::to_string(playingEchoes)+"  HOLD "+std::to_string(holdingEchoes)+
                 "  |  PLATES "+std::to_string(activePlates+activeEchoPlates)+"/"+std::to_string(totalPlates+totalEchoPlates)+
-                "  |  OPEN GATES "+std::to_string(openDoors)+"/"+std::to_string(totalDoors);
+                "  |  GATES "+std::to_string(openDoors)+"/"+std::to_string(totalDoors);
             Text(renderer_,statusLine,20,106,1,kEcho,static_cast<float>(width-40));
             const std::string hintLine=messageTicks_>0?message_:level.hint;
             WrappedText(renderer_,hintLine,20,126,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);

@@ -153,7 +153,7 @@ std::string Localize(std::string_view source,Language language) {
     }};
     for(const auto&[prefix,key]:prefixes)if(source.starts_with(prefix)){
         const auto translated=Translate(key,language);
-        if(translated==key)continue;
+        
         std::string suffix{source.substr(prefix.size())};
         if(prefix=="NEXT: ")suffix=std::string(Translate(suffix,language));
         if(prefix=="LEVEL "){

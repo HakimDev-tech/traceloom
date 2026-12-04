@@ -54,6 +54,21 @@ TEST(Localization, GameplayHudLabelsHaveExpectedTranslationsInAllSixLanguages) {
     EXPECT_EQ(Localize("ECHO TRACKS: 2/3",Language::French),"PISTES D’ÉCHO: 2/3");
 }
 
+TEST(Localization, DoorStateInstructionsAreTranslatedForAllSixLanguages) {
+    constexpr std::string_view source="Find the glowing exit tile. Walls block movement. Doors marked X are closed; doors marked O are open. Each level has a puzzle objective.";
+    constexpr std::array<std::string_view,6> expected{
+        "اعثر على مربع الخروج المتوهج. تمنع الجدران الحركة. الأبواب المعلّمة بـ ⁦X⁩ مغلقة، والمعلّمة بـ ⁦O⁩ مفتوحة. لكل مرحلة هدف.",
+        "Trouvez la case de sortie lumineuse. Les murs bloquent les déplacements. Les portes marquées X sont fermées ; celles marquées O sont ouvertes. Chaque niveau a un objectif.",
+        source,
+        "Encuentra la casilla de salida iluminada. Los muros bloquean el movimiento. Las puertas marcadas con X están cerradas; las marcadas con O están abiertas. Cada nivel tiene un objetivo.",
+        "Finde das leuchtende Ausgangsfeld. Wände blockieren die Bewegung. Mit X markierte Türen sind geschlossen; mit O markierte Türen sind offen. Jedes Level hat ein Rätselziel.",
+        "Trova la casella d’uscita luminosa. I muri bloccano il movimento. Le porte contrassegnate con X sono chiuse; quelle con O sono aperte. Ogni livello ha un obiettivo."
+    };
+    constexpr std::array languages{Language::Arabic,Language::French,Language::English,Language::Spanish,Language::German,Language::Italian};
+    for(std::size_t i=0;i<languages.size();++i)
+        EXPECT_EQ(Translate(source,languages[i]),expected[i]) << "language index " << i;
+}
+
 TEST(Localization, UnknownTextFallsBackWithoutCorruption) {
     constexpr std::string_view value="A future untranslated debug marker";
     EXPECT_EQ(Localize(value,Language::Italian),value);

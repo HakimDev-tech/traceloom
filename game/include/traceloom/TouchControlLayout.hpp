@@ -4,6 +4,10 @@
 
 namespace traceloom::ui {
 
+[[nodiscard]] constexpr bool IsCompactGameplayViewport(int width, int height) noexcept {
+    return width < 960 || height < 640;
+}
+
 struct NormalizedRect final {
     float x{};
     float y{};

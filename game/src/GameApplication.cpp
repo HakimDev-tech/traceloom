@@ -451,20 +451,22 @@ public:
         data_.unlocked=1;
         data_.lastLevel=0;
         data_.completedMask=0;
-        Save();
-        return true;
+        return Save();
     }
-    void Save() {
-        if(!initialized_)return;
+    bool Save() {
+        if(!initialized_)return false;
         std::vector<std::uint8_t> bytes;
         const auto encoded=profile::Encode(data_,bytes);
         if(encoded!=profile::CodecError::None){
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Profile encoding failed (%u)",static_cast<unsigned>(encoded));
-            return;
+            return false;
         }
         const auto written=tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
-        if(written!=tle::core::AtomicFileError::None)
+        if(written!=tle::core::AtomicFileError::None){
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Profile write failed (%u)",static_cast<unsigned>(written));
+            return false;
+        }
+        return true;
     }
 private:
     std::filesystem::path root_{};

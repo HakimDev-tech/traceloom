@@ -698,22 +698,18 @@ private:
             if(entity->actor!=ActorKind::None)actorPositions.emplace_back(id,entity->position);
             if(entity->mechanism!=MechanismKind::None)mechanismsBefore.push_back({id,entity->mechanism,entity->active,entity->open});
         }
+        const auto tickBeforeAdvance=world_.Tick();
+        const auto*playerBefore=world_.Get(player_);
+        const Cell playerPositionBefore=playerBefore?playerBefore->position:Cell{};
+        const bool hadPlayerAction=!pending_.empty();
+        const Pending playerAction=hadPlayerAction?pending_.front():Pending{};
+        GameplayCommand recordedCommand{};
         order_=1;
         for(const auto&pending:pending_){
-            GameplayCommand command{world_.Tick()+1,order_++,pending.kind,player_,{},pending.direction};
+            GameplayCommand command{tickBeforeAdvance+1,order_++,pending.kind,player_,{},pending.direction};
             const auto queued=world_.Queue(command);
             if(queued!=WorldError::None){message_="COMMAND REJECTED";messageTicks_=16;continue;}
-            if(recording_){
-                const auto rec=recorder_.Record(command,world_.Tick());
-                if(rec!=tle::recording::RecordingError::None){
-                    // Never keep recording after the tape has diverged from the
-                    // commands already accepted by the live world.
-                    recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                    message_="RECORDING ERROR";messageTicks_=36;
-                } else {
-                    ++recordedActions_;
-                }
-            }
+            if(command.actor==player_)recordedCommand=command;
         }
         AdvanceResult simulationResult{};
         // Echo playback and the live player's queued command share the same
@@ -731,10 +727,29 @@ private:
                 message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
             }
         }
-        const bool hadPlayerAction=!pending_.empty();
-        const Pending playerAction=hadPlayerAction?pending_.front():Pending{};
         pending_.clear();
-        if(hadPlayerAction&&simulationResult.rejectedCommands==0){
+        bool playerActionSucceeded=false;
+        if(hadPlayerAction){
+            if(playerAction.kind==CommandKind::Move){
+                const auto*playerAfter=world_.Get(player_);
+                playerActionSucceeded=playerAfter&&playerAfter->position!=playerPositionBefore;
+            }else{
+                for(const auto&before:mechanismsBefore)if(const auto*after=world_.Get(before.id)){
+                    if(before.active!=after->active||before.open!=after->open){
+                        playerActionSucceeded=true;
+                        break;
+                    }
+                }
+            }
+        }
+        if(recording_&&playerActionSucceeded){
+            const auto rec=recorder_.Record(recordedCommand,tickBeforeAdvance);
+            if(rec!=tle::recording::RecordingError::None){
+                recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
+                message_="RECORDING ERROR";messageTicks_=36;
+            }else ++recordedActions_;
+        }
+        if(playerActionSucceeded){
             ++playerActions_;
             Haptic(playerAction.kind==CommandKind::Interact?18:10);
             audio_.Play(playerAction.kind==CommandKind::Interact?Audio::Cue::Interact:Audio::Cue::Move);

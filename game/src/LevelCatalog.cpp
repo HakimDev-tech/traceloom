@@ -236,8 +236,8 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({11, 6}, MechanismKind::Switch), liveDoor});
             p.push_back({Mechanism({15, 10}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(8, "SECOND VOICE", width, 12, {2, 2}, {15, 10},
-                "Record an Echo to operate the first switch. Reach and operate the second switch yourself.",
-                "Echoes can interact. End beside the first switch, then record Interact.",
+                "Record one Echo to activate the first switch, cross its gate, and activate the relay beyond it. Then follow the Echo's open route to the exit.",
+                "An Echo can operate more than one switch in a single recording. Include the relay beyond the first gate in its route.",
                 std::move(walls), std::move(p)));
         }
         {

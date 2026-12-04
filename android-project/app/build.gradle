@@ -47,6 +47,7 @@ android {
     sourceSets {
         main {
             java.srcDirs += ["jni/SDL/android-project/app/src/main/java"]
+            assets.srcDirs += ["../../assets"]
         }
     }
 }

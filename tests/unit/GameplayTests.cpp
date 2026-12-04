@@ -4,6 +4,7 @@
 #include "tle/gameplay/Save.hpp"
 #include "tle/input/InputMapper.hpp"
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <limits>
 #include <vector>
 namespace tle::gameplay{namespace{
@@ -166,6 +167,15 @@ TEST(World, AdvanceReportsPerActorOutcomesAndResolvedInteractionTarget){
     ASSERT_NE(playerResult,step.commandResults.end());ASSERT_NE(echoResult,step.commandResults.end());
     EXPECT_TRUE(playerResult->Succeeded());EXPECT_EQ(playerResult->resolvedTarget,switchId.id);
     EXPECT_EQ(echoResult->error,WorldError::Collision);EXPECT_FALSE(echoResult->resolvedTarget.IsValid());
+}
+TEST(Echo, RejectedPlaybackCommandRollsBackWithoutAdvancingCursor){
+    World w{3,2};ASSERT_TRUE(w.Spawn(Solid({1,0})).id.IsValid());
+    recording::RecordingData tape{};tape.initialState=simulation::SimulationState{0,0};tape.finalTick=1;
+    tape.commands.push_back({simulation::ValueDeltaCommand{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}});
+    EchoSystem echoes;const auto created=echoes.Spawn(w,tape,{0,0});ASSERT_TRUE(created.Succeeded());
+    const auto before=w.Snapshot();EXPECT_EQ(echoes.Advance(w),WorldError::SystemFailure);
+    EXPECT_EQ(w.Snapshot(),before);const auto state=echoes.Snapshot();ASSERT_EQ(state.size(),1U);
+    EXPECT_EQ(state[0].replayTick,0U);EXPECT_EQ(state[0].commandCursor,0U);EXPECT_EQ(state[0].state,EchoState::Running);
 }
 TEST(Echo, SpawnPreservesAbsoluteTimelineOffset){
     World w{4,2};recording::RecordingData tape{};tape.initialState=simulation::SimulationState{4,0};tape.finalTick=6;

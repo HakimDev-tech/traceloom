@@ -92,6 +92,28 @@ TEST(Level, ValidatesAndInitializesPlacementAndLinks){LevelData l{};l.id=1;l.nam
 TEST(Level, RejectsIncompatibleMechanismLinks){LevelData l{};l.id=1;l.name="links";l.width=3;l.height=1;EntityDescriptor sw{};sw.position={0,0};sw.mechanism=MechanismKind::Switch;l.placements.push_back({sw,1});l.placements.push_back({Player({1,0}),std::nullopt});EXPECT_EQ(ValidateLevel(l),LevelError::InvalidLink);}
 TEST(Level, RejectsDuplicateWallsAndInvalidLink){LevelData l{};l.id=1;l.name="bad";l.width=2;l.height=2;l.walls={{0,0},{0,0}};EXPECT_EQ(ValidateLevel(l),LevelError::InvalidWall);l.walls.clear();l.placements.push_back({Player({0,0}),99});EXPECT_EQ(ValidateLevel(l),LevelError::InvalidLink);}
 recording::RecordingData EchoTape(){recording::RecordingData r{};r.initialState=simulation::SimulationState{0,0};r.finalTick=2;r.commands.push_back({simulation::ValueDeltaCommand{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}});r.commands.push_back({simulation::ValueDeltaCommand{2,2,static_cast<std::int64_t>(EchoAction::Interact)}});return r;}
+TEST(Echo, SpawnRebasesLaterRecordingToCanonicalLevelTimeline) {
+    World world{5,3};
+    recording::RecordingData laterTape{};
+    laterTape.initialState=simulation::SimulationState{7,0};
+    laterTape.finalTick=10;
+    laterTape.commands.push_back({simulation::ValueDeltaCommand{8,1,static_cast<std::int64_t>(EchoAction::MoveEast)}});
+    laterTape.commands.push_back({simulation::ValueDeltaCommand{10,2,static_cast<std::int64_t>(EchoAction::MoveSouth)}});
+    EchoSystem echoes;
+    const auto first=echoes.Spawn(world,laterTape,{0,0});
+    ASSERT_TRUE(first.Succeeded());
+    const auto snapshot=echoes.Snapshot();
+    ASSERT_EQ(snapshot.size(),1U);
+    EXPECT_EQ(snapshot.front().tape.initialState.GetTick(),0U);
+    EXPECT_EQ(snapshot.front().tape.finalTick,3U);
+    ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_EQ(world.Get(first.actor)->position,(Cell{0,0}));
+    ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_EQ(world.Get(first.actor)->position,(Cell{1,0}));
+    ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_EQ(world.Get(first.actor)->position,(Cell{1,1}));
+    EXPECT_EQ(echoes.Snapshot().front().state,EchoState::Completed);
+}
 TEST(Echo, SpawnRejectsBlockedCellWithoutMutatingWorld){
     World w{3,3};ASSERT_EQ(w.SetBlocked({1,1},true),WorldError::None);EchoSystem echoes;
     const auto result=echoes.Spawn(w,EchoTape(),{1,1});EXPECT_EQ(result.error,EchoError::WorldFailure);

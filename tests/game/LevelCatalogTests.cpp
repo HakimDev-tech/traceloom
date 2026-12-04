@@ -543,7 +543,7 @@ TEST(Campaign, SecondVoiceStagesTwoEchoSwitchesBeforeLiveFinalGate) {
         const auto* entity = world.Get(id);
         if (entity->actor == ActorKind::Player) player = id;
         if (entity->mechanism == MechanismKind::Switch) {
-            if (entity->position == (Cell{4,2})) { firstSwitch = id; firstDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{4,3})) { firstSwitch = id; firstDoor = entity->linkedEntity; }
             if (entity->position == (Cell{11,7})) { relaySwitch = id; relayDoor = entity->linkedEntity; }
             if (entity->position == (Cell{16,10})) { finalSwitch = id; finalDoor = entity->linkedEntity; }
         }

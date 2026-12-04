@@ -1201,23 +1201,31 @@ private:
         }
         return {static_cast<float>(current.x),static_cast<float>(current.y)};
     }
-    void DrawKeyHint(float x,float y,std::string_view key,std::string_view action,Color accent) {
-        const float keyWidth=key.size()>2?48.0F:key.size()==2?38.0F:26.0F;
+    float DrawKeyHint(float x,float y,std::string_view key,std::string_view action,Color accent) {
+        const float keyWidth=key.size()>2?52.0F:key.size()==2?38.0F:26.0F;
+        const float actionWidth=TextWidth(action,1);
         Fill(renderer_,{x,y,keyWidth,26.0F},Color{24,35,49});
         Outline(renderer_,{x,y,keyWidth,26.0F},accent);
         CenterText(renderer_,key,x+keyWidth*0.5F,y+4.0F,1,kText);
-        Text(renderer_,action,x+keyWidth+8.0F,y+4.0F,1,kMuted,100.0F);
+        Text(renderer_,action,x+keyWidth+8.0F,y+4.0F,1,kMuted,actionWidth+2.0F);
+        return keyWidth+8.0F+actionWidth;
     }
     void DrawKeyboardHints(int width,int height) {
         if(width<900||height<680)return;
-        const float totalWidth=480.0F;
+        const float gap=12.0F;
+        const float totalWidth=
+            52.0F+8.0F+TextWidth("MOVE",1)+
+            26.0F+8.0F+TextWidth("INTERACT",1)+
+            26.0F+8.0F+TextWidth("RECORD",1)+
+            26.0F+8.0F+TextWidth("RESTART",1)+
+            52.0F+8.0F+TextWidth("PAUSE",1)+gap*4.0F;
         float x=(static_cast<float>(width)-totalWidth)*0.5F;
         const float y=static_cast<float>(height)-36.0F;
-        DrawKeyHint(x,y,"WASD","MOVE",kEcho);x+=118.0F;
-        DrawKeyHint(x,y,"E","INTERACT",kGold);x+=94.0F;
-        DrawKeyHint(x,y,"R","RECORD",kDanger);x+=88.0F;
-        DrawKeyHint(x,y,"X","RESTART",kGold);x+=94.0F;
-        DrawKeyHint(x,y,"ESC","PAUSE",kAccent);
+        x+=DrawKeyHint(x,y,"WASD","MOVE",kEcho)+gap;
+        x+=DrawKeyHint(x,y,"E","INTERACT",kGold)+gap;
+        x+=DrawKeyHint(x,y,"R","RECORD",kDanger)+gap;
+        x+=DrawKeyHint(x,y,"X","RESTART",kGold)+gap;
+        (void)DrawKeyHint(x,y,"ESC","PAUSE",kAccent);
     }
     void DrawBoard(int width,int height) {
         const auto&level=content::Campaign()[currentLevel_];

@@ -49,6 +49,40 @@ if(TLE_BUILD_GAME)
         GIT_SHALLOW FALSE
     )
     FetchContent_MakeAvailable(SDL3)
+
+    # Text shaping and sample playback stay in the SDL frontend layer.
+    # Pin upstream releases to immutable commits for reproducible builds.
+    set(SDLTTF_VENDORED ON CACHE BOOL "Build SDL_ttf dependencies from vendored sources" FORCE)
+    set(SDLTTF_HARFBUZZ ON CACHE BOOL "Enable complex-script shaping (Arabic)" FORCE)
+    set(SDLTTF_SAMPLES OFF CACHE BOOL "Disable SDL_ttf samples" FORCE)
+    set(SDLTTF_INSTALL OFF CACHE BOOL "Disable SDL_ttf installation" FORCE)
+    FetchContent_Declare(
+        SDL3_ttf
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL_ttf.git
+        GIT_TAG a1ce3670aec736ecbf0936c43f2f0cc53aa61e5b
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(SDL3_ttf)
+
+    set(SDLMIXER_VENDORED ON CACHE BOOL "Build SDL_mixer dependencies from vendored sources" FORCE)
+    set(SDLMIXER_TESTS OFF CACHE BOOL "Disable SDL_mixer tests" FORCE)
+    set(SDLMIXER_EXAMPLES OFF CACHE BOOL "Disable SDL_mixer examples" FORCE)
+    set(SDLMIXER_WAVE ON CACHE BOOL "Enable WAV sound effects" FORCE)
+    set(SDLMIXER_FLAC OFF CACHE BOOL "Disable unused FLAC decoder" FORCE)
+    set(SDLMIXER_GME OFF CACHE BOOL "Disable unused game music decoder" FORCE)
+    set(SDLMIXER_MOD OFF CACHE BOOL "Disable unused module music decoder" FORCE)
+    set(SDLMIXER_MP3 OFF CACHE BOOL "Disable unused MP3 decoder" FORCE)
+    set(SDLMIXER_MIDI OFF CACHE BOOL "Disable unused MIDI decoder" FORCE)
+    set(SDLMIXER_OPUS OFF CACHE BOOL "Disable unused Opus decoder" FORCE)
+    set(SDLMIXER_VORBIS OFF CACHE BOOL "Disable unused Vorbis decoder" FORCE)
+    set(SDLMIXER_WAVPACK OFF CACHE BOOL "Disable unused WavPack decoder" FORCE)
+    FetchContent_Declare(
+        SDL3_mixer
+        GIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer.git
+        GIT_TAG 53390b72d605efddbd7385e6fcfcef592e9d82c0
+        GIT_SHALLOW FALSE
+    )
+    FetchContent_MakeAvailable(SDL3_mixer)
 endif()
 
 add_subdirectory(engine)

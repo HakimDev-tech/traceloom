@@ -30,6 +30,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <unordered_map>
+#include <SDL3_ttf/SDL_ttf.h>
 
 namespace traceloom {
 namespace {
@@ -133,46 +135,140 @@ void Haptic(int durationMs) noexcept {
 void SetColor(SDL_Renderer* renderer, Color color) { if(gHighContrast){const unsigned sum=static_cast<unsigned>(color.r)+color.g+color.b;if(sum<180U)color={0,0,0,color.a};else if(sum<390U)color={45,62,78,color.a};else color={255,255,255,color.a};}(void)SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a); }
 void Fill(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderFillRect(renderer,&rect); }
 void Outline(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderRect(renderer,&rect); }
-void Text(SDL_Renderer* renderer, std::string_view text, float x, float y, int scale, Color color, float maxWidth=10000.0F) {
-    const float advance=6.0F*static_cast<float>(scale);
-    float cursor=x;
-    SetColor(renderer,color);
-    for (const char ch : text) {
-        if (cursor+5.0F*static_cast<float>(scale)>x+maxWidth) break;
+struct CachedText final { SDL_Texture* texture{}; int width{},height{}; std::uint64_t lastUse{}; };
+std::array<TTF_Font*,6> gLatinFonts{};
+std::array<TTF_Font*,6> gArabicFonts{};
+SDL_Renderer* gTextRenderer{};
+std::unordered_map<std::string,CachedText> gTextCache{};
+std::uint64_t gTextCacheClock{};
+constexpr std::array<float,6> kFontSizes{14.0F,18.0F,24.0F,30.0F,38.0F,46.0F};
+
+bool ContainsArabic(std::string_view value) noexcept {
+    for(const unsigned char ch:value) if(ch>=0xd8U&&ch<=0xdbU)return true;
+    return false;
+}
+int FontIndex(int scale) noexcept { return std::clamp(scale-1,0,5); }
+TTF_Font* SelectFont(std::string_view value,int scale) noexcept {
+    const auto index=static_cast<std::size_t>(FontIndex(scale));
+    return ContainsArabic(value)&&gArabicFonts[index]?gArabicFonts[index]:gLatinFonts[index];
+}
+void InitializeText(SDL_Renderer* renderer) {
+    if(!TTF_Init()) { SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"SDL_ttf initialization failed: %s",SDL_GetError()); return; }
+    gTextRenderer=renderer;
+    char* rawBase=SDL_GetBasePath();
+    if(!rawBase)return;
+    const std::filesystem::path base{rawBase};
+    SDL_free(rawBase);
+    const auto latinPath=(base/"assets/fonts/NotoSans-Variable.ttf").string();
+    const auto arabicPath=(base/"assets/fonts/NotoSansArabic-Variable.ttf").string();
+    for(std::size_t i=0;i<kFontSizes.size();++i) {
+        gLatinFonts[i]=TTF_OpenFont(latinPath.c_str(),kFontSizes[i]);
+        gArabicFonts[i]=TTF_OpenFont(arabicPath.c_str(),kFontSizes[i]);
+    }
+    if(!gLatinFonts[0])SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Noto Sans font unavailable; bitmap fallback will be used.");
+    if(!gArabicFonts[0])SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Noto Sans Arabic unavailable; Arabic fallback is unavailable.");
+}
+void ShutdownText() noexcept {
+    for(auto&[key,entry]:gTextCache){(void)key;if(entry.texture)SDL_DestroyTexture(entry.texture);}
+    gTextCache.clear();
+    for(auto*font:gLatinFonts)if(font)TTF_CloseFont(font);
+    for(auto*font:gArabicFonts)if(font)TTF_CloseFont(font);
+    gLatinFonts.fill(nullptr);gArabicFonts.fill(nullptr);
+    gTextRenderer=nullptr;
+    TTF_Quit();
+}
+bool GetTextMetrics(std::string_view value,int scale,int& width,int& height) {
+    if(auto*font=SelectFont(value,scale))
+        return TTF_GetStringSize(font,value.data(),value.size(),&width,&height);
+    width=static_cast<int>(value.size())*6*scale;height=7*scale;return true;
+}
+CachedText* GetCachedText(std::string_view value,int scale,Color color) {
+    auto*font=SelectFont(value,scale);
+    if(!font||!gTextRenderer||value.empty())return nullptr;
+    std::string key{value};
+    key.push_back('\0');
+    key.push_back(static_cast<char>(FontIndex(scale)));
+    key.push_back(static_cast<char>(ContainsArabic(value)));
+    key.push_back(static_cast<char>(color.r));key.push_back(static_cast<char>(color.g));
+    key.push_back(static_cast<char>(color.b));key.push_back(static_cast<char>(color.a));
+    if(auto it=gTextCache.find(key);it!=gTextCache.end()){it->second.lastUse=++gTextCacheClock;return &it->second;}
+    SDL_Surface* surface=TTF_RenderText_Blended(font,value.data(),value.size(),SDL_Color{color.r,color.g,color.b,color.a});
+    if(!surface)return nullptr;
+    SDL_Texture* texture=SDL_CreateTextureFromSurface(gTextRenderer,surface);
+    const int width=surface->w,height=surface->h;
+    SDL_DestroySurface(surface);
+    if(!texture)return nullptr;
+    (void)SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND);
+    if(gTextCache.size()>=512U) {
+        auto oldest=gTextCache.begin();
+        for(auto it=gTextCache.begin();it!=gTextCache.end();++it)
+            if(it->second.lastUse<oldest->second.lastUse)oldest=it;
+        if(oldest->second.texture)SDL_DestroyTexture(oldest->second.texture);
+        gTextCache.erase(oldest);
+    }
+    auto [it,inserted]=gTextCache.emplace(std::move(key),CachedText{texture,width,height,++gTextCacheClock});
+    (void)inserted;return &it->second;
+}
+void Text(SDL_Renderer* renderer,std::string_view value,float x,float y,int scale,Color color,float maxWidth=10000.0F) {
+    if(value.empty())return;
+    if(auto*cached=GetCachedText(value,scale,color)) {
+        SDL_FRect destination{x,y,static_cast<float>(cached->width),static_cast<float>(cached->height)};
+        if(maxWidth<static_cast<float>(cached->width)) {
+            SDL_Rect clip{static_cast<int>(x),static_cast<int>(y),std::max(1,static_cast<int>(maxWidth)),cached->height};
+            (void)SDL_SetRenderClipRect(renderer,&clip);
+        }
+        (void)SDL_RenderTexture(renderer,cached->texture,nullptr,&destination);
+        if(maxWidth<static_cast<float>(cached->width))(void)SDL_SetRenderClipRect(renderer,nullptr);
+        return;
+    }
+    const float advance=6.0F*static_cast<float>(scale);float cursor=x;SetColor(renderer,color);
+    for(const char ch:value){
+        if(cursor+5.0F*static_cast<float>(scale)>x+maxWidth)break;
         const auto glyph=Glyph(ch);
-        for (int row=0;row<7;++row) for(int col=0;col<5;++col)
-            if ((glyph[static_cast<std::size_t>(row)]&(1U<<(4-col)))!=0U) {
-                SDL_FRect pixel{cursor+static_cast<float>(col*scale),y+static_cast<float>(row*scale),
-                    static_cast<float>(scale),static_cast<float>(scale)};
+        for(int row=0;row<7;++row)for(int col=0;col<5;++col)
+            if((glyph[static_cast<std::size_t>(row)]&(1U<<(4-col)))!=0U){
+                SDL_FRect pixel{cursor+static_cast<float>(col*scale),y+static_cast<float>(row*scale),static_cast<float>(scale),static_cast<float>(scale)};
                 (void)SDL_RenderFillRect(renderer,&pixel);
             }
         cursor+=advance;
     }
 }
-float TextWidth(std::string_view text,int scale) { return static_cast<float>(text.size())*6.0F*static_cast<float>(scale); }
-void CenterText(SDL_Renderer* renderer,std::string_view text,float center,float y,int scale,Color color) {
-    Text(renderer,text,center-TextWidth(text,scale)*0.5F,y,scale,color);
+float TextWidth(std::string_view value,int scale) {
+    int width=0,height=0;return GetTextMetrics(value,scale,width,height)?static_cast<float>(width):0.0F;
 }
-void WrappedText(SDL_Renderer* renderer,std::string_view text,float x,float y,int scale,Color color,float maxWidth,int maxLines=2) {
-    const int maxChars=std::max(1,static_cast<int>(maxWidth/(6.0F*static_cast<float>(scale))));
-    std::string line;std::size_t cursor=0;int drawn=0;
-    while(cursor<text.size()){
-        while(cursor<text.size()&&text[cursor]==' ')++cursor;
-        if(cursor>=text.size())break;
-        const auto endWord=text.find(' ',cursor);const auto word=text.substr(cursor,endWord==std::string_view::npos?text.size()-cursor:endWord-cursor);
-        if(line.empty())line.assign(word);
-        else if(static_cast<int>(line.size()+1+word.size())<=maxChars){line.push_back(' ');line.append(word);}
-        else{
-            if(drawn+1>=maxLines){
-                if(maxChars>=3){if(line.size()>static_cast<std::size_t>(maxChars-3))line.resize(static_cast<std::size_t>(maxChars-3));line.append("...");}
-                else if(line.size()>static_cast<std::size_t>(maxChars))line.resize(static_cast<std::size_t>(maxChars));
-                Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);return;
+float TextLineHeight(int scale) {
+    const auto*font=gLatinFonts[static_cast<std::size_t>(FontIndex(scale))];
+    return font?static_cast<float>(TTF_GetFontLineSkip(font)+3):static_cast<float>(8*scale);
+}
+void CenterText(SDL_Renderer* renderer,std::string_view value,float center,float y,int scale,Color color) {
+    Text(renderer,value,center-TextWidth(value,scale)*0.5F,y,scale,color);
+}
+void RemoveLastUtf8Codepoint(std::string& value) {
+    if(value.empty())return;
+    value.pop_back();
+    while(!value.empty()&&(static_cast<unsigned char>(value.back())&0xc0U)==0x80U)value.pop_back();
+}
+void WrappedText(SDL_Renderer* renderer,std::string_view value,float x,float y,int scale,Color color,float maxWidth,int maxLines=2) {
+    std::string line;std::size_t cursor=0;int drawn=0;const float lineHeight=TextLineHeight(scale);
+    while(cursor<value.size()) {
+        while(cursor<value.size()&&value[cursor]==' ')++cursor;
+        if(cursor>=value.size())break;
+        const auto endWord=value.find(' ',cursor);
+        const auto word=value.substr(cursor,endWord==std::string_view::npos?value.size()-cursor:endWord-cursor);
+        std::string candidate=line.empty()?std::string(word):line+" "+std::string(word);
+        if(line.empty()||TextWidth(candidate,scale)<=maxWidth)line=std::move(candidate);
+        else {
+            if(drawn+1>=maxLines) {
+                line+="…";
+                while(!line.empty()&&TextWidth(line,scale)>maxWidth)RemoveLastUtf8Codepoint(line);
+                Text(renderer,line,x,y+static_cast<float>(drawn)*lineHeight,scale,color,maxWidth);return;
             }
-            Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);++drawn;line.assign(word);
+            Text(renderer,line,x,y+static_cast<float>(drawn)*lineHeight,scale,color,maxWidth);
+            ++drawn;line.assign(word);
         }
-        cursor=endWord==std::string_view::npos?text.size():endWord+1;
+        cursor=endWord==std::string_view::npos?value.size():endWord+1;
     }
-    if(!line.empty()&&drawn<maxLines)Text(renderer,line,x,y+static_cast<float>(drawn*8*scale),scale,color,maxWidth);
+    if(!line.empty()&&drawn<maxLines)Text(renderer,line,x,y+static_cast<float>(drawn)*lineHeight,scale,color,maxWidth);
 }
 SDL_FRect ButtonRect(int x,int y,int w,int h) { return {static_cast<float>(x),static_cast<float>(y),static_cast<float>(w),static_cast<float>(h)}; }
 bool CompactUi(int height) noexcept { return height < 700; }
@@ -841,12 +937,13 @@ int Run() {
     RendererPtr renderer{SDL_CreateRenderer(window.get(),nullptr),SDL_DestroyRenderer};
     if(!renderer){std::cerr<<"Renderer creation failed: "<<SDL_GetError()<<"\n";SDL_Quit();return 3;}
     (void)SDL_SetRenderDrawBlendMode(renderer.get(),SDL_BLENDMODE_BLEND);
+    InitializeText(renderer.get());
     int result=0;
     {
         Game game{renderer.get(),window.get()};
         result=game.Run();
     } // Destroy Audio streams before SDL_Quit tears down the audio subsystem.
-    renderer.reset();window.reset();SDL_Quit();return result;
+    ShutdownText();renderer.reset();window.reset();SDL_Quit();return result;
 }
 } // namespace traceloom
 

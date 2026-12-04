@@ -704,9 +704,6 @@ private:
             if(entity->mechanism!=MechanismKind::None)mechanismsBefore.push_back({id,entity->mechanism,entity->active,entity->open});
         }
         const auto tickBeforeAdvance=world_.Tick();
-        const auto*playerBefore=world_.Get(player_);
-        const Cell playerPositionBefore=playerBefore?playerBefore->position:Cell{};
-        const std::uint32_t playerInteractionRangeBefore=playerBefore?playerBefore->interactionRange:0U;
         const bool hadPlayerAction=!pending_.empty();
         const Pending playerAction=hadPlayerAction?pending_.front():Pending{};
         GameplayCommand recordedCommand{};
@@ -735,28 +732,20 @@ private:
         }
         pending_.clear();
         bool playerActionSucceeded=false;
+        EntityId playerInteractionTarget{};
         if(hadPlayerAction){
-            if(playerAction.kind==CommandKind::Move){
-                const auto*playerAfter=world_.Get(player_);
-                playerActionSucceeded=playerAfter&&playerAfter->position!=playerPositionBefore;
-            }else{
-                for(const auto&before:mechanismsBefore)if(const auto*after=world_.Get(before.id)){
-                    const bool interactable=before.kind==MechanismKind::Switch||
-                        before.kind==MechanismKind::Door||before.kind==MechanismKind::Trigger;
-                    const auto*player=world_.Get(player_);
-                    if(interactable&&player&&(before.active!=after->active||before.open!=after->open)){
-                        const int dx=std::abs(playerPositionBefore.x-after->position.x);
-                        const int dy=std::abs(playerPositionBefore.y-after->position.y);
-                        if(dx+dy<=static_cast<int>(playerInteractionRangeBefore)){
-                            playerActionSucceeded=true;
-                            break;
-                        }
-                    }
-                }
+            const auto execution=std::find_if(simulationResult.commandResults.begin(),simulationResult.commandResults.end(),
+                [this,&recordedCommand](const CommandExecution& entry){
+                    return entry.command.actor==player_&&entry.command.targetTick==recordedCommand.targetTick&&
+                           entry.command.order==recordedCommand.order;
+                });
+            if(execution!=simulationResult.commandResults.end()&&execution->Succeeded()){
+                playerActionSucceeded=true;
+                playerInteractionTarget=execution->resolvedTarget;
             }
         }
         if(recording_&&playerActionSucceeded){
-            const auto rec=recorder_.Record(recordedCommand,tickBeforeAdvance);
+            const auto rec=recorder_.Record(recordedCommand,tickBeforeAdvance,playerInteractionTarget);
             if(rec!=tle::recording::RecordingError::None){
                 recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
                 message_="RECORDING ERROR";messageTicks_=36;

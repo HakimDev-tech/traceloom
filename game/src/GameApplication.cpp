@@ -974,7 +974,7 @@ private:
             return x>=leftF&&(includeRight?x<=rightF:x<rightF)&&y>=topF&&y<bottomF;
         };
         if(screen_==Screen::Main){
-            const int top=MainMenuTop(height),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);
+            const int top=MainMenuTop(height)+static_cast<int>(ScreenEnterOffset()),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);
             for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Tutorial){
@@ -994,15 +994,15 @@ private:
             if(inside(width/2-100,height-(compact?54:80),width/2+100,height-(compact?18:32)))return count;
         }
         if(screen_==Screen::Pause){
-            const int top=PauseButtonTop(height),step=PauseButtonStep(height),buttonH=PauseButtonHeight(height),buttonW=std::min(360,width-60);
+            const int top=PauseButtonTop(height)+static_cast<int>(ScreenEnterOffset()),step=PauseButtonStep(height),buttonH=PauseButtonHeight(height),buttonW=std::min(360,width-60);
             for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Options){
-            const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32);
+            const int top=OptionsTop(height)+static_cast<int>(ScreenEnterOffset()),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32);
             for(int i=0;i<kOptionCount;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Confirm){
-            const int cy=height/2,buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;
+            const int cy=height/2+static_cast<int>(ScreenEnterOffset()),buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;
             if(inside(width/2-buttonW-gap/2,cy+20,width/2-gap/2,cy+20+buttonH,false))return 0;
             if(inside(width/2+gap/2,cy+20,width/2+gap/2+buttonW,cy+20+buttonH,false))return 1;
         }

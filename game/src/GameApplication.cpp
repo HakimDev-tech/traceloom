@@ -1170,7 +1170,7 @@ private:
         };
         if(screen_==Screen::Main){
             const int top=MainMenuTop(height)+static_cast<int>(ScreenEnterOffset()),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);
-            for(int i=0;i<7;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+            for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Tutorial){
             const int panelW=std::min(760,width-32),panelH=std::min(440,height-100),left=width/2-panelW/2,top=height/2-panelH/2+static_cast<int>(ScreenEnterOffset());
@@ -1190,7 +1190,7 @@ private:
         }
         if(screen_==Screen::Pause){
             const int top=PauseButtonTop(height)+static_cast<int>(ScreenEnterOffset()),step=PauseButtonStep(height),buttonH=PauseButtonHeight(height),buttonW=std::min(360,width-60);
-            for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+            for(int i=0;i<7;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Options){
             if(optionSelectorOpen_) {

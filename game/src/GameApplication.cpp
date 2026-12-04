@@ -156,7 +156,29 @@ bool gTtfInitialized{};
 constexpr std::array<float,6> kFontSizes{18.0F,22.0F,28.0F,36.0F,44.0F,52.0F};
 
 bool ContainsArabic(std::string_view value) noexcept {
-    for(const char raw:value){const auto ch=static_cast<unsigned char>(raw);if(ch>=0xd8U&&ch<=0xdbU)return true;}
+    for(std::size_t i=0;i<value.size();) {
+        const auto first=static_cast<unsigned char>(value[i]);
+        std::uint32_t codepoint=first;
+        std::size_t continuation=0;
+        if((first&0xe0U)==0xc0U){codepoint=first&0x1fU;continuation=1;}
+        else if((first&0xf0U)==0xe0U){codepoint=first&0x0fU;continuation=2;}
+        else if((first&0xf8U)==0xf0U){codepoint=first&0x07U;continuation=3;}
+        if(i+continuation>=value.size())return false;
+        bool valid=true;
+        for(std::size_t j=1;j<=continuation;++j) {
+            const auto next=static_cast<unsigned char>(value[i+j]);
+            if((next&0xc0U)!=0x80U){valid=false;break;}
+            codepoint=(codepoint<<6U)|(next&0x3fU);
+        }
+        if(!valid){++i;continue;}
+        i+=continuation+1;
+        if((codepoint>=0x0600U&&codepoint<=0x06ffU)||
+           (codepoint>=0x0750U&&codepoint<=0x077fU)||
+           (codepoint>=0x08a0U&&codepoint<=0x08ffU)||
+           (codepoint>=0xfb50U&&codepoint<=0xfdffU)||
+           (codepoint>=0xfe70U&&codepoint<=0xfeffU)||
+           (codepoint>=0x1ee00U&&codepoint<=0x1eeffU))return true;
+    }
     return false;
 }
 int FontIndex(int scale) noexcept { return std::clamp(scale-1,0,5); }

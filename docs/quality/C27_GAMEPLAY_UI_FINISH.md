@@ -38,7 +38,7 @@ These are source-authored progression targets, not measured difficulty claims. C
 ## Known validation limits
 
 - No local C++ build or CTest run has been performed by the assistant.
-- The GitHub Quality follow-up workflow has been observed failing before any job steps start (steps: []); this is an infrastructure/runner signal, not evidence of a source compilation failure.
+- The GitHub Quality follow-up and Build and test workflows are failing before runner assignment; the failed jobs report no runner and zero executed steps. This is an infrastructure/runner failure, not evidence of a source compilation failure.
 - The brief black interval during fullscreen/resolution changes has not been attributed conclusively to application rendering versus the Windows display-mode transition. It requires a repeatable Windows capture before changing the display transaction path.
 - The first Echo's apparent delayed visibility needs a focused runtime reproduction after the new build. The simulation advances at fixed ticks even without player input; the UI now exposes recording action count and Echo track count to make the state observable.
 

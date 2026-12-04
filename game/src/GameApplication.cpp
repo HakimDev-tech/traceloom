@@ -1,6 +1,7 @@
 #include "tle/platform/Application.hpp"
 #include "traceloom/LevelCatalog.hpp"
 #include "traceloom/ProfileCodec.hpp"
+#include "traceloom/Localization.hpp"
 #include "traceloom/TouchControlLayout.hpp"
 
 #include "tle/core/AtomicFile.hpp"
@@ -84,6 +85,7 @@ constexpr std::array<std::uint8_t, 7> Glyph(char input) noexcept {
     }
 }
 bool gHighContrast=false;
+std::uint8_t gLanguage=static_cast<std::uint8_t>(content::Language::English);
 #if defined(__ANDROID__)
 template<class T> class JniLocalRef final {
 public:
@@ -165,6 +167,7 @@ void InitializeText(SDL_Renderer* renderer) {
     for(std::size_t i=0;i<kFontSizes.size();++i) {
         gLatinFonts[i]=TTF_OpenFont(latinPath.c_str(),kFontSizes[i]);
         gArabicFonts[i]=TTF_OpenFont(arabicPath.c_str(),kFontSizes[i]);
+        if(gArabicFonts[i])(void)TTF_SetFontDirection(gArabicFonts[i],TTF_DIRECTION_RTL);
     }
     if(!gLatinFonts[0])SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Noto Sans font unavailable; bitmap fallback will be used.");
     if(!gArabicFonts[0])SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Noto Sans Arabic unavailable; Arabic fallback is unavailable.");
@@ -179,6 +182,7 @@ void ShutdownText() noexcept {
     TTF_Quit();
 }
 bool GetTextMetrics(std::string_view value,int scale,int& width,int& height) {
+    value=content::Translate(value,static_cast<content::Language>(gLanguage));
     if(auto*font=SelectFont(value,scale))
         return TTF_GetStringSize(font,value.data(),value.size(),&width,&height);
     width=static_cast<int>(value.size())*6*scale;height=7*scale;return true;
@@ -211,8 +215,10 @@ CachedText* GetCachedText(std::string_view value,int scale,Color color) {
     (void)inserted;return &it->second;
 }
 void Text(SDL_Renderer* renderer,std::string_view value,float x,float y,int scale,Color color,float maxWidth=10000.0F) {
+    value=content::Translate(value,static_cast<content::Language>(gLanguage));
     if(value.empty())return;
     if(auto*cached=GetCachedText(value,scale,color)) {
+        if(content::IsRightToLeft(static_cast<content::Language>(gLanguage))&&maxWidth<10000.0F)x+=std::max(0.0F,maxWidth-static_cast<float>(cached->width));
         SDL_FRect destination{x,y,static_cast<float>(cached->width),static_cast<float>(cached->height)};
         if(maxWidth<static_cast<float>(cached->width)) {
             SDL_Rect clip{static_cast<int>(x),static_cast<int>(y),std::max(1,static_cast<int>(maxWidth)),cached->height};
@@ -235,6 +241,7 @@ void Text(SDL_Renderer* renderer,std::string_view value,float x,float y,int scal
     }
 }
 float TextWidth(std::string_view value,int scale) {
+    value=content::Translate(value,static_cast<content::Language>(gLanguage));
     int width=0,height=0;return GetTextMetrics(value,scale,width,height)?static_cast<float>(width):0.0F;
 }
 float TextLineHeight(int scale) {
@@ -250,6 +257,7 @@ void RemoveLastUtf8Codepoint(std::string& value) {
     while(!value.empty()&&(static_cast<unsigned char>(value.back())&0xc0U)==0x80U)value.pop_back();
 }
 void WrappedText(SDL_Renderer* renderer,std::string_view value,float x,float y,int scale,Color color,float maxWidth,int maxLines=2) {
+    value=content::Translate(value,static_cast<content::Language>(gLanguage));
     std::string line;std::size_t cursor=0;int drawn=0;const float lineHeight=TextLineHeight(scale);
     while(cursor<value.size()) {
         while(cursor<value.size()&&value[cursor]==' ')++cursor;
@@ -466,7 +474,7 @@ public:
     explicit Game(SDL_Renderer* renderer,SDL_Window* window):renderer_(renderer),window_(window){}
     int Run() {
         if(!profile_.Initialize())std::cerr<<"Could not create user profile directory; progress will remain session-only.\n";
-        gHighContrast=profile_.Data().highContrast;
+        gHighContrast=profile_.Data().highContrast;gLanguage=profile_.Data().language;
         audio_.Initialize();audio_.SetVolume(profile_.Data().volume);audio_.SetSfxVolume(80);
         if(profile_.Data().fullscreen)(void)SDL_SetWindowFullscreen(window_,true);
         LoadLevel(profile_.Data().lastLevel,false);

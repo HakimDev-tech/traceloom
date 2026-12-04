@@ -74,7 +74,9 @@ if(TLE_BUILD_GAME)
     set(SDLMIXER_MP3 OFF CACHE BOOL "Disable unused MP3 decoder" FORCE)
     set(SDLMIXER_MIDI OFF CACHE BOOL "Disable unused MIDI decoder" FORCE)
     set(SDLMIXER_OPUS OFF CACHE BOOL "Disable unused Opus decoder" FORCE)
-    set(SDLMIXER_VORBIS OFF CACHE BOOL "Disable unused Vorbis decoder" FORCE)
+    set(SDLMIXER_VORBIS_STB OFF CACHE BOOL "Disable unused Vorbis decoder" FORCE)
+    set(SDLMIXER_VORBIS_VORBISFILE OFF CACHE BOOL "Disable unused Vorbis decoder" FORCE)
+    set(SDLMIXER_VORBIS_TREMOR OFF CACHE BOOL "Disable unused Vorbis decoder" FORCE)
     set(SDLMIXER_WAVPACK OFF CACHE BOOL "Disable unused WavPack decoder" FORCE)
     FetchContent_Declare(
         SDL3_mixer

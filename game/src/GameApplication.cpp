@@ -1201,6 +1201,24 @@ private:
         }
         return {static_cast<float>(current.x),static_cast<float>(current.y)};
     }
+    void DrawKeyHint(float x,float y,std::string_view key,std::string_view action,Color accent) {
+        const float keyWidth=key.size()>2?48.0F:key.size()==2?38.0F:26.0F;
+        Fill(renderer_,{x,y,keyWidth,26.0F},Color{24,35,49});
+        Outline(renderer_,{x,y,keyWidth,26.0F},accent);
+        CenterText(renderer_,key,x+keyWidth*0.5F,y+4.0F,1,kText);
+        Text(renderer_,action,x+keyWidth+8.0F,y+4.0F,1,kMuted,100.0F);
+    }
+    void DrawKeyboardHints(int width,int height) {
+        if(width<900||height<680)return;
+        const float totalWidth=480.0F;
+        float x=(static_cast<float>(width)-totalWidth)*0.5F;
+        const float y=static_cast<float>(height)-36.0F;
+        DrawKeyHint(x,y,"WASD","MOVE",kEcho);x+=118.0F;
+        DrawKeyHint(x,y,"E","INTERACT",kGold);x+=94.0F;
+        DrawKeyHint(x,y,"R","RECORD",kDanger);x+=88.0F;
+        DrawKeyHint(x,y,"X","RESTART",kGold);x+=94.0F;
+        DrawKeyHint(x,y,"ESC","PAUSE",kAccent);
+    }
     void DrawBoard(int width,int height) {
         const auto&level=content::Campaign()[currentLevel_];
         const bool integratedHud=true;
@@ -1208,7 +1226,7 @@ private:
         const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
         const int boardTop=integratedHud?146:96;
         const int touchZonePercent=integratedHud?41:45;
-        const int bottomReserve=android?(height*touchZonePercent+99)/100+28:16;
+        const int bottomReserve=android?(height*touchZonePercent+99)/100+28:(height>=680?56:16);
         const int availableW=integratedHud?width-24:width-440;
         const int availableH=height-boardTop-bottomReserve-24;
         const int fitCell=std::min(availableW/gridW,availableH/gridH);
@@ -1324,6 +1342,7 @@ private:
         }else{
             Text(renderer_,"MOVES "+std::to_string(playerActions_),static_cast<float>(width-150),20,1,kMuted);
         }
+        DrawKeyboardHints(width,height);
     }
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
         const bool compact=ui::IsCompactGameplayViewport(width,height);

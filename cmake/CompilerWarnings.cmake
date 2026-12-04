@@ -29,3 +29,39 @@ function(tle_enable_warnings target_name)
         message(WARNING "No project warning profile is defined for ${CMAKE_CXX_COMPILER_ID}")
     endif()
 endfunction()
+
+
+# MinGW executables depend on GCC runtime DLLs which are not represented by
+# CMake's TARGET_RUNTIME_DLLS generator expression. Copy those DLLs beside
+# every executable so tests and packaged builds can run outside the toolchain.
+function(tle_copy_mingw_runtime target_name)
+    if(NOT MINGW OR NOT TARGET ${target_name})
+        return()
+    endif()
+
+    get_target_property(target_type ${target_name} TYPE)
+    if(NOT target_type STREQUAL "EXECUTABLE")
+        return()
+    endif()
+
+    foreach(runtime_name IN ITEMS
+            libstdc++-6.dll
+            libgcc_s_seh-1.dll
+            libgcc_s_dw2-1.dll
+            libgcc_s_sjlj-1.dll
+            libwinpthread-1.dll)
+        execute_process(
+            COMMAND "${CMAKE_CXX_COMPILER}" "-print-file-name=${runtime_name}"
+            OUTPUT_VARIABLE runtime_path
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+        if(EXISTS "${runtime_path}")
+            add_custom_command(TARGET ${target_name} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${runtime_path}" "$<TARGET_FILE_DIR:${target_name}>"
+                VERBATIM
+            )
+        endif()
+    endforeach()
+endfunction()

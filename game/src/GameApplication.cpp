@@ -839,28 +839,114 @@ private:
         default:return {};
         }
     }
+    std::vector<std::string> SelectorOptions(int option) const {
+        if(option==0)return {"العربية","Français","English","Español","Deutsch","Italiano"};
+        if(option==2) {
+            auto modes=AvailableResolutions();
+            modes.insert(modes.begin(),{0,0});
+            std::vector<std::string> labels;
+            labels.reserve(modes.size());
+            for(const auto& mode:modes)
+                labels.push_back(mode.first==0||mode.second==0?"DESKTOP":
+                    std::to_string(mode.first)+" x "+std::to_string(mode.second));
+            return labels;
+        }
+        return {};
+    }
+    void OpenOptionSelector(int option) {
+        const auto items=SelectorOptions(option);
+        if(items.empty())return;
+        optionSelectorOpen_=true;
+        selectorOption_=option;
+        selectorIndex_=0;
+        if(option==0)selectorIndex_=std::min<int>(profile_.Data().language,static_cast<int>(items.size())-1);
+        else if(option==2) {
+            const auto modes=AvailableResolutions();
+            const std::pair<int,int> current{profile_.Data().resolutionWidth,profile_.Data().resolutionHeight};
+            const auto found=std::find(modes.begin(),modes.end(),current);
+            selectorIndex_=found==modes.end()?0:static_cast<int>(std::distance(modes.begin(),found))+1;
+        }
+        selectorScroll_=std::max(0,selectorIndex_-5);
+    }
+    void MoveOptionSelector(int direction) {
+        const auto items=SelectorOptions(selectorOption_);
+        if(items.empty())return;
+        selectorIndex_=(selectorIndex_+direction+static_cast<int>(items.size()))%static_cast<int>(items.size());
+        const int visible=std::min(6,static_cast<int>(items.size()));
+        if(selectorIndex_<selectorScroll_)selectorScroll_=selectorIndex_;
+        else if(selectorIndex_>=selectorScroll_+visible)selectorScroll_=selectorIndex_-visible+1;
+    }
+    void CommitOptionSelector() {
+        if(!optionSelectorOpen_)return;
+        const auto items=SelectorOptions(selectorOption_);
+        if(selectorIndex_<0||selectorIndex_>=static_cast<int>(items.size()))return;
+        if(selectorOption_==0) {
+            profile_.Mutable().language=static_cast<std::uint8_t>(selectorIndex_);
+            gLanguage=profile_.Data().language;
+            profile_.Save();
+        } else if(selectorOption_==2) {
+            auto modes=AvailableResolutions();
+            modes.insert(modes.begin(),{0,0});
+            if(selectorIndex_>=static_cast<int>(modes.size()))return;
+            const auto previous=profile_.Data();
+            const auto selected=modes[static_cast<std::size_t>(selectorIndex_)];
+            profile_.Mutable().resolutionWidth=static_cast<std::uint16_t>(selected.first);
+            profile_.Mutable().resolutionHeight=static_cast<std::uint16_t>(selected.second);
+            if(!ApplyDisplaySettings()) {
+                profile_.Mutable()=previous;
+                (void)ApplyDisplaySettings();
+            }
+        }
+        optionSelectorOpen_=false;
+        audio_.Play(Audio::Cue::Click);
+    }
+    struct OptionSelectorLayout final {int x{},y{},width{},rowHeight{32},visible{},first{},height{};};
+    OptionSelectorLayout GetOptionSelectorLayout(int width,int height) const {
+        const auto items=SelectorOptions(selectorOption_);
+        OptionSelectorLayout layout{};
+        layout.width=std::min(360,width-32);
+        layout.visible=std::min(6,static_cast<int>(items.size()));
+        layout.first=std::clamp(selectorScroll_,0,std::max(0,static_cast<int>(items.size())-layout.visible));
+        layout.height=36+layout.visible*layout.rowHeight;
+        layout.x=(width-layout.width)/2;
+        const int rowTop=OptionsTop(height)+selectorOption_*OptionsStep(height)+static_cast<int>(ScreenEnterOffset());
+        layout.y=rowTop+OptionsButtonHeight(height)+6;
+        if(layout.y+layout.height>height-24)layout.y=rowTop-layout.height-6;
+        layout.y=std::max(12,layout.y);
+        return layout;
+    }
+    void DrawOptionSelector(int width,int height) {
+        if(!optionSelectorOpen_)return;
+        const auto items=SelectorOptions(selectorOption_);
+        if(items.empty())return;
+        const auto layout=GetOptionSelectorLayout(width,height);
+        const SDL_FRect panel{static_cast<float>(layout.x),static_cast<float>(layout.y),
+            static_cast<float>(layout.width),static_cast<float>(layout.height)};
+        Fill(renderer_,panel,Color{8,14,23,250});
+        Outline(renderer_,panel,kAccent);
+        Text(renderer_,selectorOption_==0?"SELECT LANGUAGE":"SELECT RESOLUTION",
+            static_cast<float>(layout.x+14),static_cast<float>(layout.y+9),1,kMuted,
+            static_cast<float>(layout.width-28));
+        for(int row=0;row<layout.visible;++row) {
+            const int index=layout.first+row;
+            const int y=layout.y+34+row*layout.rowHeight;
+            Button(renderer_,ButtonRect(layout.x+8,y,layout.width-16,layout.rowHeight-2),
+                items[static_cast<std::size_t>(index)],selectorIndex_==index,false,0.0F);
+        }
+    }
     void AdjustOption(int direction) {
+        if(selected_==0||selected_==2){OpenOptionSelector(selected_);return;}
         const auto previous=profile_.Data();
         auto&data=profile_.Mutable();
         switch(selected_) {
         case 0:
-            data.language=static_cast<std::uint8_t>((static_cast<int>(data.language)+direction+6)%6);
-            gLanguage=data.language;profile_.Save();return;
+            return;
         case 1:
             data.displayMode=static_cast<std::uint8_t>((static_cast<int>(data.displayMode)+direction+3)%3);
             if(!ApplyDisplaySettings()){data=previous;gLanguage=data.language;(void)ApplyDisplaySettings();}
             return;
-        case 2: {
-            auto modes=AvailableResolutions();modes.insert(modes.begin(),{0,0});
-            const std::pair<int,int> current{data.resolutionWidth,data.resolutionHeight};
-            auto it=std::find(modes.begin(),modes.end(),current);
-            int index=it==modes.end()?0:static_cast<int>(std::distance(modes.begin(),it));
-            index=(index+direction+static_cast<int>(modes.size()))%static_cast<int>(modes.size());
-            data.resolutionWidth=static_cast<std::uint16_t>(modes[static_cast<std::size_t>(index)].first);
-            data.resolutionHeight=static_cast<std::uint16_t>(modes[static_cast<std::size_t>(index)].second);
-            if(!ApplyDisplaySettings()){data=previous;(void)ApplyDisplaySettings();}
+        case 2:
             return;
-        }
         case 3:
             data.volume=static_cast<std::uint8_t>(std::clamp(static_cast<int>(data.volume)+direction*5,0,100));
             audio_.SetVolume(data.volume);profile_.Save();return;
@@ -886,6 +972,13 @@ private:
             return;
         }
         if(screen_==Screen::Options){
+            if(optionSelectorOpen_) {
+                if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)optionSelectorOpen_=false;
+                else if(key==SDLK_UP||key==SDLK_W||key==SDLK_LEFT||key==SDLK_A)MoveOptionSelector(-1);
+                else if(key==SDLK_DOWN||key==SDLK_S||key==SDLK_RIGHT||key==SDLK_D)MoveOptionSelector(1);
+                else if(key==SDLK_RETURN||key==SDLK_SPACE)CommitOptionSelector();
+                return;
+            }
             if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=previousScreen_;selected_=0;}
             else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+kOptionCount-1)%kOptionCount;
             else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%kOptionCount;
@@ -922,6 +1015,11 @@ private:
         else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
     }
     void Activate(int action) {
+        if(screen_==Screen::Options&&optionSelectorOpen_&&action>=100) {
+            selectorIndex_=action-100;
+            CommitOptionSelector();
+            return;
+        }
         const Screen activatedOn=screen_;
         switch(screen_){
         case Screen::Main:
@@ -958,7 +1056,7 @@ private:
             }
             break;
         case Screen::Options:
-            if(action==kOptionCount-1){screen_=previousScreen_;selected_=0;}
+            if(action==kOptionCount-1){optionSelectorOpen_=false;screen_=previousScreen_;selected_=0;}
             else {selected_=action;AdjustOption(1);}
             break;
         case Screen::Credits:
@@ -996,6 +1094,7 @@ private:
     void HandleClick(float x,float y) {
         mouseX_=x;mouseY_=y;
         const int action=Hit(x,y);
+        if(optionSelectorOpen_&&action<100)optionSelectorOpen_=false;
         if(action>=0){Haptic(8);audio_.Play(Audio::Cue::Click);Activate(action);}
         hovered_=Hit(mouseX_,mouseY_);
     }
@@ -1050,6 +1149,14 @@ private:
             for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Options){
+            if(optionSelectorOpen_) {
+                const auto layout=GetOptionSelectorLayout(width,height);
+                for(int row=0;row<layout.visible;++row) {
+                    const int index=layout.first+row;
+                    const int y=layout.y+34+row*layout.rowHeight;
+                    if(inside(layout.x+8,y,layout.x+layout.width-8,y+layout.rowHeight-2))return 100+index;
+                }
+            }
             const int top=OptionsTop(height)+static_cast<int>(ScreenEnterOffset()),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32);
             for(int i=0;i<kOptionCount;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
@@ -1284,9 +1391,13 @@ private:
                 const int labelX=rtl?left+190:left+16,valueX=rtl?left+16:left+buttonW-166;
                 Text(renderer_,labels[static_cast<std::size_t>(i)],static_cast<float>(labelX),static_cast<float>(y+8)-lift,2,focused||hover>0.18F?kText:kMuted,static_cast<float>(buttonW-206));
                 const auto value=OptionValue(i);
-                if(!value.empty())Text(renderer_,value,static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,150.0F);
+                if(!value.empty()) {
+                    const std::string shown=(i==1?"<  "+value+"  >":(i==0||i==2?value+"  v":value));
+                    Text(renderer_,shown,static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,150.0F);
+                }
             }
-            CenterText(renderer_,"LEFT / RIGHT: CHANGE  |  ENTER: SELECT  |  ESC: BACK",static_cast<float>(width)/2,static_cast<float>(height-22)+enterOffset,1,kMuted);
+            CenterText(renderer_,"UP / DOWN: NAVIGATE  |  ENTER: OPEN / SELECT  |  LEFT / RIGHT: ADJUST",static_cast<float>(width)/2,static_cast<float>(height-22)+enterOffset,1,kMuted);
+            DrawOptionSelector(width,height);
             PresentScreen();return;
         }
         if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0,false,hoverWeights_[0]);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);PresentScreen();return;}
@@ -1301,6 +1412,8 @@ private:
     std::vector<Motion> motions_{};
     std::vector<DoorMotion> doorMotions_{};
     std::uint32_t playerActions_{0},levelRestarts_{0},recordedActions_{0};
+    bool optionSelectorOpen_{false};
+    int selectorOption_{-1},selectorIndex_{0},selectorScroll_{0};
     std::array<float,32> hoverWeights_{};Uint64 lastHoverUpdate_{0};
     struct TutorialPage final { std::string_view title; std::string_view body; };
     static constexpr std::array<TutorialPage,5> tutorialPages_{{

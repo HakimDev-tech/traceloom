@@ -510,10 +510,10 @@ private:
     void LoadLevel(std::size_t index,bool trySave) {
         const auto campaign=content::Campaign();if(index>=campaign.size()||index>=profile_.Data().unlocked)index=0;
         currentLevel_=index;profile_.Mutable().lastLevel=static_cast<std::uint8_t>(index);profile_.Save();
-        tracks_.clear();recording_=false;pending_.clear();selected_=0;
+        tracks_.clear();motions_.clear();recording_=false;pending_.clear();selected_=0;
         const auto result=InitializeLevel(campaign[index].data);
         if(!result.Succeeded()){screen_=Screen::Main;return;}
-        world_=result.world;echoes_=EchoSystem{};player_={};
+        world_=result.world;echoes_=EchoSystem{};player_={};motions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         initialSnapshot_=world_.Snapshot();
         if(trySave&&profile_.Ready()&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
@@ -528,7 +528,7 @@ private:
     void RebuildWithTracks() {
         const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
         if(!result.Succeeded()){screen_=Screen::Main;return;}
-        world_=result.world;echoes_=EchoSystem{};pending_.clear();
+        world_=result.world;echoes_=EchoSystem{};pending_.clear();motions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&track:tracks_){
             const auto spawned=echoes_.Spawn(world_,track.tape,track.spawn);
@@ -570,6 +570,9 @@ private:
         audio_.Play(kind==CommandKind::Interact?Audio::Cue::Interact:Audio::Cue::Move);
     }
     void Step() {
+        std::vector<std::pair<EntityId,Cell>> actorPositions;
+        for(const auto id:world_.Entities())if(const auto*entity=world_.Get(id);entity&&entity->actor!=ActorKind::None)
+            actorPositions.emplace_back(id,entity->position);
         order_=1;
         for(const auto&pending:pending_){
             GameplayCommand command{world_.Tick()+1,order_++,pending.kind,player_,{},pending.direction};
@@ -589,6 +592,11 @@ private:
             if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }
         pending_.clear();
+        const Uint64 motionStart=SDL_GetTicks();
+        for(const auto&[actor,from]:actorPositions)if(const auto*entity=world_.Get(actor);entity&&entity->position!=from){
+            std::erase_if(motions_,[actor](const Motion&motion){return motion.actor==actor;});
+            motions_.push_back({actor,from,entity->position,motionStart});
+        }
         if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;Haptic(32);audio_.Play(Audio::Cue::Blocked);}
         if(recordStopRequested_){recordStopRequested_=false;FinishTrack();return;}
         if(messageTicks_>0)--messageTicks_;
@@ -617,7 +625,7 @@ private:
         if(!profile_.Ready()){message_="LOAD UNAVAILABLE";messageTicks_=36;return;}
         SaveData save{};
         if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
-        player_={};tracks_.clear();
+        player_={};tracks_.clear();motions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});
         screen_=Screen::Playing;message_="SAVE RESTORED";messageTicks_=36;
@@ -881,6 +889,16 @@ private:
         }
         return -1;
     }
+    std::pair<float,float> InterpolatedPosition(EntityId actor,Cell current) const noexcept {
+        if(profile_.Data().reducedMotion)return {static_cast<float>(current.x),static_cast<float>(current.y)};
+        for(const auto&motion:motions_)if(motion.actor==actor){
+            const float t=std::clamp(static_cast<float>(SDL_GetTicks()-motion.start)/static_cast<float>(kTickMilliseconds),0.0F,1.0F);
+            const float eased=t*t*(3.0F-2.0F*t);
+            return {static_cast<float>(motion.from.x)+(static_cast<float>(motion.to.x-motion.from.x)*eased),
+                    static_cast<float>(motion.from.y)+(static_cast<float>(motion.to.y-motion.from.y)*eased)};
+        }
+        return {static_cast<float>(current.x),static_cast<float>(current.y)};
+    }
     void DrawBoard(int width,int height) {
         const auto&level=content::Campaign()[currentLevel_];
         const bool compactGame=width<960||height<640;
@@ -906,7 +924,8 @@ private:
         }
         for(const auto id:world_.Entities()){
             const auto*e=world_.Get(id);if(!e)continue;
-            const SDL_FRect tile{static_cast<float>(ox+e->position.x*cell),static_cast<float>(oy+e->position.y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
+            const auto visual=InterpolatedPosition(e->id,e->position);
+            const SDL_FRect tile{static_cast<float>(ox+visual.first*cell),static_cast<float>(oy+visual.second*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
             if(e->mechanism==MechanismKind::Door){Fill(renderer_,tile,e->open?Color{30,95,80}:Color{122,54,63});Outline(renderer_,tile,e->open?kAccent:kDanger);Fill(renderer_,{tile.x+cellF*0.28F,tile.y+3,tile.w*0.44F,tile.h-6},e->open?Color{60,150,125}:Color{170,75,82});Text(renderer_,e->open?"O":"X",tile.x+tile.w/2-5,tile.y+tile.h/2-7,2,kText);}
             else if(e->mechanism==MechanismKind::Switch){Fill(renderer_,tile,Color{65,61,49});Outline(renderer_,tile,e->active?kAccent:kGold);if(e->active){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.004F);const auto alpha=static_cast<std::uint8_t>(75.0F+145.0F*pulse);Outline(renderer_,{tile.x-cellF*0.06F,tile.y-cellF*0.06F,tile.w+cellF*0.12F,tile.h+cellF*0.12F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.48F,tile.w*0.6F,tile.h*0.18F},e->active?kAccent:kGold);Fill(renderer_,{tile.x+cellF*0.46F,tile.y+cellF*0.2F,tile.w*0.13F,tile.h*0.5F},Color{225,217,187});}
             else if(e->mechanism==MechanismKind::EchoPlate){Fill(renderer_,tile,Color{46,44,72});Outline(renderer_,tile,e->active?kAccent:Color{190,130,255});Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{120,82,155});Text(renderer_,"E",tile.x+tile.w/2-3,tile.y+tile.h/2-4,1,kText);if(e->active){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
@@ -1040,6 +1059,8 @@ private:
     SDL_Renderer*renderer_{};SDL_Window*window_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
     float mouseX_{-1.0F},mouseY_{-1.0F};int hovered_{-1};
     Screen lastRenderedScreen_{Screen::Main};Uint64 transitionStarted_{0};bool hasRenderedScreen_{false};
+    struct Motion final { EntityId actor{};Cell from{},to{};Uint64 start{}; };
+    std::vector<Motion> motions_{};
     struct TutorialPage final { std::string_view title; std::string_view body; };
     static constexpr std::array<TutorialPage,5> tutorialPages_{{
         {"REACH THE EXIT","Find the glowing exit tile. Walls block your movement, doors block closed routes, and each level has a puzzle objective."},

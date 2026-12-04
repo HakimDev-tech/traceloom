@@ -159,12 +159,15 @@ TTF_Font* SelectFont(std::string_view value,int scale) noexcept {
 void InitializeText(SDL_Renderer* renderer) {
     if(!TTF_Init()) { SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"SDL_ttf initialization failed: %s",SDL_GetError()); return; }
     gTtfInitialized=true;gTextRenderer=renderer;
-    char* rawBase=SDL_GetBasePath();
-    if(!rawBase)return;
-    const std::filesystem::path base{rawBase};
-    SDL_free(rawBase);
-    const auto latinPath=(base/"assets/fonts/NotoSans-Variable.ttf").string();
-    const auto arabicPath=(base/"assets/fonts/NotoSansArabic-Variable.ttf").string();
+    const bool android=std::string_view(SDL_GetPlatform())=="Android";
+    std::filesystem::path base;
+    if(!android){
+        char* rawBase=SDL_GetBasePath();
+        if(!rawBase)return;
+        base=rawBase;SDL_free(rawBase);
+    }
+    const auto latinPath=android?std::string{"assets/fonts/NotoSans-Variable.ttf"}:(base/"assets/fonts/NotoSans-Variable.ttf").string();
+    const auto arabicPath=android?std::string{"assets/fonts/NotoSansArabic-Variable.ttf"}:(base/"assets/fonts/NotoSansArabic-Variable.ttf").string();
     for(std::size_t i=0;i<kFontSizes.size();++i) {
         gLatinFonts[i]=TTF_OpenFont(latinPath.c_str(),kFontSizes[i]);
         gArabicFonts[i]=TTF_OpenFont(arabicPath.c_str(),kFontSizes[i]);
@@ -411,14 +414,18 @@ public:
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO,"Audio device unavailable: %s",SDL_GetError());
             MIX_Quit();return;
         }
-        char* rawBase=SDL_GetBasePath();
-        if(!rawBase)return;
-        const std::filesystem::path base{rawBase};SDL_free(rawBase);
+        const bool android=std::string_view(SDL_GetPlatform())=="Android";
+        std::filesystem::path base;
+        if(!android){
+            char* rawBase=SDL_GetBasePath();
+            if(!rawBase)return;
+            base=rawBase;SDL_free(rawBase);
+        }
         constexpr std::array<std::string_view,static_cast<std::size_t>(Cue::Count)> files{
             "hover.wav","click.wav","move.wav","interact.wav","record.wav","echo.wav","success.wav","blocked.wav","failure.wav"
         };
         for(std::size_t i=0;i<files.size();++i) {
-            const auto path=(base/"assets/audio"/files[i]).string();
+            const auto path=android?(std::string{"assets/audio/"}+std::string(files[i])):(base/"assets/audio"/files[i]).string();
             sounds_[i]=MIX_LoadAudio(mixer_,path.c_str(),true);
             if(!sounds_[i]){SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO,"Could not load sound %s: %s",path.c_str(),SDL_GetError());continue;}
             for(auto&track:tracks_[i]) {

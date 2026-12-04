@@ -28,6 +28,10 @@ function(tle_enable_warnings target_name)
     else()
         message(WARNING "No project warning profile is defined for ${CMAKE_CXX_COMPILER_ID}")
     endif()
+
+    # Apply runtime deployment to executable targets as part of the common
+    # target setup, including the game, integration tests and benchmarks.
+    tle_copy_mingw_runtime(${target_name})
 endfunction()
 
 

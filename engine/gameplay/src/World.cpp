@@ -184,7 +184,7 @@ WorldError World::Queue(const GameplayCommand& command) {
     return WorldError::None;
 }
 
-WorldError World::Interact(EntityId actorId, EntityId targetId) {
+WorldError World::Interact(EntityId actorId, EntityId targetId, EntityId* resolvedTarget) {
     const auto* actor = Get(actorId);
     if (!actor || !actor->enabled || actor->actor == ActorKind::None || !actor->canInteract)
         return WorldError::InteractionRejected;
@@ -232,9 +232,10 @@ WorldError World::Interact(EntityId actorId, EntityId targetId) {
         case MechanismKind::Trigger: target->active = true; break;
         default: return WorldError::InteractionRejected;
     }
+    if(resolvedTarget)*resolvedTarget=targetId;
     return WorldError::None;
 }
-WorldError World::Execute(const GameplayCommand& command) {
+WorldError World::Execute(const GameplayCommand& command,EntityId* resolvedTarget) {
     auto* actor = Get(command.actor);
     if (!actor || actor->actor == ActorKind::None || !actor->enabled) return WorldError::InvalidEntity;
     if (command.kind == CommandKind::Move) {
@@ -246,7 +247,7 @@ WorldError World::Execute(const GameplayCommand& command) {
         actor->position = destination;
         return WorldError::None;
     }
-    return Interact(command.actor, command.target);
+    return Interact(command.actor, command.target, resolvedTarget);
 }
 bool World::IsActorAt(Cell cell) const noexcept {
     for (const auto& slot : slots_)
@@ -313,8 +314,12 @@ WorldError World::AdvanceImpl(AdvanceResult& result) {
     std::vector<GameplayCommand> due;
     for (const auto& command : commands_) if (command.targetTick == nextTick) due.push_back(command);
     std::sort(due.begin(), due.end(), [](const auto& a, const auto& b) { return a.order < b.order; });
+    result.commandResults.reserve(due.size());
     for (const auto& command : due) {
-        if (Execute(command) == WorldError::None) ++result.executedCommands;
+        EntityId resolvedTarget{};
+        const auto executionError=Execute(command,&resolvedTarget);
+        result.commandResults.push_back({command,executionError,resolvedTarget});
+        if (executionError == WorldError::None) ++result.executedCommands;
         else ++result.rejectedCommands;
     }
     commands_.erase(std::remove_if(commands_.begin(), commands_.end(), [nextTick](const auto& command) {
@@ -340,12 +345,12 @@ WorldError World::AdvanceImpl(AdvanceResult& result) {
     return WorldError::None;
 }
 AdvanceResult World::Advance() {
-    if (advancing_) return {WorldError::InvalidLifecycle, tick_, 0, 0};
+    if (advancing_) { AdvanceResult failure{}; failure.error=WorldError::InvalidLifecycle; failure.completedTick=tick_; return failure; }
     World candidate = *this;
     candidate.advancing_ = true;
     AdvanceResult result{};
     const auto error = candidate.AdvanceImpl(result);
-    if (error != WorldError::None) return {error, tick_, 0, 0};
+    if (error != WorldError::None) { AdvanceResult failure{}; failure.error=error; failure.completedTick=tick_; return failure; }
     candidate.advancing_ = false;
     *this = std::move(candidate);
     return result;

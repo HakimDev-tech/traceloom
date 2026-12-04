@@ -58,7 +58,7 @@ constexpr std::array kEntries{
  Entry{"PLAN IN LAYERS",{"خطّط على مراحل","PLANIFIER PAR ÉTAPES","PLAN IN LAYERS","PLANIFICA POR CAPAS","IN ETAPPEN PLANEN","PIANIFICA A LIVELLI"}},
  
  // Campaign names and objectives
- Entry{"FIRST THREAD",{"ERSTER FADEN","PREMIER FIL","FIRST THREAD","PRIMER HILO","ERSTER FADEN","PRIMO FILO"}},
+ Entry{"FIRST THREAD",{"الخيط الأول","PREMIER FIL","FIRST THREAD","PRIMER HILO","ERSTER FADEN","PRIMO FILO"}},
  Entry{"Record an Echo on the pressure plate. Cross the gate while it stays held.",{"سجّل صدى على لوحة الضغط. اعبر البوابة ما دامت مضغوطة.","Enregistrez un Écho sur la plaque de pression. Franchissez la porte tant qu’elle reste activée.","Record an Echo on the pressure plate. Cross the gate while it stays held.","Graba un Eco en la placa de presión. Cruza la puerta mientras permanezca activada.","Zeichne ein Echo auf der Druckplatte auf. Überquere das Tor, solange es aktiviert bleibt.","Registra un Eco sulla piastra a pressione. Attraversa il varco finché resta attivato."}},
  Entry{"A completed Echo stays in place. Use that persistence to cross the barrier.",{"يبقى الصدى المكتمل في مكانه. استغل ثباته لعبور الحاجز.","Un Écho terminé reste en place. Profitez de sa présence pour franchir l’obstacle.","A completed Echo stays in place. Use that persistence to cross the barrier.","Un Eco completado permanece en su sitio. Aprovecha su permanencia para cruzar la barrera.","Ein abgeschlossenes Echo bleibt stehen. Nutze es, um die Barriere zu passieren.","Un Eco completato resta fermo. Sfrutta la sua permanenza per superare la barriera."}},
  Entry{"DUAL SIGNAL",{"إشارة مزدوجة","DOUBLE SIGNAL","DUAL SIGNAL","SEÑAL DOBLE","DOPPELSIGNAL","DOPPIO SEGNALE"}},

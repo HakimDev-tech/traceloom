@@ -333,7 +333,7 @@ void Background(SDL_Renderer* renderer,int width,int height) {
     for(int x=40;x<width;x+=96) Fill(renderer,{static_cast<float>(x),80,1,static_cast<float>(height-120)},Color{30,40,54});
 }
 void Logo(SDL_Renderer* renderer,float x,float y,int scale) {
-    const float u=static_cast<float>(std::max(1,scale)*2);
+    const float u=static_cast<float>(std::max(1,scale));
     const SDL_FRect frame{x,y,24.0F*u,24.0F*u};
     Outline(renderer,frame,Color{39,67,83});
     Outline(renderer,{x+2*u,y+2*u,20*u,20*u},kEcho);
@@ -962,7 +962,7 @@ private:
         if(compactGame){
             Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),64.0F},Color{21,31,47,245});
             Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),64.0F},Color{49,68,87});
-            Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-112)));
+            Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
             const std::string hintLine="ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+(messageTicks_>0?message_:level.hint);
             WrappedText(renderer_,hintLine,20,106,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);

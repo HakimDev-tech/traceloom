@@ -182,7 +182,7 @@ void ShutdownText() noexcept {
     TTF_Quit();
 }
 bool GetTextMetrics(std::string_view value,int scale,int& width,int& height) {
-    value=content::Translate(value,static_cast<content::Language>(gLanguage));
+    const auto localized=content::Localize(value,static_cast<content::Language>(gLanguage));value=localized;
     if(auto*font=SelectFont(value,scale))
         return TTF_GetStringSize(font,value.data(),value.size(),&width,&height);
     width=static_cast<int>(value.size())*6*scale;height=7*scale;return true;

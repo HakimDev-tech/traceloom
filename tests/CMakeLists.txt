@@ -6,7 +6,7 @@ include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
 tle_enable_warnings(tle_tests)
 if(WIN32 AND TLE_BUILD_GAME)
     # GoogleTest discovery launches tle_tests.exe from its own output directory.
-    # Keep the SDL runtime DLLs beside it so Windows can load the test process.
+    # Keep the game DLLs beside it for Windows test-process discovery; MinGW runtime DLLs are deployed by tle_enable_warnings().
     add_custom_command(TARGET tle_tests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_RUNTIME_DLLS:traceloom_game>
@@ -23,7 +23,6 @@ add_executable(tle_canonical_recording determinism/canonical_recording.cpp)
 target_link_libraries(tle_canonical_recording PRIVATE tle_recording)
 target_compile_features(tle_canonical_recording PRIVATE cxx_std_20)
 set_target_properties(tle_canonical_recording PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
-include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
 tle_enable_warnings(tle_canonical_recording)
 add_test(NAME canonical_recording_fixture
     COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/determinism/verify_fixture.py

@@ -31,7 +31,9 @@ Stabilize the player-facing game after the first Windows distribution test. This
 
 Chapter 8 now introduces a sequential two-Echo relay with a final live-player action. It follows Chapter 7's simultaneous Echo-only plate challenge by adding a different planning burden: the second recording must traverse a gate that the first recording has opened. Chapter 9 then introduces the Echo-only plate plus Echo-operated switch combination.
 
-This is a source-authored progression target, not a measured difficulty claim. Chapters 9–12 still require a blind playtest for pacing, route clarity and repetition.
+Chapter 12 (LAST THREAD) is now a four-gate capstone that chains three Echoes in order: entry switch, Echo-only relay plate, far switch, then the live player's final switch. This replaces the previous two-Echo, three-gate pattern and gives the finale a distinct dependency chain.
+
+These are source-authored progression targets, not measured difficulty claims. Chapters 9–11 still require a blind playtest for pacing, route clarity and repetition; Chapter 12 also requires a full first-time solve test.
 
 ## Known validation limits
 
@@ -49,6 +51,6 @@ This is a source-authored progression target, not a measured difficulty claim. C
 5. Record a short route. Confirm the REC action counter increments, pressing R finalizes, and the Echo appears and replays without repeating the route manually.
 6. Complete Chapter 7, then Chapter 8. Verify the first Echo opens the entry switch, the second Echo reaches and toggles the relay, and the live player can open the final gate.
 7. Test the HUD at 1200×780, 800×600 and a narrow window. Confirm no overlap, clipping or debug-only tick display.
-8. Continue through Chapters 9–12 and record solve time, retries, hint usefulness and any perceived difficulty regression.
+8. Blind-play Chapters 9–11 and record solve time, retries, hint usefulness and any perceived difficulty regression. For Chapter 12, verify the three-Echo chain in order before testing the live final switch.
 
 No merge or release approval is implied by this document.

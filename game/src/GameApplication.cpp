@@ -1094,7 +1094,11 @@ private:
     void HandleClick(float x,float y) {
         mouseX_=x;mouseY_=y;
         const int action=Hit(x,y);
-        if(optionSelectorOpen_&&action<100)optionSelectorOpen_=false;
+        if(optionSelectorOpen_&&action<100) {
+            const bool clickedSameSelector=action==selectorOption_;
+            optionSelectorOpen_=false;
+            if(clickedSameSelector){hovered_=Hit(mouseX_,mouseY_);return;}
+        }
         if(action>=0){Haptic(8);audio_.Play(Audio::Cue::Click);Activate(action);}
         hovered_=Hit(mouseX_,mouseY_);
     }

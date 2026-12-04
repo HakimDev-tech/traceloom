@@ -947,13 +947,8 @@ private:
             Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
             const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+18),290,2,recording_&&recordBlink?kDanger:kMuted);
             Text(renderer_,mechanismStatus,static_cast<float>(panelX+18),310,1,kGold,static_cast<float>(panelW-40));
-            Text(renderer_,"R  RECORD / FINISH TRACK",static_cast<float>(panelX+18),330,1,kText);
-            Text(renderer_,"E / SPACE  INTERACT",static_cast<float>(panelX+18),352,1,kText);
-            Text(renderer_,"WASD / ARROWS  MOVE",static_cast<float>(panelX+18),374,1,kText);
-            Text(renderer_,"ESC  PAUSE",static_cast<float>(panelX+18),396,1,kText);
-            Text(renderer_,"X  RESTART",static_cast<float>(panelX+18),418,1,kText);
-            Text(renderer_,"ECHOES",static_cast<float>(panelX+18),466,2,kEcho);
-            int row=492;
+            Text(renderer_,"ECHOES",static_cast<float>(panelX+18),346,2,kEcho);
+            int row=372;
             for(const auto&track:echoes_.Snapshot()){
                 const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
                 Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);
@@ -961,6 +956,7 @@ private:
             }
             if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),static_cast<float>(row),1,kMuted);
             if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(panelW-40));
+            Text(renderer_,"WASD / ARROWS: MOVE   E: INTERACT   R: RECORD   ESC: PAUSE",static_cast<float>(panelX+18),static_cast<float>(height-42),1,kMuted,static_cast<float>(panelW-36));
         }
         if(android)DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
@@ -985,6 +981,7 @@ private:
         for(std::size_t i=0;i<buttons.size();++i){Fill(renderer_,buttons[i],Color{11,22,34,230});Outline(renderer_,buttons[i],i==4?kGold:i==5?kDanger:kEcho);CenterText(renderer_,labels[i],buttons[i].x+buttons[i].w/2,buttons[i].y+buttons[i].h/2-5,1,kText);}
     }
     void PresentScreen() {
+        if(profile_.Data().reducedMotion){SDL_RenderPresent(renderer_);return;}
         const Uint64 now=SDL_GetTicks();
         if(!hasRenderedScreen_||lastRenderedScreen_!=screen_){
             lastRenderedScreen_=screen_;transitionStarted_=now;hasRenderedScreen_=true;

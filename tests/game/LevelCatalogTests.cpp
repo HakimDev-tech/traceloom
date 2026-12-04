@@ -1,6 +1,7 @@
 #include "traceloom/LevelCatalog.hpp"
 #include "tle/gameplay/Echo.hpp"
 #include "tle/gameplay/Save.hpp"
+#include <cstdint>
 
 #include <gtest/gtest.h>
 #include <utility>

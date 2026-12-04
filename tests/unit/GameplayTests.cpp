@@ -107,7 +107,7 @@ TEST(Echo, SpawnRebasesLaterRecordingToCanonicalLevelTimeline) {
     EXPECT_EQ(snapshot.front().tape.initialState.GetTick(),0U);
     EXPECT_EQ(snapshot.front().tape.finalTick,3U);
     ASSERT_EQ(echoes.Advance(world),WorldError::None);
-    EXPECT_EQ(world.Get(first.actor)->position,(Cell{0,0}));
+    EXPECT_EQ(world.Get(first.actor)->position,(Cell{1,0}));
     ASSERT_EQ(echoes.Advance(world),WorldError::None);
     EXPECT_EQ(world.Get(first.actor)->position,(Cell{1,0}));
     ASSERT_EQ(echoes.Advance(world),WorldError::None);

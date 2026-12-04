@@ -1015,6 +1015,11 @@ private:
         else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
     }
     void Activate(int action) {
+        if(screen_==Screen::Options&&(action==200||action==201)) {
+            selected_=1;
+            AdjustOption(action==200?-1:1);
+            return;
+        }
         if(screen_==Screen::Options&&optionSelectorOpen_&&action>=100) {
             selectorIndex_=action-100;
             CommitOptionSelector();
@@ -1057,7 +1062,7 @@ private:
             break;
         case Screen::Options:
             if(action==kOptionCount-1){optionSelectorOpen_=false;screen_=previousScreen_;selected_=0;}
-            else {selected_=action;AdjustOption(1);}
+            else {selected_=action;if(action!=1)AdjustOption(1);}
             break;
         case Screen::Credits:
             if(action==0){screen_=Screen::Main;selected_=0;}
@@ -1161,8 +1166,18 @@ private:
                     if(inside(layout.x+8,y,layout.x+layout.width-8,y+layout.rowHeight-2))return 100+index;
                 }
             }
-            const int top=OptionsTop(height)+static_cast<int>(ScreenEnterOffset()),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32);
-            for(int i=0;i<kOptionCount;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+            const int top=OptionsTop(height)+static_cast<int>(ScreenEnterOffset()),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32),left=width/2-buttonW/2;
+            for(int i=0;i<kOptionCount;++i) {
+                const int rowTop=top+i*step;
+                if(!inside(left,rowTop,left+buttonW,rowTop+buttonH))continue;
+                if(i==1) {
+                    const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
+                    const int valueX=rtl?left+16:left+buttonW-166;
+                    if(x>=static_cast<float>(valueX)&&x<=static_cast<float>(valueX+150))
+                        return (x<static_cast<float>(valueX+75))?200:201;
+                }
+                return i;
+            }
         }
         if(screen_==Screen::Confirm){
             const int cy=height/2+static_cast<int>(ScreenEnterOffset()),buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;
@@ -1396,8 +1411,14 @@ private:
                 Text(renderer_,labels[static_cast<std::size_t>(i)],static_cast<float>(labelX),static_cast<float>(y+8)-lift,2,focused||hover>0.18F?kText:kMuted,static_cast<float>(buttonW-206));
                 const auto value=OptionValue(i);
                 if(!value.empty()) {
-                    const std::string shown=(i==1?"<  "+value+"  >":(i==0||i==2?value+"  v":value));
-                    Text(renderer_,shown,static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,150.0F);
+                    if(i==1) {
+                        Text(renderer_,"<",static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,12.0F);
+                        CenterText(renderer_,value,static_cast<float>(valueX+75),static_cast<float>(y+10)-lift,1,kAccent);
+                        Text(renderer_,">",static_cast<float>(valueX+140),static_cast<float>(y+10)-lift,1,kAccent,12.0F);
+                    } else {
+                        const std::string shown=(i==0||i==2?value+"  v":value);
+                        Text(renderer_,shown,static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,150.0F);
+                    }
                 }
             }
             CenterText(renderer_,"UP / DOWN: NAVIGATE  |  ENTER: OPEN / SELECT  |  LEFT / RIGHT: ADJUST",static_cast<float>(width)/2,static_cast<float>(height-22)+enterOffset,1,kMuted);

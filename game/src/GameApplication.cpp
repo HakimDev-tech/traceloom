@@ -644,7 +644,8 @@ private:
     }
     std::vector<std::pair<int,int>> AvailableResolutions() const {
         std::vector<std::pair<int,int>> result;
-        const SDL_DisplayID display=SDL_GetDisplayForWindow(window_);
+        SDL_DisplayID display=SDL_GetDisplayForWindow(window_);
+        if(display==0)display=SDL_GetPrimaryDisplay();
         int count=0;SDL_DisplayMode** modes=SDL_GetFullscreenDisplayModes(display,&count);
         if(!modes)return result;
         for(int i=0;i<count;++i)if(modes[i]&&modes[i]->w>=640&&modes[i]->h>=480)
@@ -658,7 +659,8 @@ private:
         const auto&settings=profile_.Data();
         bool ok=false;
         if(settings.displayMode==0) {
-            ok=SDL_SetWindowFullscreen(window_,false);
+            const bool currentlyFullscreen=(SDL_GetWindowFlags(window_)&SDL_WINDOW_FULLSCREEN)!=0;
+            ok=!currentlyFullscreen||SDL_SetWindowFullscreen(window_,false);
             if(ok)ok=SDL_SetWindowBordered(window_,true);
             if(ok)ok=SDL_SetWindowSize(window_,settings.resolutionWidth?settings.resolutionWidth:1200,
                                       settings.resolutionHeight?settings.resolutionHeight:780);
@@ -666,15 +668,22 @@ private:
         } else if(settings.displayMode==1) {
             ok=SDL_SetWindowFullscreenMode(window_,nullptr);
             if(ok)ok=SDL_SetWindowBordered(window_,false);
-            if(ok)ok=SDL_SetWindowFullscreen(window_,true);
+            if(ok&&(SDL_GetWindowFlags(window_)&SDL_WINDOW_FULLSCREEN)==0)ok=SDL_SetWindowFullscreen(window_,true);
         } else {
-            const SDL_DisplayID display=SDL_GetDisplayForWindow(window_);
+            SDL_DisplayID display=SDL_GetDisplayForWindow(window_);
+            if(display==0)display=SDL_GetPrimaryDisplay();
             int count=0;SDL_DisplayMode** modes=SDL_GetFullscreenDisplayModes(display,&count);
             const SDL_DisplayMode* selected=nullptr;
             for(int i=0;modes&&i<count;++i)if(modes[i]&&modes[i]->w==settings.resolutionWidth&&modes[i]->h==settings.resolutionHeight){selected=modes[i];break;}
-            if(!selected)selected=SDL_GetDesktopDisplayMode(display);
+            if(!selected) {
+                selected=SDL_GetDesktopDisplayMode(display);
+                if(selected&&settings.resolutionWidth!=0&&settings.resolutionHeight!=0) {
+                    profile_.Mutable().resolutionWidth=static_cast<std::uint16_t>(selected->w);
+                    profile_.Mutable().resolutionHeight=static_cast<std::uint16_t>(selected->h);
+                }
+            }
             if(selected)ok=SDL_SetWindowFullscreenMode(window_,selected);
-            if(ok)ok=SDL_SetWindowFullscreen(window_,true);
+            if(ok&&(SDL_GetWindowFlags(window_)&SDL_WINDOW_FULLSCREEN)==0)ok=SDL_SetWindowFullscreen(window_,true);
             if(modes)SDL_free(modes);
         }
         if(!ok){SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Display settings rejected: %s",SDL_GetError());return false;}

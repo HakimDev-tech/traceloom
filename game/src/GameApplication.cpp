@@ -952,10 +952,10 @@ private:
     }
     void DrawBoard(int width,int height) {
         const auto&level=content::Campaign()[currentLevel_];
-        const bool compactGame=width<960||height<640;
+        const bool compactGame=true; // Keep the playfield dominant; gameplay uses the integrated HUD at every viewport.
         const bool android=std::string_view(SDL_GetPlatform())=="Android";
         const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
-        const int boardTop=compactGame?128:96;
+        const int boardTop=compactGame?146:96;
         const int touchZonePercent=compactGame?41:45;
         const int bottomReserve=android?(height*touchZonePercent+99)/100+28:16;
         const int availableW=compactGame?width-24:width-440;
@@ -999,13 +999,15 @@ private:
         }
         const std::string mechanismStatus="PLT "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  EPL "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  DR "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  SW "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(compactGame){
-            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),64.0F},Color{21,31,47,245});
-            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),64.0F},Color{49,68,87});
+            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{21,31,47,245});
+            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
-            const std::string hintLine="ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+(messageTicks_>0?message_:level.hint);
-            WrappedText(renderer_,hintLine,20,106,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
-            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;
+            const std::string statusLine="ECHO TRACKS "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+mechanismStatus;
+            Text(renderer_,statusLine,20,106,1,kEcho,static_cast<float>(width-40));
+            const std::string hintLine=messageTicks_>0?message_:level.hint;
+            WrappedText(renderer_,hintLine,20,126,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
+            const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/250U)%2U==0U;
             const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
             Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(rtl?20:width-100),66,1,recording_&&recordBlink?kDanger:kMuted,80.0F);
         }else{
@@ -1027,7 +1029,6 @@ private:
             if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),static_cast<float>(row),1,kMuted,static_cast<float>(panelW-42));
             if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(panelW-40));
         }
-        if(!compactGame)Text(renderer_,"WASD / ARROWS: MOVE   E: INTERACT   R: RECORD   ESC: PAUSE",28.0F,static_cast<float>(height-26),1,kMuted,static_cast<float>(width-56));
         if(android)DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1);Text(renderer_,"TRACELOOM",52,18,2,kText);

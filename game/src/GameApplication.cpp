@@ -1325,7 +1325,7 @@ private:
         const std::string mechanismStatus=std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  |  "+std::string(content::Translate("ECHO PLATES",language))+" "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  |  "+std::string(content::Translate("SWITCHES",language))+" "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(integratedHud){
             Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?200:160)},Color{21,31,47,245});
-            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?190:150)},Color{49,68,87});
+            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?200:160)},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,88,1,kText,static_cast<float>(width-40),narrowHud?3:2);
             const std::string statusLine=std::string(content::Translate("ECHOES",language))+" "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+

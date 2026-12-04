@@ -772,8 +772,12 @@ private:
         if(screen_==Screen::Levels){MenuKey(key,static_cast<int>(content::Campaign().size())+1);return;}
         if(screen_==Screen::Tutorial){
             if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=Screen::Main;selected_=0;}
-            else if(key==SDLK_LEFT||key==SDLK_A) tutorialPage_=tutorialPage_>0?tutorialPage_-1:0;
-            else if(key==SDLK_RIGHT||key==SDLK_D||key==SDLK_RETURN||key==SDLK_SPACE){if(tutorialPage_+1<tutorialPages_.size())++tutorialPage_;else{screen_=Screen::Main;selected_=0;}}
+            else if(key==SDLK_LEFT||key==SDLK_A||key==SDLK_RIGHT||key==SDLK_D){
+                const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
+                const bool forward=(key==SDLK_LEFT||key==SDLK_A)?rtl:!rtl;
+                if(forward){if(tutorialPage_+1<tutorialPages_.size())++tutorialPage_;else{screen_=Screen::Main;selected_=0;}}
+                else tutorialPage_=tutorialPage_>0?tutorialPage_-1:0;
+            }else if(key==SDLK_RETURN||key==SDLK_SPACE){if(tutorialPage_+1<tutorialPages_.size())++tutorialPage_;else{screen_=Screen::Main;selected_=0;}}
             return;
         }
         if(screen_==Screen::Options){
@@ -909,9 +913,11 @@ private:
         if(screen_==Screen::Tutorial){
             const int panelW=std::min(760,width-32),panelH=std::min(440,height-100),left=width/2-panelW/2,top=height/2-panelH/2;
             const int buttonW=std::min(150,(panelW-48)/3),buttonH=38,buttonY=top+panelH-58;
-            if(inside(left+16,buttonY,left+16+buttonW,buttonY+buttonH))return 2;
+            const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
+            const int menuX=rtl?left+panelW-buttonW-16:left+16,nextX=rtl?left+16:left+panelW-buttonW-16;
+            if(inside(menuX,buttonY,menuX+buttonW,buttonY+buttonH))return 2;
             if(inside(width/2-buttonW/2,buttonY,width/2+buttonW/2,buttonY+buttonH))return 0;
-            if(inside(left+panelW-buttonW-16,buttonY,left+panelW-16,buttonY+buttonH))return 1;
+            if(inside(nextX,buttonY,nextX+buttonW,buttonY+buttonH))return 1;
         }
         if(screen_==Screen::Levels){
             const bool compact=CompactLevelList(width,height);
@@ -952,20 +958,20 @@ private:
     }
     void DrawBoard(int width,int height) {
         const auto&level=content::Campaign()[currentLevel_];
-        const bool compactGame=true; // Keep the playfield dominant; gameplay uses the integrated HUD at every viewport.
+        const bool integratedHud=true;
         const bool android=std::string_view(SDL_GetPlatform())=="Android";
         const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
-        const int boardTop=compactGame?146:96;
-        const int touchZonePercent=compactGame?41:45;
+        const int boardTop=integratedHud?146:96;
+        const int touchZonePercent=integratedHud?41:45;
         const int bottomReserve=android?(height*touchZonePercent+99)/100+28:16;
-        const int availableW=compactGame?width-24:width-440;
+        const int availableW=integratedHud?width-24:width-440;
         const int availableH=height-boardTop-bottomReserve-24;
         const int fitCell=std::min(availableW/gridW,availableH/gridH);
-        const int cell=std::clamp(fitCell,compactGame?5:6,42);
+        const int cell=std::clamp(fitCell,integratedHud?5:6,42);
         const float cellF=static_cast<float>(cell);
         const int boardW=cell*gridW,boardH=cell*gridH;
-        const int ox=compactGame?std::max(12,(width-boardW)/2):36;
-        const int oy=compactGame?boardTop+std::max(0,(availableH-boardH)/2):96;
+        const int ox=integratedHud?std::max(12,(width-boardW)/2):36;
+        const int oy=integratedHud?boardTop+std::max(0,(availableH-boardH)/2):96;
         Fill(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(boardW+24),static_cast<float>(boardH+24)},Color{19,28,41});
         for(int y=0;y<static_cast<int>(level.data.height);++y)for(int x=0;x<static_cast<int>(level.data.width);++x){
             const SDL_FRect tile{static_cast<float>(ox+x*cell),static_cast<float>(oy+y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
@@ -986,9 +992,9 @@ private:
             else if(e->actor==ActorKind::Echo){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.008F);const auto alpha=static_cast<std::uint8_t>(100.0F+130.0F*pulse);Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.2F,tile.w*0.6F,tile.h*0.6F},Color{38,126,160});Outline(renderer_,{tile.x+cellF*0.1F,tile.y+cellF*0.1F,tile.w*0.8F,tile.h*0.8F},Color{kEcho.r,kEcho.g,kEcho.b,alpha});Fill(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},Color{130,231,255});}
         }
         Outline(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{54,81,102});
-        const int panelX=compactGame?width+20:ox+boardW+36;
-        const int panelTop=80,panelH=height-panelTop-112,panelW=compactGame?0:width-panelX-28;
-        if(!compactGame)Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
+        const int panelX=integratedHud?width+20:ox+boardW+36;
+        const int panelTop=80,panelH=height-panelTop-112,panelW=integratedHud?0:width-panelX-28;
+        if(!integratedHud)Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
         std::size_t activePlates=0,totalPlates=0,activeEchoPlates=0,totalEchoPlates=0,openDoors=0,totalDoors=0,activeSwitches=0,totalSwitches=0;
         for(const auto id:world_.Entities()){
             const auto*entity=world_.Get(id);if(!entity)continue;
@@ -999,7 +1005,7 @@ private:
         }
         const auto language=static_cast<content::Language>(gLanguage);
         const std::string mechanismStatus=std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  |  "+std::string(content::Translate("ECHO PLATES",language))+" "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  |  "+std::string(content::Translate("SWITCHES",language))+" "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
-        if(compactGame){
+        if(integratedHud){
             Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{21,31,47,245});
             Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
@@ -1091,9 +1097,11 @@ private:
             WrappedText(renderer_,tutorialPages_[tutorialPage_].body,static_cast<float>(left+34),static_cast<float>(top+112),height<600?1:2,kText,static_cast<float>(panelW-68),4);
             CenterText(renderer_,"PAGE "+std::to_string(tutorialPage_+1)+" / "+std::to_string(tutorialPages_.size()),static_cast<float>(width)/2,static_cast<float>(top+panelH-94),1,kMuted);
             const int buttonW=std::min(150,(panelW-48)/3),buttonH=38,buttonY=top+panelH-58;
-            Button(renderer_,ButtonRect(left+16,buttonY,buttonW,buttonH),"MENU",selected_==2,false,hoverWeights_[2]);
+            const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
+            const int menuX=rtl?left+panelW-buttonW-16:left+16,nextX=rtl?left+16:left+panelW-buttonW-16;
+            Button(renderer_,ButtonRect(menuX,buttonY,buttonW,buttonH),"MENU",selected_==2,false,hoverWeights_[2]);
             Button(renderer_,ButtonRect(width/2-buttonW/2,buttonY,buttonW,buttonH),"PREV",selected_==0,tutorialPage_==0,hoverWeights_[0]);
-            Button(renderer_,ButtonRect(left+panelW-buttonW-16,buttonY,buttonW,buttonH),tutorialPage_+1<tutorialPages_.size()?"NEXT":"FINISH",selected_==1,false,hoverWeights_[1]);
+            Button(renderer_,ButtonRect(nextX,buttonY,buttonW,buttonH),tutorialPage_+1<tutorialPages_.size()?"NEXT":"FINISH",selected_==1,false,hoverWeights_[1]);
             CenterText(renderer_,"LEFT / RIGHT OR ENTER TO NAVIGATE  |  ESC MENU",static_cast<float>(width)/2,static_cast<float>(top+panelH-18),1,kMuted);
             PresentScreen();return;
         }

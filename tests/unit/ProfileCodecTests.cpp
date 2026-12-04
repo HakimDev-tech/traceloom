@@ -27,8 +27,11 @@ void AppendCrc(std::vector<std::uint8_t>& bytes) {
 }
 std::vector<std::uint8_t> LegacyV1Fixture() {
     std::vector<std::uint8_t> bytes{'T','L','P','R',1,6,4,0x2d,73,1,0};
-    AppendCrc(bytes);
-    return bytes;
+    AppendCrc(bytes);return bytes;
+}
+std::vector<std::uint8_t> LegacyV2Fixture() {
+    std::vector<std::uint8_t> bytes{'T','L','P','R',2,6,4,0x2d,0x00,73,1,0};
+    AppendCrc(bytes);return bytes;
 }
 Profile ExpectedLegacy() {
     Profile p{};
@@ -38,25 +41,33 @@ Profile ExpectedLegacy() {
 }
 } // namespace
 
-TEST(ProfileCodec, V2RoundTripPreservesAllFieldsAnd16BitCompletionMask) {
+TEST(ProfileCodec, V3RoundTripPreservesAllFieldsAnd16BitCompletionMask) {
     Profile expected{};
     expected.unlocked=16;expected.lastLevel=15;expected.completedMask=0xa51f;
-    expected.volume=0;expected.fullscreen=true;expected.highContrast=true;
+    expected.volume=0;expected.sfxVolume=67;expected.language=0;expected.displayMode=2;
+    expected.resolutionWidth=1920;expected.resolutionHeight=1080;
+    expected.fullscreen=true;expected.highContrast=true;expected.reducedMotion=true;
     std::vector<std::uint8_t> bytes;
     ASSERT_EQ(Encode(expected,bytes),CodecError::None);
-    ASSERT_EQ(bytes.size(),16U);
-    EXPECT_EQ(bytes[4],2U);
+    ASSERT_EQ(bytes.size(),23U);
+    EXPECT_EQ(bytes[4],3U);
     Profile actual{};
     ASSERT_EQ(Decode(bytes,actual),CodecError::None);
     EXPECT_EQ(actual.unlocked,expected.unlocked);
     EXPECT_EQ(actual.lastLevel,expected.lastLevel);
     EXPECT_EQ(actual.completedMask,expected.completedMask);
     EXPECT_EQ(actual.volume,expected.volume);
+    EXPECT_EQ(actual.sfxVolume,expected.sfxVolume);
+    EXPECT_EQ(actual.language,expected.language);
+    EXPECT_EQ(actual.displayMode,expected.displayMode);
+    EXPECT_EQ(actual.resolutionWidth,expected.resolutionWidth);
+    EXPECT_EQ(actual.resolutionHeight,expected.resolutionHeight);
     EXPECT_EQ(actual.fullscreen,expected.fullscreen);
     EXPECT_EQ(actual.highContrast,expected.highContrast);
+    EXPECT_EQ(actual.reducedMotion,expected.reducedMotion);
 }
 
-TEST(ProfileCodec, LegacyV1DecodesAndCanBeReencodedAsV2) {
+TEST(ProfileCodec, LegacyV1DecodesAndCanBeReencodedAsV3) {
     const auto fixture=LegacyV1Fixture();
     Profile migrated{};
     ASSERT_EQ(Decode(fixture,migrated),CodecError::None);
@@ -68,8 +79,18 @@ TEST(ProfileCodec, LegacyV1DecodesAndCanBeReencodedAsV2) {
     EXPECT_EQ(migrated.highContrast,ExpectedLegacy().highContrast);
     std::vector<std::uint8_t> upgraded;
     ASSERT_EQ(Encode(migrated,upgraded),CodecError::None);
-    EXPECT_EQ(upgraded[4],2U);
-    EXPECT_EQ(upgraded.size(),16U);
+    EXPECT_EQ(upgraded[4],3U);
+    EXPECT_EQ(upgraded.size(),23U);
+}
+
+TEST(ProfileCodec, LegacyV2DecodesAndMigratesToV3) {
+    const auto fixture=LegacyV2Fixture();Profile migrated{};
+    ASSERT_EQ(Decode(fixture,migrated),CodecError::None);
+    EXPECT_EQ(migrated.unlocked,6U);EXPECT_EQ(migrated.lastLevel,4U);
+    EXPECT_EQ(migrated.completedMask,0x2dU);EXPECT_EQ(migrated.volume,73U);
+    EXPECT_EQ(migrated.displayMode,2U);EXPECT_TRUE(migrated.fullscreen);
+    std::vector<std::uint8_t> upgraded;ASSERT_EQ(Encode(migrated,upgraded),CodecError::None);
+    EXPECT_EQ(upgraded[4],3U);EXPECT_EQ(upgraded.size(),23U);
 }
 
 TEST(ProfileCodec, RejectsBadChecksumWithoutChangingOutput) {
@@ -96,10 +117,7 @@ TEST(ProfileCodec, RejectsInvalidV1AndV2Bounds) {
     legacy[5]=9;legacy.resize(11);AppendCrc(legacy);
     EXPECT_EQ(Decode(legacy,decoded),CodecError::InvalidProfile);
 
-    Profile validV2{};validV2.unlocked=3;validV2.lastLevel=2;
-    std::vector<std::uint8_t> v2;
-    ASSERT_EQ(Encode(validV2,v2),CodecError::None);
-    v2.resize(12);v2[5]=0;AppendCrc(v2);
+    auto v2=LegacyV2Fixture();v2.resize(12);v2[5]=0;AppendCrc(v2);
     EXPECT_EQ(Decode(v2,decoded),CodecError::InvalidProfile);
 
     Profile invalid{};invalid.unlocked=0;
@@ -117,7 +135,7 @@ TEST(ProfileCodec, RejectsInvalidBooleanAndUnknownVersion) {
     EXPECT_EQ(Decode(v2,decoded),CodecError::UnsupportedVersion);
 }
 
-TEST(ProfileCodec, V2ChecksumFailureLeavesOutputUntouched) {
+TEST(ProfileCodec, V3ChecksumFailureLeavesOutputUntouched) {
     Profile valid{};
     valid.unlocked=4;valid.lastLevel=3;valid.completedMask=0x8001;
     std::vector<std::uint8_t> bytes;

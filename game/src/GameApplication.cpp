@@ -1005,16 +1005,19 @@ private:
     }
     void AskConfirmation(ConfirmAction action){confirmAction_=action;screen_=Screen::Confirm;selected_=0;}
     void MenuKey(SDL_Keycode key,int count) {
-        // The confirmation dialog is laid out horizontally: left/right must
-        // move focus between CANCEL and CONFIRM, not leave focus unchanged.
-        if(screen_==Screen::Confirm&&(key==SDLK_LEFT||key==SDLK_A)) {
-            selected_=0;
-        } else if(screen_==Screen::Confirm&&(key==SDLK_RIGHT||key==SDLK_D)) {
-            selected_=1;
-        } else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
+        if(screen_==Screen::Confirm) {
+            // The confirmation dialog is horizontal: arrows map to the
+            // corresponding visible button, never to a cyclic toggle.
+            if(key==SDLK_LEFT||key==SDLK_A)selected_=0;
+            else if(key==SDLK_RIGHT||key==SDLK_D)selected_=1;
+            else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}
+            else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}
+            return;
+        }
+        if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
         else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%count;
         else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}
-        else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
+        else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){if(screen_==Screen::Pause)screen_=Screen::Playing;else screen_=Screen::Main;}
     }
     void Activate(int action) {
         if(screen_==Screen::Options&&(action==200||action==201)) {

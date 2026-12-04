@@ -1,6 +1,8 @@
 #include "traceloom/Localization.hpp"
 
 #include <array>
+#include <string>
+#include <utility>
 
 namespace traceloom::content {
 namespace {
@@ -99,6 +101,9 @@ constexpr std::array kEntries{
  Entry{"A finished Echo stays where its recording ends. Use it to hold a pressure plate or Echo-only plate while you take another route.",{"يبقى الصدى المكتمل في مكان انتهاء تسجيله. استخدمه للضغط على لوحة ضغط أو لوحة خاصة بالأصداء بينما تسلك طريقًا آخر.","Un Écho terminé reste là où son enregistrement s’achève. Utilisez-le pour maintenir une plaque de pression ou une plaque réservée aux Échos pendant que vous empruntez un autre chemin.","A finished Echo stays where its recording ends. Use it to hold a pressure plate or Echo-only plate while you take another route.","Un Eco terminado permanece donde acaba su grabación. Úsalo para mantener una placa de presión o una placa exclusiva para Ecos mientras tomas otra ruta.","Ein abgeschlossenes Echo bleibt am Ende seiner Aufnahme stehen. Nutze es, um eine Druckplatte oder Echo-Platte zu halten, während du einen anderen Weg nimmst.","Un Eco terminato resta dove finisce la registrazione. Usalo per tenere premuta una piastra a pressione o riservata agli Eco mentre percorri un’altra strada."}},
  Entry{"Stand next to a switch and press E, SPACE, or F. Echoes can interact too. Active mechanisms open their linked doors.",{"قف بجانب المفتاح واضغط E أو SPACE أو F. تستطيع الأصداء التفاعل أيضًا. تفتح الآليات النشطة الأبواب المرتبطة بها.","Placez-vous près d’un interrupteur et appuyez sur E, ESPACE ou F. Les Échos peuvent aussi interagir. Les mécanismes actifs ouvrent les portes qui leur sont liées.","Stand next to a switch and press E, SPACE, or F. Echoes can interact too. Active mechanisms open their linked doors.","Ponte junto a un interruptor y pulsa E, ESPACIO o F. Los Ecos también pueden interactuar. Los mecanismos activos abren sus puertas vinculadas.","Stelle dich neben einen Schalter und drücke E, LEERTASTE oder F. Auch Echos können interagieren. Aktive Mechanismen öffnen ihre verbundenen Türen.","Mettiti accanto a un interruttore e premi E, SPAZIO o F. Anche gli Eco possono interagire. I meccanismi attivi aprono le porte collegate."}},
  Entry{"Build short recordings first, then add another track and move yourself. Up to four Echo tracks can cooperate. X restarts the level.",{"أنشئ تسجيلات قصيرة أولًا، ثم أضف مسارًا آخر وتحرك بنفسك. يمكن أن تتعاون أربعة مسارات صدى كحد أقصى. يعيد X المرحلة.","Créez d’abord de courts enregistrements, puis ajoutez une piste et déplacez-vous. Jusqu’à quatre Échos peuvent coopérer. X recommence le niveau.","Build short recordings first, then add another track and move yourself. Up to four Echo tracks can cooperate. X restarts the level.","Crea primero grabaciones cortas, luego añade otra pista y muévete tú. Pueden cooperar hasta cuatro Ecos. X reinicia el nivel.","Erstelle zuerst kurze Aufnahmen, füge dann eine weitere Spur hinzu und bewege dich selbst. Bis zu vier Echo-Spuren können zusammenarbeiten. X startet das Level neu.","Crea prima registrazioni brevi, poi aggiungi un’altra traccia e muoviti tu. Possono collaborare fino a quattro Eco. X riavvia il livello."}},
+ Entry{"CHAPTER",{"الفصل","CHAPITRE","CHAPTER","CAPÍTULO","KAPITEL","CAPITOLO"}},
+ Entry{"PAGE",{"الصفحة","PAGE","PAGE","PÁGINA","SEITE","PAGINA"}},
+ Entry{"NEXT",{"التالي","SUIVANT","NEXT","SIGUIENTE","WEITER","AVANTI"}},
  Entry{"DESKTOP",{"سطح المكتب","BUREAU","DESKTOP","ESCRITORIO","DESKTOP","DESKTOP"}},
  Entry{"ACTIONS",{"الحركات","ACTIONS","ACTIONS","ACCIONES","AKTIONEN","AZIONI"}},
  Entry{"ATTEMPT",{"المحاولة","TENTATIVE","ATTEMPT","INTENTO","VERSUCH","TENTATIVO"}},
@@ -140,12 +145,12 @@ std::string_view Translate(std::string_view source,Language language) noexcept {
 std::string Localize(std::string_view source,Language language) {
     if(const auto exact=Translate(source,language);exact!=source)return std::string(exact);
     constexpr std::array<std::pair<std::string_view,std::string_view>,8> prefixes{{
-        {"ACTIONS ","ACTIONS "},{"ATTEMPT ","ATTEMPT "},{"TICK ","TICK "},{"LEVEL ","LEVEL "},
-        {"CHAPTER ","CHAPTER "},{"PAGE ","PAGE "},{"NEXT: ","NEXT: "},{"ECHO TRACKS: ","ECHO TRACKS: "}
+        {"ACTIONS ","ACTIONS"},{"ATTEMPT ","ATTEMPT"},{"TICK ","TICK"},{"LEVEL ","LEVEL"},
+        {"CHAPTER ","CHAPTER"},{"PAGE ","PAGE"},{"NEXT: ","NEXT"},{"ECHO TRACKS: ","ECHO TRACKS"}
     }};
     for(const auto&[prefix,key]:prefixes)if(source.starts_with(prefix)){
         const auto translated=Translate(key,language);
-        if(translated!=key)return std::string(translated)+std::string(source.substr(prefix.size()));
+        if(translated!=key)return std::string(translated)+" "+std::string(source.substr(prefix.size()));
     }
     return std::string(source);
 }

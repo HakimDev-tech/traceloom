@@ -988,10 +988,10 @@ private:
         }
         if(screen_==Screen::Levels){
             const bool compact=CompactLevelList(width,height);
-            const int top=LevelListTop(width,height),step=LevelListStep(width,height),cardH=LevelCardHeight(width,height),margin=compact?20:130;
+            const int top=LevelListTop(width,height)+static_cast<int>(ScreenEnterOffset()),step=LevelListStep(width,height),cardH=LevelCardHeight(width,height),margin=compact?20:130;
             const int count=static_cast<int>(content::Campaign().size()),offset=LevelListOffset(width,height,selected_,count),visible=LevelVisibleCount(width,height,count);
             for(int row=0;row<visible;++row){const int index=offset+row;if(index<count&&inside(margin,top+row*step,width-margin,top+row*step+cardH))return index;}
-            if(inside(width/2-100,height-(compact?54:80),width/2+100,height-(compact?18:32)))return count;
+            if(inside(width/2-100,height-(compact?54:80)+static_cast<int>(ScreenEnterOffset()),width/2+100,height-(compact?18:32)+static_cast<int>(ScreenEnterOffset())))return count;
         }
         if(screen_==Screen::Pause){
             const int top=PauseButtonTop(height)+static_cast<int>(ScreenEnterOffset()),step=PauseButtonStep(height),buttonH=PauseButtonHeight(height),buttonW=std::min(360,width-60);

@@ -135,6 +135,17 @@ TEST(ProfileCodec, RejectsInvalidBooleanAndUnknownVersion) {
     EXPECT_EQ(Decode(v2,decoded),CodecError::UnsupportedVersion);
 }
 
+TEST(ProfileCodec, RejectsInvalidV3SettingsWithoutMutatingOutput) {
+    Profile decoded{};Profile invalid{};
+    invalid.language=6;std::vector<std::uint8_t> bytes;
+    EXPECT_EQ(Encode(invalid,bytes),CodecError::InvalidProfile);
+    invalid=Profile{};invalid.displayMode=3;
+    EXPECT_EQ(Encode(invalid,bytes),CodecError::InvalidProfile);
+    invalid=Profile{};invalid.resolutionWidth=0;invalid.resolutionHeight=720;
+    EXPECT_EQ(Encode(invalid,bytes),CodecError::InvalidProfile);
+    EXPECT_EQ(decoded.unlocked,1U);
+}
+
 TEST(ProfileCodec, V3ChecksumFailureLeavesOutputUntouched) {
     Profile valid{};
     valid.unlocked=4;valid.lastLevel=3;valid.completedMask=0x8001;

@@ -701,6 +701,7 @@ private:
         const auto tickBeforeAdvance=world_.Tick();
         const auto*playerBefore=world_.Get(player_);
         const Cell playerPositionBefore=playerBefore?playerBefore->position:Cell{};
+        const std::uint8_t playerInteractionRangeBefore=playerBefore?playerBefore->interactionRange:0;
         const bool hadPlayerAction=!pending_.empty();
         const Pending playerAction=hadPlayerAction?pending_.front():Pending{};
         GameplayCommand recordedCommand{};
@@ -738,11 +739,10 @@ private:
                     const bool interactable=before.kind==MechanismKind::Switch||
                         before.kind==MechanismKind::Door||before.kind==MechanismKind::Trigger;
                     const auto*player=world_.Get(player_);
-                    if(interactable&&player&&before.active!=after->active||interactable&&player&&before.open!=after->open){
-                        const auto*beforePlayer=playerBefore;
-                        const int dx=beforePlayer?std::abs(beforePlayer->position.x-after->position.x):9999;
-                        const int dy=beforePlayer?std::abs(beforePlayer->position.y-after->position.y):9999;
-                        if(dx+dy<=static_cast<int>(player->interactionRange)){
+                    if(interactable&&player&&(before.active!=after->active||before.open!=after->open)){
+                        const int dx=std::abs(playerPositionBefore.x-after->position.x);
+                        const int dy=std::abs(playerPositionBefore.y-after->position.y);
+                        if(dx+dy<=static_cast<int>(playerInteractionRangeBefore)){
                             playerActionSucceeded=true;
                             break;
                         }

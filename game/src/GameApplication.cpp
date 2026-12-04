@@ -1176,13 +1176,17 @@ private:
             for(int i=0;i<kOptionCount;++i){
                 const int y=top+i*step;const bool focused=selected_==i;const float hover=hoverWeights_[static_cast<std::size_t>(i)];const bool pressed=hover>1.05F;const float hoverAmount=std::clamp(hover,0.0F,1.0F);
                 const SDL_FRect rect=ButtonRect(left,y,buttonW,buttonH);
-                Fill(renderer_,rect,MixColor(pressed?Color{17,43,53}:focused?Color{32,63,73}:kPanel,Color{37,67,78},hoverAmount));Outline(renderer_,rect,pressed?kGold:focused?kAccent:MixColor(Color{49,68,87},kEcho,hoverAmount));
-                if(focused||pressed||hoverAmount>0.08F)Fill(renderer_,{rect.x+4,rect.y+4,focused?4.0F:pressed?3.0F:2.0F+2.0F*hoverAmount,rect.h-8},pressed?kGold:focused?kAccent:kEcho);
+                const float lift=hoverAmount*2.5F;const SDL_FRect visual{rect.x,rect.y-lift,rect.w,rect.h};
+                Fill(renderer_,{visual.x,visual.y+4.0F,visual.w,visual.h},Color{4,9,16,static_cast<std::uint8_t>(35+hoverAmount*30)});
+                Fill(renderer_,visual,MixColor(pressed?Color{17,43,53}:focused?Color{32,63,73}:kPanel,Color{43,83,96},hoverAmount));
+                if(hoverAmount>0.03F)Outline(renderer_,{visual.x-2.0F,visual.y-2.0F,visual.w+4.0F,visual.h+4.0F},Color{kEcho.r,kEcho.g,kEcho.b,static_cast<std::uint8_t>(65+hoverAmount*115)});
+                Outline(renderer_,visual,pressed?kGold:focused?kAccent:MixColor(Color{49,68,87},kEcho,hoverAmount));
+                if(focused||pressed||hoverAmount>0.03F)Fill(renderer_,{visual.x+4,visual.y+4,focused?5.0F:pressed?4.0F:3.0F+3.0F*hoverAmount,visual.h-8},pressed?kGold:focused?kAccent:kEcho);
                 const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
                 const int labelX=rtl?left+190:left+16,valueX=rtl?left+16:left+buttonW-166;
-                Text(renderer_,labels[static_cast<std::size_t>(i)],static_cast<float>(labelX),static_cast<float>(y+8),2,focused||hover>0.25F?kText:kMuted,static_cast<float>(buttonW-206));
+                Text(renderer_,labels[static_cast<std::size_t>(i)],static_cast<float>(labelX),static_cast<float>(y+8)-lift,2,focused||hover>0.18F?kText:kMuted,static_cast<float>(buttonW-206));
                 const auto value=OptionValue(i);
-                if(!value.empty())Text(renderer_,value,static_cast<float>(valueX),static_cast<float>(y+10),1,kAccent,150.0F);
+                if(!value.empty())Text(renderer_,value,static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,150.0F);
             }
             CenterText(renderer_,"LEFT / RIGHT: CHANGE  |  ENTER: SELECT  |  ESC: BACK",static_cast<float>(width)/2,static_cast<float>(height-22),1,kMuted);
             PresentScreen();return;

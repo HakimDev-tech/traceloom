@@ -1326,16 +1326,19 @@ private:
             Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
-            const std::string statusLine="ECHO "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
-                "  |  PLAY "+std::to_string(playingEchoes)+"  HOLD "+std::to_string(holdingEchoes)+
-                "  |  PLATES "+std::to_string(activePlates+activeEchoPlates)+"/"+std::to_string(totalPlates+totalEchoPlates)+
-                "  |  GATES "+std::to_string(openDoors)+"/"+std::to_string(totalDoors);
+            const std::string statusLine=std::string(content::Translate("ECHO",language))+" "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
+                "  |  "+std::string(content::Translate("PLAY",language))+" "+std::to_string(playingEchoes)+
+                "  "+std::string(content::Translate("HOLD",language))+" "+std::to_string(holdingEchoes)+
+                "  |  "+std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates+activeEchoPlates)+"/"+std::to_string(totalPlates+totalEchoPlates)+
+                "  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors);
             Text(renderer_,statusLine,20,106,1,kEcho,static_cast<float>(width-40));
             const std::string hintLine=messageTicks_>0?message_:level.hint;
             WrappedText(renderer_,hintLine,20,126,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
             const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/350U)%2U==0U;
             const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
-            const std::string recordLabel=recording_?"REC  "+std::to_string(recordedActions_):"R  RECORD";
+            const auto recordWord=content::Translate("RECORD",language);
+            const auto recWord=content::Translate("REC",language);
+            const std::string recordLabel=recording_?std::string(recWord)+"  "+std::to_string(recordedActions_):"R  "+std::string(recordWord);
             const float recordWidth=recording_?96.0F:88.0F;
             const float recordX=static_cast<float>(rtl?20:std::max(20,width-static_cast<int>(recordWidth)-20));
             if(recording_)Fill(renderer_,{recordX-10.0F,66.0F,recordWidth+14.0F,22.0F},Color{67,31,39,210});
@@ -1363,10 +1366,10 @@ private:
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1,!profile_.Data().reducedMotion);Text(renderer_,"TRACELOOM",52,18,2,kText);
         if(width>=850){
-            Text(renderer_,"MOVES "+std::to_string(playerActions_),static_cast<float>(width-230),20,1,kMuted);
+            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-230),20,1,kMuted);
             Text(renderer_,recording_?"● RECORDING":"R  RECORD",static_cast<float>(width-112),20,1,recording_?kDanger:kAccent,100.0F);
         }else{
-            Text(renderer_,"MOVES "+std::to_string(playerActions_),static_cast<float>(width-150),20,1,kMuted);
+            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-150),20,1,kMuted);
         }
         DrawKeyboardHints(width,height);
     }
@@ -1472,7 +1475,7 @@ private:
         }
         if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0,false,hoverWeights_[0]);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);PresentScreen();return;}
         if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?146:300,compact?1:2,kMuted);
-            CenterText(renderer_,"MOVES "+std::to_string(playerActions_)+"  |  ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width)/2,compact?168:324,1,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?194:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?214:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked),hoverWeights_[static_cast<std::size_t>(i)]);PresentScreen();return;}
+            CenterText(renderer_,"ACTIONS "+std::to_string(playerActions_)+"  |  ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width)/2,compact?168:324,1,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?194:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?214:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked),hoverWeights_[static_cast<std::size_t>(i)]);PresentScreen();return;}
     }
     SDL_Renderer*renderer_{};SDL_Window*window_{};SDL_Cursor*pointerCursor_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
     float mouseX_{-1.0F},mouseY_{-1.0F};int hovered_{-1};

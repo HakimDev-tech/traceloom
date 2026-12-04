@@ -227,7 +227,7 @@ CachedText* GetCachedText(std::string_view value,int scale,Color color) {
     (void)inserted;return &it->second;
 }
 void Text(SDL_Renderer* renderer,std::string_view value,float x,float y,int scale,Color color,float maxWidth=10000.0F) {
-    value=content::Translate(value,static_cast<content::Language>(gLanguage));
+    value=content::Localize(value,static_cast<content::Language>(gLanguage));
     if(value.empty())return;
     if(auto*cached=GetCachedText(value,scale,color)) {
         if(content::IsRightToLeft(static_cast<content::Language>(gLanguage))&&maxWidth<10000.0F)x+=std::max(0.0F,maxWidth-static_cast<float>(cached->width));
@@ -253,7 +253,7 @@ void Text(SDL_Renderer* renderer,std::string_view value,float x,float y,int scal
     }
 }
 float TextWidth(std::string_view value,int scale) {
-    value=content::Translate(value,static_cast<content::Language>(gLanguage));
+    value=content::Localize(value,static_cast<content::Language>(gLanguage));
     int width=0,height=0;return GetTextMetrics(value,scale,width,height)?static_cast<float>(width):0.0F;
 }
 float TextLineHeight(int scale) {
@@ -269,7 +269,7 @@ void RemoveLastUtf8Codepoint(std::string& value) {
     while(!value.empty()&&(static_cast<unsigned char>(value.back())&0xc0U)==0x80U)value.pop_back();
 }
 void WrappedText(SDL_Renderer* renderer,std::string_view value,float x,float y,int scale,Color color,float maxWidth,int maxLines=2) {
-    value=content::Translate(value,static_cast<content::Language>(gLanguage));
+    value=content::Localize(value,static_cast<content::Language>(gLanguage));
     std::string line;std::size_t cursor=0;int drawn=0;const float lineHeight=TextLineHeight(scale);
     while(cursor<value.size()) {
         while(cursor<value.size()&&value[cursor]==' ')++cursor;

@@ -308,7 +308,8 @@ void Button(SDL_Renderer* renderer,SDL_FRect rect,std::string_view label,bool se
     Fill(renderer,rect,disabled?Color{22,29,39}:selected?Color{32,63,73}:kPanel);
     Outline(renderer,rect,selected?kAccent:Color{49,68,87});
     if(selected&&!disabled) Fill(renderer,{rect.x+4,rect.y+4,4,rect.h-8},kAccent);
-    CenterText(renderer,label,rect.x+rect.w/2,rect.y+rect.h/2-7,2,disabled?kMuted:selected?kText:kMuted);
+    int labelWidth=0,labelHeight=0;(void)GetTextMetrics(label,2,labelWidth,labelHeight);
+    CenterText(renderer,label,rect.x+rect.w/2,rect.y+(rect.h-static_cast<float>(labelHeight))*0.5F,2,disabled?kMuted:selected?kText:kMuted);
 }
 void Background(SDL_Renderer* renderer,int width,int height) {
     Fill(renderer,{0,0,static_cast<float>(width),static_cast<float>(height)},kInk);
@@ -319,9 +320,23 @@ void Background(SDL_Renderer* renderer,int width,int height) {
     for(int x=40;x<width;x+=96) Fill(renderer,{static_cast<float>(x),80,1,static_cast<float>(height-120)},Color{30,40,54});
 }
 void Logo(SDL_Renderer* renderer,float x,float y,int scale) {
-    Fill(renderer,{x,y+8,12*static_cast<float>(scale),12*static_cast<float>(scale)},kAccent);
-    Fill(renderer,{x+4*static_cast<float>(scale),y,12*static_cast<float>(scale),12*static_cast<float>(scale)},kEcho);
-    Fill(renderer,{x+8*static_cast<float>(scale),y+4*static_cast<float>(scale),12*static_cast<float>(scale),12*static_cast<float>(scale)},kGold);
+    const float u=static_cast<float>(std::max(1,scale)*2);
+    const SDL_FRect frame{x,y,24.0F*u,24.0F*u};
+    Outline(renderer,frame,Color{39,67,83});
+    Outline(renderer,{x+2*u,y+2*u,20*u,20*u},kEcho);
+    Outline(renderer,{x+5*u,y+5*u,14*u,14*u},kMuted);
+    Fill(renderer,{x+10*u,y+2*u,4*u,8*u},kEcho);
+    Fill(renderer,{x+10*u,y+14*u,4*u,8*u},kAccent);
+    Fill(renderer,{x+2*u,y+10*u,8*u,4*u},Color{255,239,210});
+    Fill(renderer,{x+14*u,y+10*u,8*u,4*u},kGold);
+    Fill(renderer,{x+9*u,y+9*u,6*u,6*u},kInk);
+    Outline(renderer,{x+9*u,y+9*u,6*u,6*u},Color{255,239,210});
+    Fill(renderer,{x+11*u,y+11*u,2*u,2*u},kAccent);
+    // Four interrupted corner paths suggest a woven route around a stable core.
+    Fill(renderer,{x+4*u,y+4*u,4*u,2*u},kGold);
+    Fill(renderer,{x+16*u,y+4*u,4*u,2*u},kAccent);
+    Fill(renderer,{x+4*u,y+18*u,4*u,2*u},kAccent);
+    Fill(renderer,{x+16*u,y+18*u,4*u,2*u},kGold);
 }
 namespace profile = content::profile;
 using Profile = profile::Profile;

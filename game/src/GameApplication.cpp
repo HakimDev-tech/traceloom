@@ -1087,9 +1087,9 @@ private:
             WrappedText(renderer_,tutorialPages_[tutorialPage_].body,static_cast<float>(left+34),static_cast<float>(top+112),height<600?1:2,kText,static_cast<float>(panelW-68),4);
             CenterText(renderer_,"PAGE "+std::to_string(tutorialPage_+1)+" / "+std::to_string(tutorialPages_.size()),static_cast<float>(width)/2,static_cast<float>(top+panelH-94),1,kMuted);
             const int buttonW=std::min(150,(panelW-48)/3),buttonH=38,buttonY=top+panelH-58;
-            Button(renderer_,ButtonRect(left+16,buttonY,buttonW,buttonH),"MENU",false);
-            Button(renderer_,ButtonRect(width/2-buttonW/2,buttonY,buttonW,buttonH),"PREV",tutorialPage_>0);
-            Button(renderer_,ButtonRect(left+panelW-buttonW-16,buttonY,buttonW,buttonH),tutorialPage_+1<tutorialPages_.size()?"NEXT":"FINISH",true);
+            Button(renderer_,ButtonRect(left+16,buttonY,buttonW,buttonH),"MENU",selected_==2,false,hoverWeights_[2]);
+            Button(renderer_,ButtonRect(width/2-buttonW/2,buttonY,buttonW,buttonH),"PREV",selected_==0,tutorialPage_==0,hoverWeights_[0]);
+            Button(renderer_,ButtonRect(left+panelW-buttonW-16,buttonY,buttonW,buttonH),tutorialPage_+1<tutorialPages_.size()?"NEXT":"FINISH",selected_==1,false,hoverWeights_[1]);
             CenterText(renderer_,"LEFT / RIGHT OR ENTER TO NAVIGATE  |  ESC MENU",static_cast<float>(width)/2,static_cast<float>(top+panelH-18),1,kMuted);
             PresentScreen();return;
         }

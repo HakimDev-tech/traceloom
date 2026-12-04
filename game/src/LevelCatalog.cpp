@@ -220,24 +220,30 @@ std::span<const LevelDefinition> Campaign() noexcept {
                 std::move(walls), std::move(p)));
         }
         {
-            constexpr std::uint32_t width = 18;
-            const std::uint32_t echoGate[]{6};
-            const std::uint32_t liveGate[]{12};
-            auto walls = Divider(width, 5, echoGate);
-            auto secondWalls = Divider(width, 8, liveGate);
-            walls.insert(walls.end(), secondWalls.begin(), secondWalls.end());
+            constexpr std::uint32_t width = 20;
+            const std::uint32_t firstGate[]{5};
+            const std::uint32_t relayGate[]{11};
+            const std::uint32_t finalGate[]{16};
+            auto walls = Divider(width, 4, firstGate);
+            auto relayWalls = Divider(width, 8, relayGate);
+            auto finalWalls = Divider(width, 11, finalGate);
+            walls.insert(walls.end(), relayWalls.begin(), relayWalls.end());
+            walls.insert(walls.end(), finalWalls.begin(), finalWalls.end());
             std::vector<LevelPlacement> p;
             p.push_back({Actor({2, 2}, ActorKind::Player), {}});
-            const auto echoDoor = p.size();
-            p.push_back({Mechanism({6, 5}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({5, 2}, MechanismKind::Switch), echoDoor});
-            const auto liveDoor = p.size();
-            p.push_back({Mechanism({12, 8}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({11, 6}, MechanismKind::Switch), liveDoor});
-            p.push_back({Mechanism({15, 10}, MechanismKind::Trigger), {}});
-            result.push_back(MakeLevel(8, "SECOND VOICE", width, 12, {2, 2}, {15, 10},
-                "Record one Echo to activate the first switch, cross its gate, and activate the relay beyond it. Then follow the Echo's open route to the exit.",
-                "An Echo can operate more than one switch in a single recording. Include the relay beyond the first gate in its route.",
+            const auto firstDoor = p.size();
+            p.push_back({Mechanism({5, 4}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({4, 2}, MechanismKind::Switch), firstDoor});
+            const auto relayDoor = p.size();
+            p.push_back({Mechanism({11, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({11, 7}, MechanismKind::Switch), relayDoor});
+            const auto finalDoor = p.size();
+            p.push_back({Mechanism({16, 11}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({16, 10}, MechanismKind::Switch), finalDoor});
+            p.push_back({Mechanism({18, 12}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(8, "SECOND VOICE", width, 14, {2, 2}, {18, 12},
+                "Stage two Echoes in sequence: one opens the entry switch, the next crosses it to activate the relay. Operate the final switch yourself.",
+                "The relay is beyond the first gate. The first Echo must keep that switch active while the second reaches the relay.",
                 std::move(walls), std::move(p)));
         }
         {

@@ -1333,7 +1333,7 @@ private:
             Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?200:160)},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,88,1,kText,static_cast<float>(width-40),narrowHud?3:2);
-            const std::string statusLine=std::string(content::Translate("ECHOES",language))+" "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
+            const std::string statusLine=std::string(content::Translate("ECHOES",language))+" "+std::to_string(echoes_.Count())+"/"+std::to_string(kMaxTracks)+
                 "  |  "+std::string(content::Translate("PLAY",language))+" "+std::to_string(playingEchoes)+
                 "  |  "+std::string(content::Translate("HOLD",language))+" "+std::to_string(holdingEchoes);
             Text(renderer_,statusLine,20,narrowHud?162:140,1,kEcho,static_cast<float>(width-40));

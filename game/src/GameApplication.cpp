@@ -1364,10 +1364,6 @@ private:
         if(android)DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1,!profile_.Data().reducedMotion);Text(renderer_,"TRACELOOM",52,18,2,kText);
-        if(recording_&&width>=850) {
-            const std::string topRecordLabel="● "+std::string(content::Translate("REC",language))+" "+std::to_string(recordedActions_);
-            Text(renderer_,topRecordLabel,static_cast<float>(width-112),20,1,recordBlink?kDanger:kMuted,100.0F);
-        }
         DrawKeyboardHints(width,height);
     }
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {

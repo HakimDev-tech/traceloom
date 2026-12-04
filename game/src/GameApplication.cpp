@@ -351,7 +351,7 @@ void Background(SDL_Renderer* renderer,int width,int height) {
 }
 void Logo(SDL_Renderer* renderer,float x,float y,int scale) {
     const float u=static_cast<float>(std::max(1,scale));
-    const float left=x+2*u,top=y+2*u,right=x+26*u,bottom=y+26*u;
+    const float top=y+2*u,bottom=y+26*u;
     const float cx=x+14*u,cy=y+14*u;
     const auto stroke=[&](float x1,float y1,float x2,float y2,Color color,float thickness) {
         SetColor(renderer,color);

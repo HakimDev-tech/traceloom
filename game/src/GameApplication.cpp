@@ -380,7 +380,7 @@ private:
         if(!file)return;
         file.seekg(0,std::ios::end);
         const auto size=file.tellg();
-        if(size!=std::streampos{15}&&size!=std::streampos{16})return;
+        if(size!=std::streampos{15}&&size!=std::streampos{16}&&size!=std::streampos{23})return;
         file.seekg(0,std::ios::beg);
         std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
         if(!file.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return;

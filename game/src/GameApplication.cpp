@@ -32,6 +32,7 @@
 #include <vector>
 #include <unordered_map>
 #include <SDL3_ttf/SDL_ttf.h>
+#include <SDL3_mixer/SDL_mixer.h>
 
 namespace traceloom {
 namespace {
@@ -374,68 +375,71 @@ private:
 };
 class Audio final {
 public:
-    enum class Theme : std::uint8_t { Menu, Gameplay, Pause, Victory };
+    enum class Cue : std::uint8_t { Hover,Click,Move,Interact,Record,Echo,Success,Blocked,Failure,Count };
     void Initialize() {
-        if(!SDL_InitSubSystem(SDL_INIT_AUDIO))return;
-        SDL_AudioSpec desired{SDL_AUDIO_F32,1,48000};
-        stream_=SDL_OpenAudioDeviceStream(std::numeric_limits<SDL_AudioDeviceID>::max(),&desired,nullptr,nullptr);
-        if(stream_)SDL_ResumeAudioStreamDevice(stream_);
-    }
-    ~Audio(){if(stream_)SDL_DestroyAudioStream(stream_);}
-    void SetVolume(std::uint8_t v)noexcept{volume_=static_cast<float>(v)/100.0F;}
-    void SetTheme(Theme theme)noexcept{
-        if(theme==theme_)return;
-        theme_=theme;musicCursor_=0;musicPhase_=0.0F;
-        if(stream_)SDL_ClearAudioStream(stream_);
-    }
-    void Music(){
-        constexpr std::size_t samples=6000;
-        constexpr int sampleRate=48000;
-        constexpr float tau=6.283185307F;
-        const auto chunkBytes=static_cast<int>(samples*sizeof(float));
-        // SDL_GetAudioStreamQueued returns bytes. Keep at most roughly two chunks
-        // queued so refill cadence remains stable and the melody does not starve.
-        if(!stream_||volume_<=0.0F||SDL_GetAudioStreamQueued(stream_)>chunkBytes)return;
-        std::array<float,samples> data{};
-        constexpr std::array<float,8> menu{220.0F,329.63F,440.0F,392.0F,246.94F,370.0F,493.88F,440.0F};
-        constexpr std::array<float,8> gameplay{110.0F,164.81F,220.0F,196.0F,98.0F,146.83F,196.0F,174.61F};
-        constexpr std::array<float,8> pause{110.0F,130.81F,164.81F,130.81F,98.0F,116.54F,146.83F,116.54F};
-        constexpr std::array<float,8> victory{440.0F,554.37F,659.25F,880.0F,659.25F,554.37F,440.0F,659.25F};
-        const auto&notes=theme_==Theme::Gameplay?gameplay:theme_==Theme::Pause?pause:theme_==Theme::Victory?victory:menu;
-        const float hz=notes[(musicCursor_/(sampleRate/4U))%notes.size()];
-        for(std::size_t i=0;i<samples;++i){
-            const auto sample=musicCursor_+i;
-            const float t=static_cast<float>(sample)/static_cast<float>(sampleRate);
-            const float lead=std::sin(musicPhase_)+0.18F*std::sin(musicPhase_*2.0F);
-            musicPhase_+=tau*hz/static_cast<float>(sampleRate);
-            if(musicPhase_>=tau)musicPhase_-=tau;
-            // A quiet two-tone bed is mixed into the same chunk instead of
-            // competing with the melody for the SDL stream queue.
-            const float bed=std::sin(tau*82.41F*t)+0.35F*std::sin(tau*110.0F*t);
-            data[i]=(lead*0.022F+bed*0.006F)*volume_;
+        if(!SDL_InitSubSystem(SDL_INIT_AUDIO)||!MIX_Init()) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO,"SDL_mixer initialization unavailable: %s",SDL_GetError());
+            return;
         }
-        (void)SDL_PutAudioStreamData(stream_,data.data(),chunkBytes);
-        musicCursor_+=samples;
-    }
-    void Tone(float hz,float seconds,float strength=0.22F) {
-        if(!stream_||volume_<=0.0F)return;
-        const std::size_t samples=static_cast<std::size_t>(48000.0F*seconds);
-        std::vector<float> data(samples);
-        for(std::size_t i=0;i<samples;++i){
-            const float t=static_cast<float>(i)/48000.0F;
-            const float fade=std::min(1.0F,static_cast<float>(i)/480.0F)*std::min(1.0F,static_cast<float>(samples-i)/1200.0F);
-            data[i]=std::sin(6.283185307F*hz*t)*strength*volume_*fade;
+        mixer_=MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,nullptr);
+        if(!mixer_) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO,"Audio device unavailable: %s",SDL_GetError());
+            MIX_Quit();return;
         }
-        (void)SDL_PutAudioStreamData(stream_,data.data(),static_cast<int>(data.size()*sizeof(float)));
+        char* rawBase=SDL_GetBasePath();
+        if(!rawBase)return;
+        const std::filesystem::path base{rawBase};SDL_free(rawBase);
+        constexpr std::array<std::string_view,static_cast<std::size_t>(Cue::Count)> files{
+            "hover.wav","click.wav","move.wav","interact.wav","record.wav","echo.wav","success.wav","blocked.wav","failure.wav"
+        };
+        for(std::size_t i=0;i<files.size();++i) {
+            const auto path=(base/"assets/audio"/files[i]).string();
+            sounds_[i]=MIX_LoadAudio(mixer_,path.c_str(),true);
+            if(!sounds_[i]){SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO,"Could not load sound %s: %s",path.c_str(),SDL_GetError());continue;}
+            for(auto&track:tracks_[i]) {
+                track=MIX_CreateTrack(mixer_);
+                if(track){(void)MIX_SetTrackAudio(track,sounds_[i]);(void)MIX_TagTrack(track,"sfx");}
+            }
+        }
+        (void)MIX_SetMixerGain(mixer_,masterVolume_);
+        (void)MIX_SetTagGain(mixer_,"sfx",sfxVolume_);
+    }
+    ~Audio() {
+        for(auto&group:tracks_)for(auto*&track:group)if(track)MIX_DestroyTrack(track);
+        for(auto*&sound:sounds_)if(sound)MIX_DestroyAudio(sound);
+        if(mixer_)MIX_DestroyMixer(mixer_);
+        if(mixer_)MIX_Quit();
+    }
+    void SetVolume(std::uint8_t value) noexcept {
+        masterVolume_=static_cast<float>(value)/100.0F;
+        if(mixer_)(void)MIX_SetMixerGain(mixer_,masterVolume_);
+    }
+    void SetSfxVolume(std::uint8_t value) noexcept {
+        sfxVolume_=static_cast<float>(value)/100.0F;
+        if(mixer_)(void)MIX_SetTagGain(mixer_,"sfx",sfxVolume_);
+    }
+    void Play(Cue cue) noexcept {
+        if(!mixer_)return;
+        const auto index=static_cast<std::size_t>(cue);
+        if(index>=tracks_.size())return;
+        auto&group=tracks_[index];
+        for(std::size_t offset=0;offset<group.size();++offset) {
+            const auto slot=(nextVoice_[index]+offset)%group.size();
+            if(group[slot]&&!MIX_TrackPlaying(group[slot])) {
+                (void)MIX_PlayTrack(group[slot],0);
+                nextVoice_[index]=(slot+1)%group.size();
+                return;
+            }
+        }
     }
 private:
-    SDL_AudioStream* stream_{nullptr};
-    float volume_{0.55F};
-    Theme theme_{Theme::Menu};
-    std::uint64_t musicCursor_{0};
-    float musicPhase_{0.0F};
+    static constexpr std::size_t kVoicesPerCue=3;
+    MIX_Mixer*mixer_{};
+    std::array<MIX_Audio*,static_cast<std::size_t>(Cue::Count)>sounds_{};
+    std::array<std::array<MIX_Track*,kVoicesPerCue>,static_cast<std::size_t>(Cue::Count)>tracks_{};
+    std::array<std::size_t,static_cast<std::size_t>(Cue::Count)>nextVoice_{};
+    float masterVolume_{0.55F},sfxVolume_{0.8F};
 };
-
 enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Tutorial, Options, Credits, Win, Confirm };
 enum class ConfirmAction : std::uint8_t { None, RestartLevel, LoadSave, MainMenu };
 struct Track final { tle::recording::RecordingData tape{}; Cell spawn{}; };
@@ -448,7 +452,7 @@ public:
     int Run() {
         if(!profile_.Initialize())std::cerr<<"Could not create user profile directory; progress will remain session-only.\n";
         gHighContrast=profile_.Data().highContrast;
-        audio_.Initialize();audio_.SetVolume(profile_.Data().volume);
+        audio_.Initialize();audio_.SetVolume(profile_.Data().volume);audio_.SetSfxVolume(80);
         if(profile_.Data().fullscreen)(void)SDL_SetWindowFullscreen(window_,true);
         LoadLevel(profile_.Data().lastLevel,false);
         screen_=Screen::Main;
@@ -460,7 +464,9 @@ public:
                 if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)HandleKey(event.key.key);
                 if(event.type==SDL_EVENT_MOUSE_MOTION){
                     mouseX_=event.motion.x;mouseY_=event.motion.y;
-                    hovered_=Hit(mouseX_,mouseY_);
+                    const int nextHover=Hit(mouseX_,mouseY_);
+                    if(nextHover>=0&&nextHover!=hovered_)audio_.Play(Audio::Cue::Hover);
+                    hovered_=nextHover;
                 }
                 // Android SDL may synthesize mouse events from finger input; route mobile taps only once through finger events.
                 if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&std::string_view(SDL_GetPlatform())!="Android")HandleClick(event.button.x,event.button.y);
@@ -472,8 +478,6 @@ public:
             if(screen_==Screen::Playing){accumulator+=elapsed;while(accumulator>=kTickMilliseconds){accumulator-=kTickMilliseconds;Step();if(screen_!=Screen::Playing)break;}}
             else accumulator=0;
             Render();
-            audio_.SetTheme(screen_==Screen::Playing?Audio::Theme::Gameplay:screen_==Screen::Pause||screen_==Screen::Confirm?Audio::Theme::Pause:screen_==Screen::Win?Audio::Theme::Victory:Audio::Theme::Menu);
-            audio_.Music();
             SDL_Delay(8);
         }
         return 0;
@@ -518,7 +522,7 @@ private:
         trackStart_=player->position;
         const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
         if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;return;}
-        recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Tone(880.0F,0.08F);
+        recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Play(Audio::Cue::Record);
     }
     void FinishTrack() {
         const auto error=recorder_.Finalize(world_.Tick());
@@ -529,7 +533,7 @@ private:
         }
         tracks_.push_back({*tape,trackStart_});
         recording_=false;Haptic(24);RebuildWithTracks();
-        message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Tone(660.0F,0.14F);
+        message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
     }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
         if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
@@ -539,7 +543,7 @@ private:
         if(!pending_.empty()){message_="ONE ACTION PER TICK";messageTicks_=12;return;}
         pending_.push_back({kind,direction});
         Haptic(kind==CommandKind::Interact?18:10);
-        audio_.Tone(kind==CommandKind::Interact?540.0F:260.0F,kind==CommandKind::Interact?0.06F:0.025F,0.12F);
+        audio_.Play(kind==CommandKind::Interact?Audio::Cue::Interact:Audio::Cue::Move);
     }
     void Step() {
         order_=1;
@@ -561,7 +565,7 @@ private:
             if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }
         pending_.clear();
-        if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;Haptic(32);audio_.Tone(165.0F,0.075F,0.10F);}
+        if(simulationResult.rejectedCommands>0){message_="ACTION BLOCKED";messageTicks_=24;Haptic(32);audio_.Play(Audio::Cue::Blocked);}
         if(recordStopRequested_){recordStopRequested_=false;FinishTrack();return;}
         if(messageTicks_>0)--messageTicks_;
         const auto*player=world_.Get(player_);
@@ -569,8 +573,7 @@ private:
     }
     void CompleteLevel() {
         SDL_Log("TRACELOOM_LEVEL_COMPLETE:%u",static_cast<unsigned>(currentLevel_+1));
-        audio_.SetTheme(Audio::Theme::Victory);
-        screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
+        screen_=Screen::Win;recording_=false;pending_.clear();audio_.Play(Audio::Cue::Success);
         profile_.Mutable().completedMask=static_cast<std::uint16_t>(profile_.Data().completedMask|(1U<<currentLevel_));
         if(currentLevel_+1<content::Campaign().size())
             profile_.Mutable().unlocked=std::max(profile_.Data().unlocked,static_cast<std::uint8_t>(currentLevel_+2));
@@ -582,7 +585,7 @@ private:
         if(recording_){message_="FINISH RECORDING BEFORE SAVE";messageTicks_=36;return;}
         if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
         SaveData save{world_.Snapshot(),echoes_.Snapshot()};
-        if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Tone(720.0F,0.09F);}
+        if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Play(Audio::Cue::Click);}
         else message_="SAVE FAILED";
         messageTicks_=36;
     }
@@ -624,7 +627,7 @@ private:
         if(screen_==Screen::Confirm){MenuKey(key,2);return;}
         if(screen_==Screen::Win){MenuKey(key,3);return;}
         if(screen_!=Screen::Playing)return;
-        if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Tone(420.0F,0.07F);return;}
+        if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Play(Audio::Cue::Click);return;}
         if(key==SDLK_R){if(recording_)recordStopRequested_=true;else StartTrack();return;}
         if(key==SDLK_F11){ToggleFullscreen();return;}
         if(key==SDLK_X){AskConfirmation(ConfirmAction::RestartLevel);return;}
@@ -699,7 +702,7 @@ private:
     void HandleClick(float x,float y) {
         mouseX_=x;mouseY_=y;
         const int action=Hit(x,y);
-        if(action>=0){Haptic(8);Activate(action);}
+        if(action>=0){Haptic(8);audio_.Play(Audio::Cue::Click);Activate(action);}
         hovered_=Hit(mouseX_,mouseY_);
     }
     void HandleTouch(float nx,float ny) {

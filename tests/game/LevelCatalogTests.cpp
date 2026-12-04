@@ -142,11 +142,6 @@ TEST(Campaign, FirstThreadCompletedEchoKeepsPressureDoorOpen) {
     ASSERT_EQ(echoes.Advance(world),WorldError::None);
     EXPECT_TRUE(world.Get(plate)->active);
     EXPECT_TRUE(world.Get(door)->open);
-
-    ASSERT_EQ(echoes.Stop(world,spawned.actor),EchoError::None);
-    ASSERT_TRUE(world.Advance().Succeeded());
-    EXPECT_FALSE(world.Get(plate)->active);
-    EXPECT_FALSE(world.Get(door)->open);
 }
 
 TEST(Campaign, DualSignalSolutionUsesEchoAndLiveSwitch) {

@@ -540,7 +540,7 @@ private:
         screen_=Screen::Playing;recording_=false;recorder_=GameplayRecorder{};
     }
     void StartTrack() {
-        if(tracks_.size()>=kMaxTracks){message_="TRACK LIMIT REACHED";messageTicks_=24;return;}
+        if(tracks_.size()>=kMaxTracks){message_="TRACK LIMIT REACHED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
         const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
         if(!result.Succeeded())return;
         world_=result.world;echoes_=EchoSystem{};pending_.clear();
@@ -548,7 +548,7 @@ private:
         const auto*player=world_.Get(player_);if(!player)return;
         trackStart_=player->position;
         const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
-        if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;return;}
+        if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
         recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Play(Audio::Cue::Record);
     }
     void FinishTrack() {
@@ -556,7 +556,7 @@ private:
         const auto*tape=recorder_.GetRecording();
         if(error!=tle::recording::RecordingError::None||!tape||tape->commands.empty()){
             recording_=false;recorder_=GameplayRecorder{};RebuildWithTracks();
-            message_="EMPTY OR INVALID TRACK";messageTicks_=36;return;
+            message_="EMPTY OR INVALID TRACK";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
         }
         tracks_.push_back({*tape,trackStart_});
         recording_=false;Haptic(24);RebuildWithTracks();
@@ -567,7 +567,7 @@ private:
         // The fixed-step adapter consumes one player command per tick. Without
         // this guard, rapid key/touch events can be batched into the same tick,
         // allowing several grid moves to execute at once.
-        if(!pending_.empty()){message_="ONE ACTION PER TICK";messageTicks_=12;return;}
+        if(!pending_.empty()){message_="ONE ACTION PER TICK";messageTicks_=12;audio_.Play(Audio::Cue::Failure);return;}
         pending_.push_back({kind,direction});
         Haptic(kind==CommandKind::Interact?18:10);
         audio_.Play(kind==CommandKind::Interact?Audio::Cue::Interact:Audio::Cue::Move);
@@ -623,13 +623,13 @@ private:
         if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
         SaveData save{world_.Snapshot(),echoes_.Snapshot()};
         if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Play(Audio::Cue::Click);}
-        else message_="SAVE FAILED";
+        else {message_="SAVE FAILED";audio_.Play(Audio::Cue::Failure);}
         messageTicks_=36;
     }
     void LoadGame() {
         if(!profile_.Ready()){message_="LOAD UNAVAILABLE";messageTicks_=36;return;}
         SaveData save{};
-        if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
+        if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
         player_={};tracks_.clear();motions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});

@@ -539,14 +539,17 @@ public:
     ~Game() { if(pointerCursor_){(void)SDL_SetCursor(nullptr);SDL_DestroyCursor(pointerCursor_);} }
     int Run() {
         pointerCursor_=SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
-        (void)SDL_GetMouseState(&mouseX_,&mouseY_);
-        UpdatePointerCursor();
         if(!profile_.Initialize())std::cerr<<"Could not create user profile directory; progress will remain session-only.\n";
         gHighContrast=profile_.Data().highContrast;gLanguage=profile_.Data().language;
         audio_.Initialize();audio_.SetVolume(profile_.Data().volume);audio_.SetSfxVolume(profile_.Data().sfxVolume);
         (void)ApplyDisplaySettings();
         LoadLevel(profile_.Data().lastLevel,false);
         screen_=Screen::Main;
+        // Read pointer coordinates only after display mode changes: SDL reports
+        // window-relative coordinates, which may have changed with the mode.
+        (void)SDL_GetMouseState(&mouseX_,&mouseY_);
+        hovered_=Hit(mouseX_,mouseY_);
+        UpdatePointerCursor();
         Uint64 previous=SDL_GetTicks();std::uint32_t accumulator=0;
         while(running_){
             SDL_Event event{};
@@ -609,10 +612,11 @@ private:
     }
     void StartTrack() {
         if(tracks_.size()>=kMaxTracks){message_="TRACK LIMIT REACHED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
-        const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
-        if(!result.Succeeded())return;
-        world_=result.world;echoes_=EchoSystem{};pending_.clear();
-        for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
+        // Rebuild the baseline and replay every existing tape before recording
+        // another one. Existing Echoes must remain visible and active while the
+        // player records the next route.
+        RebuildWithTracks();
+        if(screen_!=Screen::Playing||!player_.IsValid())return;
         const auto*player=world_.Get(player_);if(!player)return;
         trackStart_=player->position;
         const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
@@ -654,15 +658,20 @@ private:
             if(recording_){const auto rec=recorder_.Record(command,world_.Tick());if(rec!=tle::recording::RecordingError::None){message_="RECORDING ERROR";messageTicks_=24;}}
         }
         AdvanceResult simulationResult{};
-        if(recording_){
-            simulationResult=world_.Advance();
-            if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
-        }else if(echoes_.Count()!=0){
+        // Echo playback and the live player's queued command share the same
+        // deterministic world tick, including while a new tape is recording.
+        if(echoes_.Count()!=0){
             const auto step=echoes_.Advance(world_,&simulationResult);
-            if(step!=WorldError::None){message_="ECHO ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
+            if(step!=WorldError::None){
+                recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
+                message_="ECHO ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
+            }
         }else{
             simulationResult=world_.Advance();
-            if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
+            if(!simulationResult.Succeeded()){
+                recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
+                message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
+            }
         }
         const bool hadPlayerAction=!pending_.empty();
         const Pending playerAction=hadPlayerAction?pending_.front():Pending{};

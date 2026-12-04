@@ -1326,23 +1326,22 @@ private:
             Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
-            const std::string statusLine=std::string(content::Translate("ECHO",language))+" "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
+            const std::string statusLine=std::string(content::Translate("ECHOES",language))+" "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
                 "  |  "+std::string(content::Translate("PLAY",language))+" "+std::to_string(playingEchoes)+
-                "  "+std::string(content::Translate("HOLD",language))+" "+std::to_string(holdingEchoes)+
-                "  |  "+std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates+activeEchoPlates)+"/"+std::to_string(totalPlates+totalEchoPlates)+
-                "  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors);
+                "  |  "+std::string(content::Translate("HOLD",language))+" "+std::to_string(holdingEchoes);
             Text(renderer_,statusLine,20,106,1,kEcho,static_cast<float>(width-40));
             const std::string hintLine=messageTicks_>0?message_:level.hint;
             WrappedText(renderer_,hintLine,20,126,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
             const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/350U)%2U==0U;
             const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
-            const auto recordWord=content::Translate("RECORD",language);
             const auto recWord=content::Translate("REC",language);
-            const std::string recordLabel=recording_?std::string(recWord)+"  "+std::to_string(recordedActions_):"R  "+std::string(recordWord);
-            const float recordWidth=recording_?96.0F:88.0F;
-            const float recordX=static_cast<float>(rtl?20:std::max(20,width-static_cast<int>(recordWidth)-20));
-            if(recording_)Fill(renderer_,{recordX-10.0F,66.0F,recordWidth+14.0F,22.0F},Color{67,31,39,210});
-            Text(renderer_,recordLabel,recordX,68,1,recording_&&recordBlink?kDanger:kMuted,recordWidth);
+            if(recording_) {
+                const std::string recordLabel=std::string(recWord)+"  "+std::to_string(recordedActions_);
+                const float recordWidth=96.0F;
+                const float recordX=static_cast<float>(rtl?20:std::max(20,width-static_cast<int>(recordWidth)-20));
+                Fill(renderer_,{recordX-10.0F,66.0F,recordWidth+14.0F,22.0F},Color{67,31,39,210});
+                Text(renderer_,recordLabel,recordX,68,1,recordBlink?kDanger:kMuted,recordWidth);
+            }
         }else{
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent,static_cast<float>(panelW-42));
             Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText,static_cast<float>(panelW-42));
@@ -1365,12 +1364,9 @@ private:
         if(android)DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1,!profile_.Data().reducedMotion);Text(renderer_,"TRACELOOM",52,18,2,kText);
-        if(width>=850){
-            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-230),20,1,kMuted);
-            const std::string topRecordLabel=recording_?"● "+std::string(content::Translate("REC",language))+" "+std::to_string(recordedActions_):"R  "+std::string(content::Translate("RECORD",language));
-            Text(renderer_,topRecordLabel,static_cast<float>(width-112),20,1,recording_?kDanger:kAccent,100.0F);
-        }else{
-            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-150),20,1,kMuted);
+        if(recording_&&width>=850) {
+            const std::string topRecordLabel="● "+std::string(content::Translate("REC",language))+" "+std::to_string(recordedActions_);
+            Text(renderer_,topRecordLabel,static_cast<float>(width-112),20,1,recordBlink?kDanger:kMuted,100.0F);
         }
         DrawKeyboardHints(width,height);
     }

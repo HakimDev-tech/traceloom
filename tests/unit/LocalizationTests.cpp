@@ -17,6 +17,7 @@ TEST(Localization, CoreNavigationIsTranslatedForEverySupportedLanguage) {
 }
 
 TEST(Localization, ArabicUsesRightToLeftLayout) {
+    EXPECT_EQ(Translate("FIRST THREAD",Language::Arabic),"الخيط الأول");
     EXPECT_TRUE(IsRightToLeft(Language::Arabic));
     EXPECT_FALSE(IsRightToLeft(Language::French));
     EXPECT_FALSE(IsRightToLeft(Language::English));

@@ -125,7 +125,7 @@ if(BUILD_TESTING AND TLE_BUILD_TESTS)
         GIT_SHALLOW FALSE
     )
 
-    set(gtest_force_shared_crt ON CACHE BOOL "Use the shared MSVC runtime for GoogleTest" FORCE)
+    set(gtest_force_shared_crt OFF CACHE BOOL "Use the project static MSVC runtime for GoogleTest" FORCE)
     set(INSTALL_GTEST OFF CACHE BOOL "Do not install GoogleTest" FORCE)
     set(BUILD_GMOCK OFF CACHE BOOL "Build only GoogleTest" FORCE)
 

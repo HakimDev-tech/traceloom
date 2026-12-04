@@ -1151,7 +1151,7 @@ private:
     std::array<float,32> hoverWeights_{};Uint64 lastHoverUpdate_{0};
     struct TutorialPage final { std::string_view title; std::string_view body; };
     static constexpr std::array<TutorialPage,5> tutorialPages_{{
-        {"REACH THE EXIT","Find the glowing exit tile. Walls block your movement, doors block closed routes, and each level has a puzzle objective."},
+        {"REACH THE EXIT","Find the glowing exit tile. Walls block movement. Doors marked X are closed; doors marked O are open. Each level has a puzzle objective."},
         {"RECORD A PATH","Press R to start recording. Move or interact, then press R again to finish. The Echo replays that sequence from its starting tile."},
         {"ECHOES REMAIN","A finished Echo stays where its recording ends. Use it to hold a pressure plate or Echo-only plate while you take another route."},
         {"SWITCHES & DOORS","Stand next to a switch and press E, SPACE, or F. Echoes can interact too. Active mechanisms open their linked doors."},

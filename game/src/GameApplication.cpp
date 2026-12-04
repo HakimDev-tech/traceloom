@@ -1336,9 +1336,9 @@ private:
             const std::string statusLine=std::string(content::Translate("ECHOES",language))+" "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
                 "  |  "+std::string(content::Translate("PLAY",language))+" "+std::to_string(playingEchoes)+
                 "  |  "+std::string(content::Translate("HOLD",language))+" "+std::to_string(holdingEchoes);
-            Text(renderer_,statusLine,20,narrowHud?162:138,1,kEcho,static_cast<float>(width-40));
+            Text(renderer_,statusLine,20,narrowHud?162:140,1,kEcho,static_cast<float>(width-40));
             const std::string hintLine=messageTicks_>0?message_:level.hint;
-            WrappedText(renderer_,hintLine,20,narrowHud?186:160,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),narrowHud?3:2);
+            WrappedText(renderer_,hintLine,20,narrowHud?188:166,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),narrowHud?3:2);
             const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
             const auto recWord=content::Translate("REC",language);
             if(recording_) {

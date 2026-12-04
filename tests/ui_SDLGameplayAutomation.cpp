@@ -12,6 +12,8 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <string_view>
+#include <utility>
 #if !defined(_WIN32)
 #include <unistd.h>
 #endif

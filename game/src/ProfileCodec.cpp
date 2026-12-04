@@ -39,7 +39,6 @@ bool Valid(const Profile& p,std::uint8_t maxUnlocked,std::uint8_t maxLast) noexc
         (p.resolutionWidth>=640&&p.resolutionHeight>=480&&p.resolutionWidth<=7680&&p.resolutionHeight<=4320);
     return p.unlocked>=1&&p.unlocked<=maxUnlocked&&p.lastLevel<=maxLast&&
         p.volume<=100&&p.sfxVolume<=100&&p.language<=5&&p.displayMode<=2&&
-        p.highContrast==p.highContrast&&p.reducedMotion==p.reducedMotion&&
         resolutionValid&&p.lastLevel<p.unlocked;
 }
 } // namespace

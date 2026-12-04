@@ -154,20 +154,20 @@ std::string Localize(std::string_view source,Language language) {
     for(const auto&[prefix,key]:prefixes)if(source.starts_with(prefix)){
         const auto translated=Translate(key,language);
         if(translated==key)continue;
-        auto suffix=source.substr(prefix.size());
-        if(prefix=="NEXT: ")suffix=Translate(suffix,language);
+        std::string suffix{source.substr(prefix.size())};
+        if(prefix=="NEXT: ")suffix=std::string(Translate(suffix,language));
         if(prefix=="LEVEL "){
             const auto separator=suffix.find(' ');
-            if(separator!=std::string_view::npos)
-                suffix=std::string(suffix.substr(0,separator+1))+std::string(Translate(suffix.substr(separator+1),language));
+            if(separator!=std::string::npos)
+                suffix=suffix.substr(0,separator+1)+std::string(Translate(std::string_view{suffix}.substr(separator+1),language));
         }
         if(prefix=="ACTIONS "){
             constexpr std::string_view marker=" | ATTEMPT ";
             const auto split=suffix.find(marker);
-            if(split!=std::string_view::npos)
-                suffix=std::string(suffix.substr(0,split))+ " | "+std::string(Translate("ATTEMPT",language))+" "+std::string(suffix.substr(split+marker.size()));
+            if(split!=std::string::npos)
+                suffix=suffix.substr(0,split)+" | "+std::string(Translate("ATTEMPT",language))+" "+suffix.substr(split+marker.size());
         }
-        return std::string(translated)+" "+std::string(suffix);
+        return std::string(translated)+" "+suffix;
     }
     return std::string(source);
 }

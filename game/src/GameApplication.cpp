@@ -145,7 +145,7 @@ SDL_Renderer* gTextRenderer{};
 std::unordered_map<std::string,CachedText> gTextCache{};
 std::uint64_t gTextCacheClock{};
 bool gTtfInitialized{};
-constexpr std::array<float,6> kFontSizes{14.0F,18.0F,24.0F,30.0F,38.0F,46.0F};
+constexpr std::array<float,6> kFontSizes{16.0F,20.0F,26.0F,32.0F,40.0F,48.0F};
 
 bool ContainsArabic(std::string_view value) noexcept {
     for(const unsigned char ch:value) if(ch>=0xd8U&&ch<=0xdbU)return true;
@@ -960,26 +960,25 @@ private:
         }
         const std::string mechanismStatus="PLT "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  EPL "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  DR "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  SW "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(compactGame){
-            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),58.0F},Color{21,31,47,245});
-            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),58.0F},Color{49,68,87});
-            Text(renderer_,"L"+std::to_string(currentLevel_+1)+" "+level.data.name,20,68,1,kAccent,static_cast<float>(std::max(1,width-112)));
-            WrappedText(renderer_,level.objective,20,82,1,kText,static_cast<float>(width-40),1);
-            const std::string hintLine="TR "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  "+(messageTicks_>0?message_:level.hint);
-            WrappedText(renderer_,hintLine,20,94,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
-            Text(renderer_,mechanismStatus,20,108,1,kGold,static_cast<float>(width-40));
+            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),64.0F},Color{21,31,47,245});
+            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),64.0F},Color{49,68,87});
+            Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-112)));
+            WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
+            const std::string hintLine="ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+(messageTicks_>0?message_:level.hint);
+            WrappedText(renderer_,hintLine,20,106,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
             const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;
-            Text(renderer_,recording_?(recordBlink?"REC":"REC "):"IDLE",static_cast<float>(width-56),68,1,recording_&&recordBlink?kDanger:kMuted);
+            Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(width-100),66,1,recording_&&recordBlink?kDanger:kMuted);
         }else{
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent);
             Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText);
             Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+18),174,2,kGold);
-            WrappedText(renderer_,level.objective,static_cast<float>(panelX+18),196,1,kText,static_cast<float>(panelW-42),2);
-            WrappedText(renderer_,level.hint,static_cast<float>(panelX+18),224,1,kMuted,static_cast<float>(panelW-42),2);
-            Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),260,2,kEcho);
-            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+18),290,2,recording_&&recordBlink?kDanger:kMuted);
-            Text(renderer_,mechanismStatus,static_cast<float>(panelX+18),310,1,kGold,static_cast<float>(panelW-40));
-            Text(renderer_,"ECHOES",static_cast<float>(panelX+18),346,2,kEcho);
-            int row=372;
+            WrappedText(renderer_,level.objective,static_cast<float>(panelX+18),200,1,kText,static_cast<float>(panelW-42),3);
+            WrappedText(renderer_,level.hint,static_cast<float>(panelX+18),274,1,kMuted,static_cast<float>(panelW-42),3);
+            Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),348,2,kEcho);
+            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+18),378,2,recording_&&recordBlink?kDanger:kMuted);
+            Text(renderer_,mechanismStatus,static_cast<float>(panelX+18),408,1,kGold,static_cast<float>(panelW-40));
+            Text(renderer_,"ECHOES",static_cast<float>(panelX+18),438,2,kEcho);
+            int row=464;
             for(const auto&track:echoes_.Snapshot()){
                 const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
                 Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);

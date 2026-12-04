@@ -721,13 +721,13 @@ private:
             const auto step=echoes_.Advance(world_,&simulationResult);
             if(step!=WorldError::None){
                 recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                message_="ECHO ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
+                world_.ClearQueuedCommands();message_="ECHO ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
             }
         }else{
             simulationResult=world_.Advance();
             if(!simulationResult.Succeeded()){
                 recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
+                world_.ClearQueuedCommands();message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
             }
         }
         pending_.clear();

@@ -1061,8 +1061,8 @@ private:
             else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}
             return;
         }
-        if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
-        else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%count;
+        if(key==SDLK_UP||key==SDLK_W||key==SDLK_LEFT||key==SDLK_A)selected_=(selected_+count-1)%count;
+        else if(key==SDLK_DOWN||key==SDLK_S||key==SDLK_RIGHT||key==SDLK_D)selected_=(selected_+1)%count;
         else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}
         else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){if(screen_==Screen::Pause)screen_=Screen::Playing;else screen_=Screen::Main;}
     }
@@ -1444,7 +1444,7 @@ private:
     }
     void DrawTouchControls(int width,int height) {
         const auto buttons=TouchControlRects(width,height);
-        const char*labels[]={"LEFT","RIGHT","UP","DOWN","INTERACT","RECORD","PAUSE"};
+        const char*labels[]={"A / LEFT","D / RIGHT","W / UP","S / DOWN","E","R","ESC"};
         for(std::size_t i=0;i<buttons.size();++i){Fill(renderer_,buttons[i],Color{11,22,34,230});Outline(renderer_,buttons[i],i==4?kGold:i==5?kDanger:kEcho);CenterText(renderer_,labels[i],buttons[i].x+buttons[i].w/2,buttons[i].y+buttons[i].h/2-5,1,kText);}
     }
     float ScreenEnterOffset() const noexcept {

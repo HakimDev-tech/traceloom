@@ -1,4 +1,4 @@
-add_library(traceloom_content STATIC src/LevelCatalog.cpp src/ProfileCodec.cpp)
+add_library(traceloom_content STATIC src/LevelCatalog.cpp src/ProfileCodec.cpp src/Localization.cpp)
 target_include_directories(traceloom_content PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(traceloom_content PUBLIC tle_gameplay)
 target_compile_features(traceloom_content PUBLIC cxx_std_20)

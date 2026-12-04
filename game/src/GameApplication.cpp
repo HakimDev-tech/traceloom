@@ -138,10 +138,11 @@ void Haptic(int durationMs) noexcept {
 void SetColor(SDL_Renderer* renderer, Color color) { if(gHighContrast){const unsigned sum=static_cast<unsigned>(color.r)+color.g+color.b;if(sum<180U)color={0,0,0,color.a};else if(sum<390U)color={45,62,78,color.a};else color={255,255,255,color.a};}(void)SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,color.a); }
 Color MixColor(Color from,Color to,float amount) noexcept {
     const float t=std::clamp(amount,0.0F,1.0F);
-    return {static_cast<std::uint8_t>(static_cast<float>(from.r)+(static_cast<float>(to.r)-from.r)*t),
-            static_cast<std::uint8_t>(static_cast<float>(from.g)+(static_cast<float>(to.g)-from.g)*t),
-            static_cast<std::uint8_t>(static_cast<float>(from.b)+(static_cast<float>(to.b)-from.b)*t),
-            static_cast<std::uint8_t>(static_cast<float>(from.a)+(static_cast<float>(to.a)-from.a)*t)};
+    const auto mix=[t](std::uint8_t a,std::uint8_t b){
+        const float start=static_cast<float>(a),finish=static_cast<float>(b);
+        return static_cast<std::uint8_t>(start+(finish-start)*t);
+    };
+    return {mix(from.r,to.r),mix(from.g,to.g),mix(from.b,to.b),mix(from.a,to.a)};
 }
 void Fill(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderFillRect(renderer,&rect); }
 void Outline(SDL_Renderer* renderer, SDL_FRect rect, Color color) { SetColor(renderer,color); (void)SDL_RenderRect(renderer,&rect); }

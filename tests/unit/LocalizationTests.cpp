@@ -25,7 +25,7 @@ TEST(Localization, ArabicUsesRightToLeftLayout) {
 TEST(Localization, DynamicHudCountersKeepTheirValuesAndTranslateLabels) {
     EXPECT_EQ(Localize("ACTIONS 12",Language::Arabic),"الحركات 12");
     EXPECT_EQ(Localize("ATTEMPT 3",Language::French),"TENTATIVE 3");
-    EXPECT_EQ(Localize("TICK 42",Language::German),"TICK 42");
+    EXPECT_EQ(Localize("TAKT 42",Language::German),"TICK 42");
 }
 
 TEST(Localization, CampaignNamesAreTranslatedInsideDynamicLabels) {

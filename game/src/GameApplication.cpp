@@ -1167,8 +1167,8 @@ private:
                 const auto layout=GetOptionSelectorLayout(width,height);
                 for(int row=0;row<layout.visible;++row) {
                     const int index=layout.first+row;
-                    const int y=layout.y+34+row*layout.rowHeight;
-                    if(inside(layout.x+8,y,layout.x+layout.width-8,y+layout.rowHeight-2))return 100+index;
+                    const int selectorRowY=layout.y+34+row*layout.rowHeight;
+                    if(inside(layout.x+8,selectorRowY,layout.x+layout.width-8,selectorRowY+layout.rowHeight-2))return 100+index;
                 }
             }
             const int top=OptionsTop(height)+static_cast<int>(ScreenEnterOffset()),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32),left=width/2-buttonW/2;

@@ -599,24 +599,42 @@ private:
         }
         screen_=Screen::Playing;
     }
-    void RebuildWithTracks() {
+    bool RebuildWithTracks() {
+        // Build off to the side. A failed Echo spawn must never leave a partially
+        // rebuilt world or silently discard the player's existing recordings.
         const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
-        if(!result.Succeeded()){screen_=Screen::Main;return;}
-        world_=result.world;echoes_=EchoSystem{};pending_.clear();motions_.clear();doorMotions_.clear();
-        for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
-        for(const auto&track:tracks_){
-            const auto spawned=echoes_.Spawn(world_,track.tape,track.spawn);
-            if(!spawned.Succeeded()){std::cerr<<"Echo creation failed.\n";tracks_.clear();echoes_=EchoSystem{};break;}
+        if(!result.Succeeded()){screen_=Screen::Main;return false;}
+        World rebuiltWorld=result.world;
+        EchoSystem rebuiltEchoes;
+        EntityId rebuiltPlayer{};
+        for(const auto id:rebuiltWorld.Entities()){
+            const auto*entity=rebuiltWorld.Get(id);
+            if(entity&&entity->actor==ActorKind::Player){rebuiltPlayer=id;break;}
         }
-        screen_=Screen::Playing;recording_=false;recorder_=GameplayRecorder{};
+        if(!rebuiltPlayer.IsValid()){screen_=Screen::Main;return false;}
+        for(const auto&track:tracks_){
+            const auto spawned=rebuiltEchoes.Spawn(rebuiltWorld,track.tape,track.spawn);
+            if(!spawned.Succeeded()){
+                std::cerr<<"Echo creation failed while rebuilding the rehearsal.\\n";
+                return false;
+            }
+        }
+        world_=std::move(rebuiltWorld);
+        echoes_=std::move(rebuiltEchoes);
+        player_=rebuiltPlayer;
+        pending_.clear();motions_.clear();doorMotions_.clear();
+        screen_=Screen::Playing;recording_=false;recordStopRequested_=false;
+        recorder_=GameplayRecorder{};
+        return true;
     }
     void StartTrack() {
         if(tracks_.size()>=kMaxTracks){message_="TRACK LIMIT REACHED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
         // Rebuild the baseline and replay every existing tape before recording
         // another one. Existing Echoes must remain visible and active while the
         // player records the next route.
-        RebuildWithTracks();
-        if(screen_!=Screen::Playing||!player_.IsValid())return;
+        if(!RebuildWithTracks()||screen_!=Screen::Playing||!player_.IsValid()){
+            message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
+        }
         const auto*player=world_.Get(player_);if(!player)return;
         trackStart_=player->position;
         const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
@@ -627,12 +645,17 @@ private:
         const auto error=recorder_.Finalize(world_.Tick());
         const auto*tape=recorder_.GetRecording();
         if(error!=tle::recording::RecordingError::None||!tape||tape->commands.empty()){
-            recording_=false;recorder_=GameplayRecorder{};RebuildWithTracks();
+            recording_=false;recorder_=GameplayRecorder{};
+            if(!RebuildWithTracks()){screen_=Screen::Pause;message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;}
             message_="EMPTY OR INVALID TRACK";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
         }
         tracks_.push_back({*tape,trackStart_});
-        recording_=false;Haptic(24);RebuildWithTracks();
-        message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
+        recording_=false;recorder_=GameplayRecorder{};
+        if(!RebuildWithTracks()){
+            tracks_.pop_back();screen_=Screen::Pause;
+            message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
+        }
+        Haptic(24);message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
     }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
         if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;

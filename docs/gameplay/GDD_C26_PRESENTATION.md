@@ -55,6 +55,7 @@ Visual direction: dark ink/navy surfaces, warm ivory typography, restrained cyan
 - Level 1's first door is controlled by a pressure plate. It should remain open while any eligible actor occupies that plate.
 - A completed Echo must remain on its final cell and continue holding a pressure plate; it must not disappear or reset when its recording completes.
 - The door must close only when no linked pressure plate is active. If the user moves the live player away before an Echo is actually established on the plate, closure is expected.
+- Door glyphs are explicit state indicators: `X` means closed and `O` means open. The tutorial must explain both markers; the glyph must always reflect `Door::open`.
 - Add regression tests for: live player holds plate; completed Echo holds plate; Echo is moved off/reset; two linked sources OR-combine; closed door blocks and open door permits passage.
 - Verify whether the reported “first X becomes O” issue is a genuine state bug or an expected consequence of leaving the plate. Do not change the mechanism rules until the reproduction is confirmed.
 

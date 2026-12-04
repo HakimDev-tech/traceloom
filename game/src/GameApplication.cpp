@@ -283,7 +283,9 @@ float TextWidth(std::string_view value,int scale) {
     int width=0,height=0;return GetTextMetrics(value,scale,width,height)?static_cast<float>(width):0.0F;
 }
 float TextLineHeight(int scale) {
-    const auto*font=gLatinFonts[static_cast<std::size_t>(FontIndex(scale))];
+    const auto index=static_cast<std::size_t>(FontIndex(scale));
+    const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
+    const auto*font=rtl&&gArabicFonts[index]?gArabicFonts[index]:gLatinFonts[index];
     return font?static_cast<float>(TTF_GetFontLineSkip(font)+3):static_cast<float>(8*scale);
 }
 void CenterText(SDL_Renderer* renderer,std::string_view value,float center,float y,int scale,Color color) {
@@ -643,7 +645,7 @@ private:
         trackStart_=player->position;
         const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
         if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
-        recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Play(Audio::Cue::Record);
+        recording_=true;recordedActions_=0;message_="RECORDING STARTED - PRESS R TO FINISH";messageTicks_=36;Haptic(24);audio_.Play(Audio::Cue::Record);
     }
     void FinishTrack() {
         const auto error=recorder_.Finalize(world_.Tick());
@@ -659,7 +661,7 @@ private:
             tracks_.pop_back();screen_=Screen::Pause;
             message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
         }
-        Haptic(24);message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
+        Haptic(24);message_="ECHO CREATED - PLAYBACK STARTED";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
     }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
         if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
@@ -689,6 +691,8 @@ private:
                     // commands already accepted by the live world.
                     recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
                     message_="RECORDING ERROR";messageTicks_=36;
+                } else {
+                    ++recordedActions_;
                 }
             }
         }
@@ -835,28 +839,114 @@ private:
         default:return {};
         }
     }
+    std::vector<std::string> SelectorOptions(int option) const {
+        if(option==0)return {"العربية","Français","English","Español","Deutsch","Italiano"};
+        if(option==2) {
+            auto modes=AvailableResolutions();
+            modes.insert(modes.begin(),{0,0});
+            std::vector<std::string> labels;
+            labels.reserve(modes.size());
+            for(const auto& mode:modes)
+                labels.push_back(mode.first==0||mode.second==0?"DESKTOP":
+                    std::to_string(mode.first)+" x "+std::to_string(mode.second));
+            return labels;
+        }
+        return {};
+    }
+    void OpenOptionSelector(int option) {
+        const auto items=SelectorOptions(option);
+        if(items.empty())return;
+        optionSelectorOpen_=true;
+        selectorOption_=option;
+        selectorIndex_=0;
+        if(option==0)selectorIndex_=std::min<int>(profile_.Data().language,static_cast<int>(items.size())-1);
+        else if(option==2) {
+            const auto modes=AvailableResolutions();
+            const std::pair<int,int> current{profile_.Data().resolutionWidth,profile_.Data().resolutionHeight};
+            const auto found=std::find(modes.begin(),modes.end(),current);
+            selectorIndex_=found==modes.end()?0:static_cast<int>(std::distance(modes.begin(),found))+1;
+        }
+        selectorScroll_=std::max(0,selectorIndex_-5);
+    }
+    void MoveOptionSelector(int direction) {
+        const auto items=SelectorOptions(selectorOption_);
+        if(items.empty())return;
+        selectorIndex_=(selectorIndex_+direction+static_cast<int>(items.size()))%static_cast<int>(items.size());
+        const int visible=std::min(6,static_cast<int>(items.size()));
+        if(selectorIndex_<selectorScroll_)selectorScroll_=selectorIndex_;
+        else if(selectorIndex_>=selectorScroll_+visible)selectorScroll_=selectorIndex_-visible+1;
+    }
+    void CommitOptionSelector() {
+        if(!optionSelectorOpen_)return;
+        const auto items=SelectorOptions(selectorOption_);
+        if(selectorIndex_<0||selectorIndex_>=static_cast<int>(items.size()))return;
+        if(selectorOption_==0) {
+            profile_.Mutable().language=static_cast<std::uint8_t>(selectorIndex_);
+            gLanguage=profile_.Data().language;
+            profile_.Save();
+        } else if(selectorOption_==2) {
+            auto modes=AvailableResolutions();
+            modes.insert(modes.begin(),{0,0});
+            if(selectorIndex_>=static_cast<int>(modes.size()))return;
+            const auto previous=profile_.Data();
+            const auto selected=modes[static_cast<std::size_t>(selectorIndex_)];
+            profile_.Mutable().resolutionWidth=static_cast<std::uint16_t>(selected.first);
+            profile_.Mutable().resolutionHeight=static_cast<std::uint16_t>(selected.second);
+            if(!ApplyDisplaySettings()) {
+                profile_.Mutable()=previous;
+                (void)ApplyDisplaySettings();
+            }
+        }
+        optionSelectorOpen_=false;
+        audio_.Play(Audio::Cue::Click);
+    }
+    struct OptionSelectorLayout final {int x{},y{},width{},rowHeight{32},visible{},first{},height{};};
+    OptionSelectorLayout GetOptionSelectorLayout(int width,int height) const {
+        const auto items=SelectorOptions(selectorOption_);
+        OptionSelectorLayout layout{};
+        layout.width=std::min(360,width-32);
+        layout.visible=std::min(6,static_cast<int>(items.size()));
+        layout.first=std::clamp(selectorScroll_,0,std::max(0,static_cast<int>(items.size())-layout.visible));
+        layout.height=36+layout.visible*layout.rowHeight;
+        layout.x=(width-layout.width)/2;
+        const int rowTop=OptionsTop(height)+selectorOption_*OptionsStep(height)+static_cast<int>(ScreenEnterOffset());
+        layout.y=rowTop+OptionsButtonHeight(height)+6;
+        if(layout.y+layout.height>height-24)layout.y=rowTop-layout.height-6;
+        layout.y=std::max(12,layout.y);
+        return layout;
+    }
+    void DrawOptionSelector(int width,int height) {
+        if(!optionSelectorOpen_)return;
+        const auto items=SelectorOptions(selectorOption_);
+        if(items.empty())return;
+        const auto layout=GetOptionSelectorLayout(width,height);
+        const SDL_FRect panel{static_cast<float>(layout.x),static_cast<float>(layout.y),
+            static_cast<float>(layout.width),static_cast<float>(layout.height)};
+        Fill(renderer_,panel,Color{8,14,23,250});
+        Outline(renderer_,panel,kAccent);
+        Text(renderer_,selectorOption_==0?"SELECT LANGUAGE":"SELECT RESOLUTION",
+            static_cast<float>(layout.x+14),static_cast<float>(layout.y+9),1,kMuted,
+            static_cast<float>(layout.width-28));
+        for(int row=0;row<layout.visible;++row) {
+            const int index=layout.first+row;
+            const int y=layout.y+34+row*layout.rowHeight;
+            Button(renderer_,ButtonRect(layout.x+8,y,layout.width-16,layout.rowHeight-2),
+                items[static_cast<std::size_t>(index)],selectorIndex_==index,false,0.0F);
+        }
+    }
     void AdjustOption(int direction) {
+        if(selected_==0||selected_==2){OpenOptionSelector(selected_);return;}
         const auto previous=profile_.Data();
         auto&data=profile_.Mutable();
         switch(selected_) {
         case 0:
-            data.language=static_cast<std::uint8_t>((static_cast<int>(data.language)+direction+6)%6);
-            gLanguage=data.language;profile_.Save();return;
+            return;
         case 1:
             data.displayMode=static_cast<std::uint8_t>((static_cast<int>(data.displayMode)+direction+3)%3);
             if(!ApplyDisplaySettings()){data=previous;gLanguage=data.language;(void)ApplyDisplaySettings();}
             return;
-        case 2: {
-            auto modes=AvailableResolutions();modes.insert(modes.begin(),{0,0});
-            const std::pair<int,int> current{data.resolutionWidth,data.resolutionHeight};
-            auto it=std::find(modes.begin(),modes.end(),current);
-            int index=it==modes.end()?0:static_cast<int>(std::distance(modes.begin(),it));
-            index=(index+direction+static_cast<int>(modes.size()))%static_cast<int>(modes.size());
-            data.resolutionWidth=static_cast<std::uint16_t>(modes[static_cast<std::size_t>(index)].first);
-            data.resolutionHeight=static_cast<std::uint16_t>(modes[static_cast<std::size_t>(index)].second);
-            if(!ApplyDisplaySettings()){data=previous;(void)ApplyDisplaySettings();}
+        case 2:
             return;
-        }
         case 3:
             data.volume=static_cast<std::uint8_t>(std::clamp(static_cast<int>(data.volume)+direction*5,0,100));
             audio_.SetVolume(data.volume);profile_.Save();return;
@@ -882,6 +972,13 @@ private:
             return;
         }
         if(screen_==Screen::Options){
+            if(optionSelectorOpen_) {
+                if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE)optionSelectorOpen_=false;
+                else if(key==SDLK_UP||key==SDLK_W||key==SDLK_LEFT||key==SDLK_A)MoveOptionSelector(-1);
+                else if(key==SDLK_DOWN||key==SDLK_S||key==SDLK_RIGHT||key==SDLK_D)MoveOptionSelector(1);
+                else if(key==SDLK_RETURN||key==SDLK_SPACE)CommitOptionSelector();
+                return;
+            }
             if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=previousScreen_;selected_=0;}
             else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+kOptionCount-1)%kOptionCount;
             else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%kOptionCount;
@@ -897,7 +994,7 @@ private:
         if(screen_==Screen::Win){MenuKey(key,3);return;}
         if(screen_!=Screen::Playing)return;
         if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Play(Audio::Cue::Click);return;}
-        if(key==SDLK_R){if(recording_)recordStopRequested_=true;else StartTrack();return;}
+        if(key==SDLK_R){if(recording_){recordStopRequested_=true;message_="FINALIZING RECORDING";messageTicks_=36;}else StartTrack();return;}
         if(key==SDLK_F11){ToggleFullscreen();return;}
         if(key==SDLK_X){AskConfirmation(ConfirmAction::RestartLevel);return;}
         if(key==SDLK_E||key==SDLK_SPACE||key==SDLK_F)Queue(CommandKind::Interact);
@@ -908,12 +1005,31 @@ private:
     }
     void AskConfirmation(ConfirmAction action){confirmAction_=action;screen_=Screen::Confirm;selected_=0;}
     void MenuKey(SDL_Keycode key,int count) {
+        if(screen_==Screen::Confirm) {
+            // The confirmation dialog is horizontal: arrows map to the
+            // corresponding visible button, never to a cyclic toggle.
+            if(key==SDLK_LEFT||key==SDLK_A)selected_=0;
+            else if(key==SDLK_RIGHT||key==SDLK_D)selected_=1;
+            else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}
+            else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}
+            return;
+        }
         if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
         else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%count;
         else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}
-        else if(key==SDLK_ESCAPE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
+        else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){if(screen_==Screen::Pause)screen_=Screen::Playing;else screen_=Screen::Main;}
     }
     void Activate(int action) {
+        if(screen_==Screen::Options&&(action==200||action==201)) {
+            selected_=1;
+            AdjustOption(action==200?-1:1);
+            return;
+        }
+        if(screen_==Screen::Options&&optionSelectorOpen_&&action>=100) {
+            selectorIndex_=action-100;
+            CommitOptionSelector();
+            return;
+        }
         const Screen activatedOn=screen_;
         switch(screen_){
         case Screen::Main:
@@ -950,8 +1066,8 @@ private:
             }
             break;
         case Screen::Options:
-            if(action==kOptionCount-1){screen_=previousScreen_;selected_=0;}
-            else {selected_=action;AdjustOption(1);}
+            if(action==kOptionCount-1){optionSelectorOpen_=false;screen_=previousScreen_;selected_=0;}
+            else {selected_=action;if(action!=1)AdjustOption(1);}
             break;
         case Screen::Credits:
             if(action==0){screen_=Screen::Main;selected_=0;}
@@ -988,6 +1104,11 @@ private:
     void HandleClick(float x,float y) {
         mouseX_=x;mouseY_=y;
         const int action=Hit(x,y);
+        if(optionSelectorOpen_&&(action<100||action>=200)) {
+            const bool clickedSameSelector=action==selectorOption_;
+            optionSelectorOpen_=false;
+            if(clickedSameSelector){hovered_=Hit(mouseX_,mouseY_);return;}
+        }
         if(action>=0){Haptic(8);audio_.Play(Audio::Cue::Click);Activate(action);}
         hovered_=Hit(mouseX_,mouseY_);
     }
@@ -1042,8 +1163,26 @@ private:
             for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Options){
-            const int top=OptionsTop(height)+static_cast<int>(ScreenEnterOffset()),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32);
-            for(int i=0;i<kOptionCount;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+            if(optionSelectorOpen_) {
+                const auto layout=GetOptionSelectorLayout(width,height);
+                for(int row=0;row<layout.visible;++row) {
+                    const int index=layout.first+row;
+                    const int selectorRowY=layout.y+34+row*layout.rowHeight;
+                    if(inside(layout.x+8,selectorRowY,layout.x+layout.width-8,selectorRowY+layout.rowHeight-2))return 100+index;
+                }
+            }
+            const int top=OptionsTop(height)+static_cast<int>(ScreenEnterOffset()),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32),left=width/2-buttonW/2;
+            for(int i=0;i<kOptionCount;++i) {
+                const int rowTop=top+i*step;
+                if(!inside(left,rowTop,left+buttonW,rowTop+buttonH))continue;
+                if(i==1) {
+                    const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
+                    const int valueX=rtl?left+16:left+buttonW-166;
+                    if(x>=static_cast<float>(valueX)&&x<=static_cast<float>(valueX+150))
+                        return (x<static_cast<float>(valueX+75))?200:201;
+                }
+                return i;
+            }
         }
         if(screen_==Screen::Confirm){
             const int cy=height/2+static_cast<int>(ScreenEnterOffset()),buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;
@@ -1067,14 +1206,53 @@ private:
         }
         return {static_cast<float>(current.x),static_cast<float>(current.y)};
     }
+    float DrawKeyHint(float x,float y,std::string_view key,std::string_view action,Color accent) {
+        const float keyWidth=key.size()>2?52.0F:key.size()==2?38.0F:26.0F;
+        const float actionWidth=TextWidth(action,1);
+        Fill(renderer_,{x,y,keyWidth,26.0F},Color{24,35,49});
+        Outline(renderer_,{x,y,keyWidth,26.0F},accent);
+        CenterText(renderer_,key,x+keyWidth*0.5F,y+4.0F,1,kText);
+        Text(renderer_,action,x+keyWidth+8.0F,y+4.0F,1,kMuted,actionWidth+2.0F);
+        return keyWidth+8.0F+actionWidth;
+    }
+    float DrawMoveKeycaps(float x,float y) {
+        constexpr std::array<std::string_view,4> keys{"W","A","S","D"};
+        for(const auto key:keys) {
+            Fill(renderer_,{x,y,26.0F,26.0F},Color{24,35,49});
+            Outline(renderer_,{x,y,26.0F,26.0F},kEcho);
+            CenterText(renderer_,key,x+13.0F,y+4.0F,1,kText);
+            x+=30.0F;
+        }
+        const float labelWidth=TextWidth("MOVE / ARROWS",1);
+        Text(renderer_,"MOVE / ARROWS",x+4.0F,y+4.0F,1,kMuted,labelWidth+2.0F);
+        return 120.0F+4.0F+labelWidth;
+    }
+    void DrawKeyboardHints(int width,int height) {
+        if(width<900||height<680)return;
+        const float gap=12.0F;
+        const float moveWidth=120.0F+4.0F+TextWidth("MOVE / ARROWS",1);
+        const float totalWidth=moveWidth+
+            26.0F+8.0F+TextWidth("INTERACT",1)+
+            26.0F+8.0F+TextWidth("RECORD",1)+
+            26.0F+8.0F+TextWidth("RESTART",1)+
+            52.0F+8.0F+TextWidth("PAUSE",1)+gap*4.0F;
+        float x=(static_cast<float>(width)-totalWidth)*0.5F;
+        const float y=static_cast<float>(height)-36.0F;
+        x+=DrawMoveKeycaps(x,y)+gap;
+        x+=DrawKeyHint(x,y,"E","INTERACT",kGold)+gap;
+        x+=DrawKeyHint(x,y,"R","RECORD",kDanger)+gap;
+        x+=DrawKeyHint(x,y,"X","RESTART",kGold)+gap;
+        (void)DrawKeyHint(x,y,"ESC","PAUSE",kAccent);
+    }
     void DrawBoard(int width,int height) {
         const auto&level=content::Campaign()[currentLevel_];
         const bool integratedHud=true;
         const bool android=std::string_view(SDL_GetPlatform())=="Android";
+        const bool narrowHud=width<720;
         const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
-        const int boardTop=integratedHud?146:96;
+        const int boardTop=integratedHud?(narrowHud?264:224):96;
         const int touchZonePercent=integratedHud?41:45;
-        const int bottomReserve=android?(height*touchZonePercent+99)/100+28:16;
+        const int bottomReserve=android?(height*touchZonePercent+99)/100+28:(height>=680?56:16);
         const int availableW=integratedHud?width-24:width-440;
         const int availableH=height-boardTop-bottomReserve-24;
         const int fitCell=std::min(availableW/gridW,availableH/gridH);
@@ -1109,10 +1287,21 @@ private:
                 Outline(renderer_,tile,MixColor(kDanger,kAccent,openBlend));
                 const float shutterWidth=tile.w*0.44F*(1.0F-openBlend);
                 if(shutterWidth>0.5F)Fill(renderer_,{tile.x+(tile.w-shutterWidth)*0.5F,tile.y+3,shutterWidth,tile.h-6},MixColor(Color{170,75,82},Color{60,150,125},openBlend));
-                Text(renderer_,e->open?"O":"X",tile.x+tile.w/2-5,tile.y+tile.h/2-7,2,kText);
+                {
+                    const std::string_view glyph=e->open?"O":"X";
+                    int glyphWidth=0,glyphHeight=0;
+                    (void)GetTextMetrics(glyph,1,glyphWidth,glyphHeight);
+                    Text(renderer_,glyph,tile.x+(tile.w-static_cast<float>(glyphWidth))*0.5F,
+                         tile.y+(tile.h-static_cast<float>(glyphHeight))*0.5F,1,kText);
+                }
             }
             else if(e->mechanism==MechanismKind::Switch){Fill(renderer_,tile,Color{65,61,49});Outline(renderer_,tile,e->active?kAccent:kGold);if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.004F);const auto alpha=static_cast<std::uint8_t>(75.0F+145.0F*pulse);Outline(renderer_,{tile.x-cellF*0.06F,tile.y-cellF*0.06F,tile.w+cellF*0.12F,tile.h+cellF*0.12F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.48F,tile.w*0.6F,tile.h*0.18F},e->active?kAccent:kGold);Fill(renderer_,{tile.x+cellF*0.46F,tile.y+cellF*0.2F,tile.w*0.13F,tile.h*0.5F},Color{225,217,187});}
-            else if(e->mechanism==MechanismKind::EchoPlate){Fill(renderer_,tile,Color{46,44,72});Outline(renderer_,tile,e->active?kAccent:Color{190,130,255});Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{120,82,155});Text(renderer_,"E",tile.x+tile.w/2-3,tile.y+tile.h/2-4,1,kText);if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
+            else if(e->mechanism==MechanismKind::EchoPlate){Fill(renderer_,tile,Color{46,44,72});Outline(renderer_,tile,e->active?kAccent:Color{190,130,255});Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{120,82,155});{
+                    int glyphWidth=0,glyphHeight=0;
+                    (void)GetTextMetrics("E",1,glyphWidth,glyphHeight);
+                    Text(renderer_,"E",tile.x+(tile.w-static_cast<float>(glyphWidth))*0.5F,
+                         tile.y+(tile.h-static_cast<float>(glyphHeight))*0.5F,1,kText);
+                }if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
             else if(e->mechanism==MechanismKind::PressurePlate){Fill(renderer_,tile,Color{38,62,76});Outline(renderer_,tile,e->active?kAccent:kEcho);Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{67,106,127});if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
             else if(e->mechanism==MechanismKind::Trigger){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.0035F);const auto alpha=static_cast<std::uint8_t>(70.0F+150.0F*pulse);Fill(renderer_,tile,Color{46,60,64});Outline(renderer_,tile,kGold);Outline(renderer_,{tile.x-cellF*0.08F,tile.y-cellF*0.08F,tile.w+cellF*0.16F,tile.h+cellF*0.16F},Color{kGold.r,kGold.g,kGold.b,alpha});Fill(renderer_,{tile.x+cellF*0.28F,tile.y+cellF*0.28F,tile.w*0.44F,tile.h*0.44F},Color{94,125,95});Outline(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},kGold);}
             if(e->actor==ActorKind::Player){Fill(renderer_,{tile.x+cellF*0.24F,tile.y+cellF*0.22F,tile.w*0.52F,tile.h*0.58F},kGold);Outline(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.18F,tile.w*0.6F,tile.h*0.66F},Color{255,227,165});Fill(renderer_,{tile.x+cellF*0.33F,tile.y+cellF*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);Fill(renderer_,{tile.x+cellF*0.55F,tile.y+cellF*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);}
@@ -1124,6 +1313,11 @@ private:
         const int panelTop=80,panelH=height-panelTop-112,panelW=integratedHud?0:width-panelX-28;
         if(!integratedHud)Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
         std::size_t activePlates=0,totalPlates=0,activeEchoPlates=0,totalEchoPlates=0,openDoors=0,totalDoors=0,activeSwitches=0,totalSwitches=0;
+        std::size_t playingEchoes=0,holdingEchoes=0;
+        for(const auto& echo:echoes_.Snapshot()) {
+            if(echo.state==EchoState::Running)++playingEchoes;
+            else if(echo.state==EchoState::Completed)++holdingEchoes;
+        }
         for(const auto id:world_.Entities()){
             const auto*entity=world_.Get(id);if(!entity)continue;
             if(entity->mechanism==MechanismKind::PressurePlate){++totalPlates;if(entity->active)++activePlates;}
@@ -1132,19 +1326,28 @@ private:
             else if(entity->mechanism==MechanismKind::Switch){++totalSwitches;if(entity->active)++activeSwitches;}
         }
         const auto language=static_cast<content::Language>(gLanguage);
+        const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/350U)%2U==0U;
         const std::string mechanismStatus=std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  |  "+std::string(content::Translate("ECHO PLATES",language))+" "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  |  "+std::string(content::Translate("SWITCHES",language))+" "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(integratedHud){
-            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{21,31,47,245});
-            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{49,68,87});
+            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?200:160)},Color{21,31,47,245});
+            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?200:160)},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
-            WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
-            const std::string statusLine="ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+mechanismStatus;
-            Text(renderer_,statusLine,20,106,1,kEcho,static_cast<float>(width-40));
+            WrappedText(renderer_,level.objective,20,88,1,kText,static_cast<float>(width-40),narrowHud?3:2);
+            const std::string statusLine=std::string(content::Translate("ECHOES",language))+" "+std::to_string(echoes_.Count())+"/"+std::to_string(kMaxTracks)+
+                "  |  "+std::string(content::Translate("PLAY",language))+" "+std::to_string(playingEchoes)+
+                "  |  "+std::string(content::Translate("HOLD",language))+" "+std::to_string(holdingEchoes);
+            Text(renderer_,statusLine,20,narrowHud?162:140,1,kEcho,static_cast<float>(width-40));
             const std::string hintLine=messageTicks_>0?message_:level.hint;
-            WrappedText(renderer_,hintLine,20,126,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
-            const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/250U)%2U==0U;
+            WrappedText(renderer_,hintLine,20,narrowHud?188:166,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),narrowHud?3:2);
             const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
-            Text(renderer_,recording_?"REC ON":"REC OFF",static_cast<float>(rtl?20:width-100),66,1,recording_&&recordBlink?kDanger:kMuted,80.0F);
+            const auto recWord=content::Translate("REC",language);
+            if(recording_) {
+                const std::string recordLabel=std::string(recWord)+"  "+std::to_string(recordedActions_);
+                const float recordWidth=96.0F;
+                const float recordX=static_cast<float>(rtl?20:std::max(20,width-static_cast<int>(recordWidth)-20));
+                Fill(renderer_,{recordX-10.0F,66.0F,recordWidth+14.0F,22.0F},Color{67,31,39,210});
+                Text(renderer_,recordLabel,recordX,68,1,recordBlink?kDanger:kMuted,recordWidth);
+            }
         }else{
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent,static_cast<float>(panelW-42));
             Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText,static_cast<float>(panelW-42));
@@ -1152,7 +1355,7 @@ private:
             WrappedText(renderer_,level.objective,static_cast<float>(panelX+18),200,1,kText,static_cast<float>(panelW-42),3);
             WrappedText(renderer_,level.hint,static_cast<float>(panelX+18),274,1,kMuted,static_cast<float>(panelW-42),3);
             Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),348,2,kEcho,static_cast<float>(panelW-42));
-            const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?"REC ON":"REC OFF",static_cast<float>(panelX+18),378,2,recording_&&recordBlink?kDanger:kMuted,static_cast<float>(panelW-42));
+            Text(renderer_,recording_?"REC ON":"REC OFF",static_cast<float>(panelX+18),378,2,recording_&&recordBlink?kDanger:kMuted,static_cast<float>(panelW-42));
             Text(renderer_,mechanismStatus,static_cast<float>(panelX+18),408,1,kGold,static_cast<float>(panelW-40));
             Text(renderer_,"ECHOES",static_cast<float>(panelX+18),438,2,kEcho,static_cast<float>(panelW-42));
             int row=464;
@@ -1167,14 +1370,7 @@ private:
         if(android)DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1,!profile_.Data().reducedMotion);Text(renderer_,"TRACELOOM",52,18,2,kText);
-        if(width>=850){
-            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-390),20,1,kMuted);
-            Text(renderer_,"ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width-255),20,1,kGold);
-            Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-125),20,1,kMuted);
-        }else{
-            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-170),20,1,kMuted);
-            Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-76),20,1,kMuted);
-        }
+        DrawKeyboardHints(width,height);
     }
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
         const bool compact=ui::IsCompactGameplayViewport(width,height);
@@ -1261,14 +1457,24 @@ private:
                 const int labelX=rtl?left+190:left+16,valueX=rtl?left+16:left+buttonW-166;
                 Text(renderer_,labels[static_cast<std::size_t>(i)],static_cast<float>(labelX),static_cast<float>(y+8)-lift,2,focused||hover>0.18F?kText:kMuted,static_cast<float>(buttonW-206));
                 const auto value=OptionValue(i);
-                if(!value.empty())Text(renderer_,value,static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,150.0F);
+                if(!value.empty()) {
+                    if(i==1) {
+                        Text(renderer_,"<",static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,12.0F);
+                        CenterText(renderer_,value,static_cast<float>(valueX+75),static_cast<float>(y+10)-lift,1,kAccent);
+                        Text(renderer_,">",static_cast<float>(valueX+140),static_cast<float>(y+10)-lift,1,kAccent,12.0F);
+                    } else {
+                        const std::string shown=(i==0||i==2?value+"  v":value);
+                        Text(renderer_,shown,static_cast<float>(valueX),static_cast<float>(y+10)-lift,1,kAccent,150.0F);
+                    }
+                }
             }
-            CenterText(renderer_,"LEFT / RIGHT: CHANGE  |  ENTER: SELECT  |  ESC: BACK",static_cast<float>(width)/2,static_cast<float>(height-22)+enterOffset,1,kMuted);
+            CenterText(renderer_,"UP / DOWN: NAVIGATE  |  ENTER: OPEN / SELECT  |  LEFT / RIGHT: ADJUST",static_cast<float>(width)/2,static_cast<float>(height-22)+enterOffset,1,kMuted);
+            DrawOptionSelector(width,height);
             PresentScreen();return;
         }
         if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0,false,hoverWeights_[0]);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);PresentScreen();return;}
-        if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?150:300,compact?1:2,kMuted);
-            CenterText(renderer_,"ACTIONS "+std::to_string(playerActions_)+"  |  ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width)/2,compact?164:324,1,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?190:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked),hoverWeights_[static_cast<std::size_t>(i)]);PresentScreen();return;}
+        if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?146:300,compact?1:2,kMuted);
+            CenterText(renderer_,"ACTIONS "+std::to_string(playerActions_)+"  |  ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width)/2,compact?168:324,1,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?194:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?194:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?214:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked),hoverWeights_[static_cast<std::size_t>(i)]);PresentScreen();return;}
     }
     SDL_Renderer*renderer_{};SDL_Window*window_{};SDL_Cursor*pointerCursor_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
     float mouseX_{-1.0F},mouseY_{-1.0F};int hovered_{-1};
@@ -1277,7 +1483,9 @@ private:
     struct DoorMotion final { EntityId door{};bool wasOpen{false};Uint64 start{}; };
     std::vector<Motion> motions_{};
     std::vector<DoorMotion> doorMotions_{};
-    std::uint32_t playerActions_{0},levelRestarts_{0};
+    std::uint32_t playerActions_{0},levelRestarts_{0},recordedActions_{0};
+    bool optionSelectorOpen_{false};
+    int selectorOption_{-1},selectorIndex_{0},selectorScroll_{0};
     std::array<float,32> hoverWeights_{};Uint64 lastHoverUpdate_{0};
     struct TutorialPage final { std::string_view title; std::string_view body; };
     static constexpr std::array<TutorialPage,5> tutorialPages_{{

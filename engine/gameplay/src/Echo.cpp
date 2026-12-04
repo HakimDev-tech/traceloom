@@ -19,7 +19,64 @@ recording::RecordingError GameplayRecorder::Start(simulation::SimulationState in
 recording::RecordingError GameplayRecorder::Record(const GameplayCommand&command,simulation::Tick current){if(!actor_.IsValid()||command.actor!=actor_)return recording::RecordingError::InvalidCommand;if(command.kind==CommandKind::Interact&&command.target.IsValid())return recording::RecordingError::UnsupportedCommand;std::int64_t action=0;switch(command.kind){case CommandKind::Move:switch(command.direction){case Direction::North:action=1;break;case Direction::East:action=2;break;case Direction::South:action=3;break;case Direction::West:action=4;break;}break;case CommandKind::Interact:action=5;break;default:return recording::RecordingError::InvalidCommand;}return session_.Record({command.targetTick,command.order,action},current);}
 recording::RecordingError GameplayRecorder::Finalize(simulation::Tick finalTick){if(!actor_.IsValid())return recording::RecordingError::InvalidState;return session_.Finalize(finalTick);}
 bool EchoSystem::ValidTape(const recording::RecordingData&t)noexcept{if(recording::Validate(t)!=recording::RecordingError::None)return false;for(const auto&c:t.commands)if(c.command.delta<1||c.command.delta>5)return false;return true;}
-EchoResult EchoSystem::Spawn(World&w,const recording::RecordingData&t,Cell cell){if(!ValidTape(t))return{EchoError::InvalidRecording,{}};if(echoes_.size()>=kMaxEchoes)return{EchoError::Limit,{}};if(t.initialState.GetTick()!=w.Tick())return{EchoError::InvalidRecording,{}};World candidateWorld=w;EchoSystem candidate=*this;EntityDescriptor d{};d.position=cell;d.actor=ActorKind::Echo;d.canInteract=true;d.interactionRange=1;d.collider={true,false,true,2,0xffffffffU};const auto spawn=candidateWorld.Spawn(d);if(spawn.error!=WorldError::None)return{EchoError::WorldFailure,{}};if(!EchoCellAllowed(candidateWorld,cell,spawn.id))return{EchoError::WorldFailure,{}};Controller c{};c.actor=spawn.id;c.spawnCell=cell;c.tape=t;if(c.replay.Start(c.tape)!=recording::ReplayError::None){(void)candidateWorld.Destroy(c.actor);return{EchoError::ReplayFailure,{}};}if(c.replay.GetStatus().state==recording::ReplayState::Completed)c.state=EchoState::Completed;candidate.echoes_.push_back(std::move(c));std::sort(candidate.echoes_.begin(),candidate.echoes_.end(),[](const auto&a,const auto&b){return a.actor<b.actor;});w=std::move(candidateWorld);*this=std::move(candidate);return{EchoError::None,spawn.id};}
+EchoResult EchoSystem::Spawn(World& w,const recording::RecordingData& tape,Cell cell) {
+    if(!ValidTape(tape))return{EchoError::InvalidRecording,{}};
+    if(echoes_.size()>=kMaxEchoes)return{EchoError::Limit,{}};
+
+    // Every rehearsal is rebuilt from the level's canonical tick zero. A tape
+    // recorded after another Echo has advanced therefore needs its timeline
+    // rebased, while preserving every relative delay between player actions.
+    recording::RecordingData normalized=tape;
+    const auto sourceStart=normalized.initialState.GetTick();
+    const auto targetStart=w.Tick();
+    if(sourceStart>normalized.finalTick)return{EchoError::InvalidRecording,{}};
+    const auto shift=[sourceStart,targetStart](std::uint64_t tick,std::uint64_t& out) {
+        if(tick<sourceStart)return false;
+        const auto relative=tick-sourceStart;
+        if(relative>std::numeric_limits<std::uint64_t>::max()-targetStart)return false;
+        out=targetStart+relative;
+        return true;
+    };
+    std::uint64_t rebasedFinal{};
+    if(!shift(normalized.finalTick,rebasedFinal))return{EchoError::InvalidRecording,{}};
+    for(auto& entry:normalized.commands) {
+        std::uint64_t rebasedTick{};
+        if(!shift(entry.command.targetTick,rebasedTick))return{EchoError::InvalidRecording,{}};
+        entry.command.targetTick=rebasedTick;
+    }
+    normalized.finalTick=rebasedFinal;
+    normalized.initialState=simulation::SimulationState{targetStart,tape.initialState.GetValue()};
+    if(!ValidTape(normalized))return{EchoError::InvalidRecording,{}};
+
+    World candidateWorld=w;
+    EchoSystem candidate=*this;
+    EntityDescriptor descriptor{};
+    descriptor.position=cell;
+    descriptor.actor=ActorKind::Echo;
+    descriptor.canInteract=true;
+    descriptor.interactionRange=1;
+    descriptor.collider={true,false,true,2,0xffffffffU};
+    const auto spawn=candidateWorld.Spawn(descriptor);
+    if(spawn.error!=WorldError::None)return{EchoError::WorldFailure,{}};
+    if(!EchoCellAllowed(candidateWorld,cell,spawn.id))return{EchoError::WorldFailure,{}};
+
+    Controller controller{};
+    controller.actor=spawn.id;
+    controller.spawnCell=cell;
+    controller.tape=std::move(normalized);
+    if(controller.replay.Start(controller.tape)!=recording::ReplayError::None) {
+        (void)candidateWorld.Destroy(controller.actor);
+        return{EchoError::ReplayFailure,{}};
+    }
+    if(controller.replay.GetStatus().state==recording::ReplayState::Completed)
+        controller.state=EchoState::Completed;
+    candidate.echoes_.push_back(std::move(controller));
+    std::sort(candidate.echoes_.begin(),candidate.echoes_.end(),
+        [](const auto& a,const auto& b){return a.actor<b.actor;});
+    w=std::move(candidateWorld);
+    *this=std::move(candidate);
+    return{EchoError::None,spawn.id};
+}
 WorldError EchoSystem::Advance(World& world,AdvanceResult* result) {
     if(result)*result={};
     if (world.Tick() == std::numeric_limits<std::uint64_t>::max()) return WorldError::TickOverflow;

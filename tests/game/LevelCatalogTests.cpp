@@ -533,59 +533,81 @@ TEST(Campaign, AfterimageSolutionUsesTwoEchoOnlyPlatesAndFinalSwitch) {
     EXPECT_EQ(world.Get(player)->position, level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
 }
-TEST(Campaign, SecondVoiceEchoOperatesSwitchThenPlayerCompletesRoute) {
+TEST(Campaign, SecondVoiceStagesTwoEchoSwitchesBeforeLiveFinalGate) {
     const auto& level = traceloom::content::Campaign()[7];
     auto initialized = InitializeLevel(level.data);
     ASSERT_TRUE(initialized.Succeeded());
     auto world = std::move(initialized.world);
-    EntityId player{}, echoSwitch{}, echoDoor{}, liveSwitch{}, liveDoor{}, goal{};
+    EntityId player{}, firstSwitch{}, firstDoor{}, relaySwitch{}, relayDoor{}, finalSwitch{}, finalDoor{}, goal{};
     for (const auto id : world.Entities()) {
         const auto* entity = world.Get(id);
         if (entity->actor == ActorKind::Player) player = id;
         if (entity->mechanism == MechanismKind::Switch) {
-            if (entity->position == (Cell{5,2})) { echoSwitch = id; echoDoor = entity->linkedEntity; }
-            if (entity->position.x == 11) { liveSwitch = id; liveDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{4,3})) { firstSwitch = id; firstDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{10,7})) { relaySwitch = id; relayDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{15,10})) { finalSwitch = id; finalDoor = entity->linkedEntity; }
         }
         if (entity->mechanism == MechanismKind::Trigger) goal = id;
     }
-    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(echoSwitch.IsValid()); ASSERT_TRUE(echoDoor.IsValid());
-    ASSERT_TRUE(liveSwitch.IsValid()); ASSERT_TRUE(liveDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(firstSwitch.IsValid()); ASSERT_TRUE(firstDoor.IsValid());
+    ASSERT_TRUE(relaySwitch.IsValid()); ASSERT_TRUE(relayDoor.IsValid());
+    ASSERT_TRUE(finalSwitch.IsValid()); ASSERT_TRUE(finalDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
 
-    tle::recording::RecordingData tape{};
-    tape.initialState = tle::simulation::SimulationState{0, 0};
-    tape.finalTick = 5;
-    tape.commands = {
+    tle::recording::RecordingData firstTape{};
+    firstTape.initialState = tle::simulation::SimulationState{0,0};
+    firstTape.finalTick = 3;
+    firstTape.commands = {
+        {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{3,3,static_cast<std::int64_t>(EchoAction::Interact)}}
+    };
+    tle::recording::RecordingData relayTape{};
+    relayTape.initialState = tle::simulation::SimulationState{0,0};
+    relayTape.finalTick = 15;
+    relayTape.commands = {
         {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
         {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
         {{3,3,static_cast<std::int64_t>(EchoAction::MoveEast)}},
         {{4,4,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
-        {{5,5,static_cast<std::int64_t>(EchoAction::Interact)}}
+        {{5,5,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{6,6,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{7,7,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{8,8,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{9,9,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{10,10,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{11,11,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{12,12,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{13,13,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{14,14,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{15,15,static_cast<std::int64_t>(EchoAction::Interact)}}
     };
     EchoSystem echoes;
-    const auto spawned = echoes.Spawn(world, tape, level.playerStart);
-    ASSERT_TRUE(spawned.Succeeded());
-    for (int tick = 0; tick < 5; ++tick) ASSERT_EQ(echoes.Advance(world), WorldError::None);
-    EXPECT_EQ(world.Get(spawned.actor)->position, (Cell{5,3}));
-    EXPECT_TRUE(world.Get(echoSwitch)->active);
-    EXPECT_TRUE(world.Get(echoDoor)->open);
-    EXPECT_FALSE(world.Get(liveDoor)->open);
+    const auto first = echoes.Spawn(world,firstTape,level.playerStart);
+    const auto relay = echoes.Spawn(world,relayTape,level.playerStart);
+    ASSERT_TRUE(first.Succeeded()); ASSERT_TRUE(relay.Succeeded());
+    for(int tick=0;tick<15;++tick)ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_EQ(world.Get(first.actor)->position,(Cell{4,2}));
+    EXPECT_EQ(world.Get(relay.actor)->position,(Cell{11,7}));
+    EXPECT_EQ(echoes.Snapshot()[0].state,EchoState::Completed);
+    EXPECT_EQ(echoes.Snapshot()[1].state,EchoState::Completed);
+    EXPECT_TRUE(world.Get(firstSwitch)->active); EXPECT_TRUE(world.Get(firstDoor)->open);
+    EXPECT_TRUE(world.Get(relaySwitch)->active); EXPECT_TRUE(world.Get(relayDoor)->open);
+    EXPECT_FALSE(world.Get(finalDoor)->open);
 
-    const std::vector<TestAction> actions = {
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::North},{CommandKind::Interact,Direction::East},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South}
-    };
-    RunLiveSolution(world, echoes, player, actions, liveSwitch);
-    EXPECT_TRUE(world.Get(liveSwitch)->active);
-    EXPECT_TRUE(world.Get(liveDoor)->open);
-    EXPECT_TRUE(world.Get(echoSwitch)->active);
-    EXPECT_TRUE(world.Get(echoDoor)->open);
-    EXPECT_EQ(world.Get(player)->position, level.goal);
+    std::vector<TestAction> route;
+    route.insert(route.end(),3,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),3,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),6,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),5,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),5,{CommandKind::Move,Direction::East});
+    route.push_back({CommandKind::Interact,Direction::East});
+    route.insert(route.end(),2,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),2,{CommandKind::Move,Direction::East});
+    RunLiveSolution(world,echoes,player,route,finalSwitch);
+    EXPECT_TRUE(world.Get(finalSwitch)->active); EXPECT_TRUE(world.Get(finalDoor)->open);
+    EXPECT_TRUE(world.Get(firstSwitch)->active); EXPECT_TRUE(world.Get(firstDoor)->open);
+    EXPECT_TRUE(world.Get(relaySwitch)->active); EXPECT_TRUE(world.Get(relayDoor)->open);
+    EXPECT_EQ(world.Get(player)->position,level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
 }
 TEST(Campaign, ResonanceTwoEchoesAndLiveSwitchCompleteNine) {
@@ -767,66 +789,113 @@ TEST(Campaign, ParallaxStagesPlateAndEchoOnlyRelayBeforeLiveFinalSwitch) {
     EXPECT_TRUE(world.Get(goal)->active);
 }
 
-TEST(Campaign, LastThreadFinaleRequiresEchoSwitchRelayAndLiveSwitch) {
+TEST(Campaign, LastThreadChainsThreeEchoesAndPlayerForFourGates) {
     const auto& level = traceloom::content::Campaign()[11];
     auto initialized = InitializeLevel(level.data);
     ASSERT_TRUE(initialized.Succeeded());
     auto world = std::move(initialized.world);
-    EntityId player{}, echoSwitch{}, firstDoor{}, echoPlate{}, secondDoor{}, liveSwitch{}, finalDoor{}, goal{};
+    EntityId player{}, entrySwitch{}, entryDoor{}, relayPlate{}, relayDoor{}, thirdSwitch{}, thirdDoor{}, finalSwitch{}, finalDoor{}, goal{};
     for (const auto id : world.Entities()) {
         const auto* entity = world.Get(id);
         if (entity->actor == ActorKind::Player) player = id;
         if (entity->mechanism == MechanismKind::Switch) {
-            if (entity->position == (Cell{5,3})) { echoSwitch = id; firstDoor = entity->linkedEntity; }
-            if (entity->position == (Cell{16,10})) { liveSwitch = id; finalDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{4,3})) { entrySwitch = id; entryDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{14,11})) { thirdSwitch = id; thirdDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{18,14})) { finalSwitch = id; finalDoor = entity->linkedEntity; }
         }
-        if (entity->mechanism == MechanismKind::EchoPlate) { echoPlate = id; secondDoor = entity->linkedEntity; }
+        if (entity->mechanism == MechanismKind::EchoPlate) { relayPlate = id; relayDoor = entity->linkedEntity; }
         if (entity->mechanism == MechanismKind::Trigger) goal = id;
     }
-    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(echoSwitch.IsValid()); ASSERT_TRUE(firstDoor.IsValid());
-    ASSERT_TRUE(echoPlate.IsValid()); ASSERT_TRUE(secondDoor.IsValid()); ASSERT_TRUE(liveSwitch.IsValid());
-    ASSERT_TRUE(finalDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(entrySwitch.IsValid()); ASSERT_TRUE(entryDoor.IsValid());
+    ASSERT_TRUE(relayPlate.IsValid()); ASSERT_TRUE(relayDoor.IsValid());
+    ASSERT_TRUE(thirdSwitch.IsValid()); ASSERT_TRUE(thirdDoor.IsValid());
+    ASSERT_TRUE(finalSwitch.IsValid()); ASSERT_TRUE(finalDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
 
-    auto firstTape = TapeFromDirections({Direction::East,Direction::East,Direction::South});
-    firstTape.finalTick = 4;
-    firstTape.commands.push_back({{4,4,static_cast<std::int64_t>(EchoAction::Interact)}});
+    tle::recording::RecordingData entryTape{};
+    entryTape.initialState = tle::simulation::SimulationState{0,0};
+    entryTape.finalTick = 3;
+    entryTape.commands = {
+        {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{3,3,static_cast<std::int64_t>(EchoAction::Interact)}}
+    };
+    tle::recording::RecordingData relayTape{};
+    relayTape.initialState = tle::simulation::SimulationState{0,0};
+    relayTape.finalTick = 13;
+    relayTape.commands = {
+        {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{3,3,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{4,4,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{5,5,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{6,6,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{7,7,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{8,8,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{9,9,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{10,10,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{11,11,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{12,12,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{13,13,static_cast<std::int64_t>(EchoAction::MoveSouth)}}
+    };
+    tle::recording::RecordingData thirdTape{};
+    thirdTape.initialState = tle::simulation::SimulationState{0,0};
+    thirdTape.finalTick = 23;
+    thirdTape.commands = {
+        {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{3,3,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{4,4,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{5,5,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{6,6,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{7,7,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{8,8,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{9,9,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{10,10,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{11,11,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{12,12,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{13,13,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{14,14,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{15,15,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{16,16,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{17,17,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{18,18,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{19,19,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{20,20,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{21,21,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{22,22,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{23,23,static_cast<std::int64_t>(EchoAction::Interact)}}
+    };
+
     EchoSystem echoes;
-    ASSERT_TRUE(echoes.Spawn(world,firstTape,level.playerStart).Succeeded());
-    for(int tick=0;tick<4;++tick) ASSERT_EQ(echoes.Advance(world),WorldError::None);
-    EXPECT_TRUE(world.Get(echoSwitch)->active);
-    EXPECT_TRUE(world.Get(firstDoor)->open);
-    EXPECT_FALSE(world.Get(secondDoor)->open);
-
-    const auto relayTape = TapeFromDirections({
-        Direction::East,Direction::East,Direction::East,
-        Direction::South,Direction::South,Direction::South,
-        Direction::East,Direction::East,Direction::East,Direction::East,Direction::East,
-        Direction::South,Direction::South
-    }, world.Tick());
-    ASSERT_TRUE(echoes.Spawn(world,relayTape,level.playerStart).Succeeded());
-    for(int tick=0;tick<13;++tick) ASSERT_EQ(echoes.Advance(world),WorldError::None);
-    EXPECT_EQ(world.Get(echoPlate)->position,(Cell{10,7}));
-    EXPECT_TRUE(world.Get(echoPlate)->active);
-    EXPECT_TRUE(world.Get(secondDoor)->open);
+    const auto entry = echoes.Spawn(world,entryTape,level.playerStart);
+    const auto relay = echoes.Spawn(world,relayTape,level.playerStart);
+    const auto third = echoes.Spawn(world,thirdTape,level.playerStart);
+    ASSERT_TRUE(entry.Succeeded()); ASSERT_TRUE(relay.Succeeded()); ASSERT_TRUE(third.Succeeded());
+    for(int tick=0;tick<23;++tick)ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_EQ(world.Get(entry.actor)->position,(Cell{4,2}));
+    EXPECT_EQ(world.Get(relay.actor)->position,(Cell{10,7}));
+    EXPECT_EQ(world.Get(third.actor)->position,(Cell{15,11}));
+    for(const auto& echo:echoes.Snapshot())EXPECT_EQ(echo.state,EchoState::Completed);
+    EXPECT_TRUE(world.Get(entrySwitch)->active); EXPECT_TRUE(world.Get(entryDoor)->open);
+    EXPECT_TRUE(world.Get(relayPlate)->active); EXPECT_TRUE(world.Get(relayDoor)->open);
+    EXPECT_TRUE(world.Get(thirdSwitch)->active); EXPECT_TRUE(world.Get(thirdDoor)->open);
     EXPECT_FALSE(world.Get(finalDoor)->open);
 
-    const std::vector<TestAction> route = {
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Interact,Direction::East},
-        {CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South}
-    };
-    RunLiveSolution(world,echoes,player,route,liveSwitch);
-    EXPECT_TRUE(world.Get(echoSwitch)->active); EXPECT_TRUE(world.Get(firstDoor)->open);
-    EXPECT_TRUE(world.Get(echoPlate)->active); EXPECT_TRUE(world.Get(secondDoor)->open);
-    EXPECT_TRUE(world.Get(liveSwitch)->active); EXPECT_TRUE(world.Get(finalDoor)->open);
+    std::vector<TestAction> route;
+    route.insert(route.end(),3,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),3,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),5,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),5,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::East});
+    route.push_back({CommandKind::Move,Direction::South});
+    route.push_back({CommandKind::Interact,Direction::East});
+    route.insert(route.end(),2,{CommandKind::Move,Direction::South});
+    route.push_back({CommandKind::Move,Direction::East});
+    RunLiveSolution(world,echoes,player,route,finalSwitch);
+    EXPECT_TRUE(world.Get(finalSwitch)->active); EXPECT_TRUE(world.Get(finalDoor)->open);
     EXPECT_EQ(world.Get(player)->position,level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
 }
+

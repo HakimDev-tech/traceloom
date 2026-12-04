@@ -326,12 +326,15 @@ int WinButtonTop(int height) noexcept { return height < 700 ? height * 60 / 100 
 int WinButtonStep(int height) noexcept { return height < 700 ? 40 : 62; }
 int WinButtonHeight(int height) noexcept { return height < 700 ? 32 : 48; }
 void Button(SDL_Renderer* renderer,SDL_FRect rect,std::string_view label,bool selected,bool disabled=false,float hover=0.0F) {
-    const Color base=disabled?Color{22,29,39}:selected?Color{32,63,73}:kPanel;
-    Fill(renderer,rect,disabled?base:MixColor(base,Color{37,67,78},hover));
-    Outline(renderer,rect,selected?kAccent:MixColor(Color{49,68,87},kEcho,hover*0.8F));
-    if(!disabled&&(selected||hover>0.08F))Fill(renderer,{rect.x+4,rect.y+4,selected?4.0F:2.0F+2.0F*hover,rect.h-8},selected?kAccent:MixColor(kAccent,kEcho,hover));
+    const bool pressed=hover>1.05F;
+    const float hoverAmount=std::clamp(hover,0.0F,1.0F);
+    const Color base=disabled?Color{22,29,39}:pressed?Color{17,43,53}:selected?Color{32,63,73}:kPanel;
+    Fill(renderer,rect,disabled?base:MixColor(base,Color{37,67,78},hoverAmount));
+    Outline(renderer,rect,pressed?kGold:selected?kAccent:MixColor(Color{49,68,87},kEcho,hoverAmount*0.8F));
+    if(!disabled&&(selected||pressed||hoverAmount>0.08F))
+        Fill(renderer,{rect.x+4,rect.y+4,selected?4.0F:pressed?3.0F:2.0F+2.0F*hoverAmount,rect.h-8},pressed?kGold:selected?kAccent:MixColor(kAccent,kEcho,hoverAmount));
     int labelWidth=0,labelHeight=0;(void)GetTextMetrics(label,2,labelWidth,labelHeight);(void)labelWidth;
-    CenterText(renderer,label,rect.x+rect.w/2,rect.y+(rect.h-static_cast<float>(labelHeight))*0.5F,2,disabled?kMuted:selected||hover>0.25F?kText:kMuted);
+    CenterText(renderer,label,rect.x+rect.w/2,rect.y+(rect.h-static_cast<float>(labelHeight))*0.5F+(pressed?1.0F:0.0F),2,disabled?kMuted:pressed||selected||hoverAmount>0.25F?kText:kMuted);
 }
 void Background(SDL_Renderer* renderer,int width,int height) {
     Fill(renderer,{0,0,static_cast<float>(width),static_cast<float>(height)},kInk);
@@ -490,7 +493,9 @@ struct RectHit final { SDL_FRect rect{}; int action{0}; };
 class Game final {
 public:
     explicit Game(SDL_Renderer* renderer,SDL_Window* window):renderer_(renderer),window_(window){}
+    ~Game() { if(pointerCursor_){(void)SDL_SetCursor(nullptr);SDL_DestroyCursor(pointerCursor_);} }
     int Run() {
+        pointerCursor_=SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
         if(!profile_.Initialize())std::cerr<<"Could not create user profile directory; progress will remain session-only.\n";
         gHighContrast=profile_.Data().highContrast;gLanguage=profile_.Data().language;
         audio_.Initialize();audio_.SetVolume(profile_.Data().volume);audio_.SetSfxVolume(profile_.Data().sfxVolume);
@@ -508,6 +513,7 @@ public:
                     const int nextHover=Hit(mouseX_,mouseY_);
                     if(nextHover>=0&&nextHover!=hovered_)audio_.Play(Audio::Cue::Hover);
                     hovered_=nextHover;
+                    UpdatePointerCursor();
                 }
                 // Android SDL may synthesize mouse events from finger input; route mobile taps only once through finger events.
                 if(event.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&event.button.button==SDL_BUTTON_LEFT&&std::string_view(SDL_GetPlatform())!="Android")HandleClick(event.button.x,event.button.y);
@@ -586,8 +592,6 @@ private:
         // allowing several grid moves to execute at once.
         if(!pending_.empty()){message_="ONE ACTION PER TICK";messageTicks_=12;audio_.Play(Audio::Cue::Failure);return;}
         pending_.push_back({kind,direction});
-        Haptic(kind==CommandKind::Interact?18:10);
-        audio_.Play(kind==CommandKind::Interact?Audio::Cue::Interact:Audio::Cue::Move);
     }
     void Step() {
         std::vector<std::pair<EntityId,Cell>> actorPositions;
@@ -616,11 +620,16 @@ private:
             if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }
         const bool hadPlayerAction=!pending_.empty();
+        const Pending playerAction=hadPlayerAction?pending_.front():Pending{};
         pending_.clear();
-        if(hadPlayerAction&&simulationResult.rejectedCommands==0)++playerActions_;
+        if(hadPlayerAction&&simulationResult.rejectedCommands==0){
+            ++playerActions_;
+            Haptic(playerAction.kind==CommandKind::Interact?18:10);
+            audio_.Play(playerAction.kind==CommandKind::Interact?Audio::Cue::Interact:Audio::Cue::Move);
+        }
         const Uint64 motionStart=SDL_GetTicks();
         for(const auto&before:mechanismsBefore)if(const auto*entity=world_.Get(before.id)){
-            if((before.kind==MechanismKind::PressurePlate||before.kind==MechanismKind::EchoPlate)&&before.active!=entity->active&&entity->active)
+            if((before.kind==MechanismKind::PressurePlate||before.kind==MechanismKind::EchoPlate)&&before.active!=entity->active)
                 audio_.Play(Audio::Cue::Plate);
             if(before.kind==MechanismKind::Door&&before.open!=entity->open)
                 audio_.Play(Audio::Cue::Door);
@@ -813,6 +822,7 @@ private:
         else if(key==SDLK_ESCAPE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
     }
     void Activate(int action) {
+        const Screen activatedOn=screen_;
         switch(screen_){
         case Screen::Main:
             if(action==0)LoadLevel(profile_.Data().lastLevel,true);
@@ -863,6 +873,11 @@ private:
             break;
         default:break;
         }
+        if(screen_==activatedOn&&action>=0&&static_cast<std::size_t>(action)<hoverWeights_.size())
+            hoverWeights_[static_cast<std::size_t>(action)]=1.75F;
+    }
+    void UpdatePointerCursor() noexcept {
+        if(pointerCursor_)(void)SDL_SetCursor(Hit(mouseX_,mouseY_)>=0?pointerCursor_:nullptr);
     }
     void UpdateHoverAnimation() noexcept {
         const Uint64 now=SDL_GetTicks();
@@ -1087,7 +1102,7 @@ private:
         if(screen_==Screen::Pause){DrawBoard(width,height);const int panelW=std::min(460,width-30),panelTop=PausePanelTop(height),panelH=PausePanelHeight(height),buttonW=std::min(360,width-60),buttonTop=PauseButtonTop(height),buttonStep=PauseButtonStep(height),buttonH=PauseButtonHeight(height);Fill(renderer_,{static_cast<float>(width/2-panelW/2),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(width/2-panelW/2),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kAccent);CenterText(renderer_,"PAUSED",static_cast<float>(width)/2,static_cast<float>(panelTop+(height<700?20:30)),height<700?3:4,kText);const char*labels[]{"RESUME","RESTART LEVEL","SAVE GAME","LOAD GAME","OPTIONS","MAIN MENU"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,buttonTop+i*buttonStep,buttonW,buttonH),labels[i],selected_==i,false,hoverWeights_[static_cast<std::size_t>(i)]);PresentScreen();return;}
         if(screen_==Screen::Confirm){DrawBoard(width,height);const int cx=width/2,cy=height/2,panelW=std::min(440,width-20),panelH=height<700?200:220,buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;Fill(renderer_,{static_cast<float>(cx-panelW/2),static_cast<float>(cy-panelH/2),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,15,23,240});Outline(renderer_,{static_cast<float>(cx-panelW/2),static_cast<float>(cy-panelH/2),static_cast<float>(panelW),static_cast<float>(panelH)},kDanger);const char*title=confirmAction_==ConfirmAction::RestartLevel?"RESTART THIS LEVEL?":confirmAction_==ConfirmAction::LoadSave?"LOAD SAVED GAME?":"RETURN TO MAIN MENU?";CenterText(renderer_,title,static_cast<float>(cx),static_cast<float>(cy-55),height<700?1:2,kText);Button(renderer_,ButtonRect(cx-buttonW-gap/2,cy+20,buttonW,buttonH),"CANCEL",selected_==0,false,hoverWeights_[0]);Button(renderer_,ButtonRect(cx+gap/2,cy+20,buttonW,buttonH),"CONFIRM",selected_==1,false,hoverWeights_[1]);PresentScreen();return;}
         if(screen_==Screen::Main){const bool compact=CompactUi(height);const int top=MainMenuTop(height),step=MainMenuStep(height),buttonH=MainMenuButtonHeight(height),buttonW=MainMenuButtonWidth(width);Logo(renderer_,static_cast<float>(width/2-(compact?56:140)),static_cast<float>(compact?35:122),compact?2:4);CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?75:165,compact?3:5,kText);CenterText(renderer_,"A PUZZLE OF TIME, MEMORY AND MOTION",static_cast<float>(width)/2,compact?120:225,compact?1:2,kAccent);const char*labels[]{"CONTINUE","HOW TO PLAY","LEVEL SELECT","OPTIONS","CREDITS","QUIT"};for(int i=0;i<6;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,false,hoverWeights_[static_cast<std::size_t>(i)]);if(!compact)CenterText(renderer_,"RECORD A PATH. LET IT BECOME YOUR PARTNER.",static_cast<float>(width)/2,static_cast<float>(height-48),1,kMuted);PresentScreen();return;}
-        if(screen_==Screen::Levels){const bool compact=CompactLevelList(width,height);const int top=LevelListTop(width,height),step=LevelListStep(width,height),cardH=LevelCardHeight(width,height),margin=compact?20:130;CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,compact?28:92,compact?3:4,kText);const auto levels=content::Campaign();const int count=static_cast<int>(levels.size()),offset=LevelListOffset(width,height,selected_,count),visible=LevelVisibleCount(width,height,count);for(int row=0;row<visible;++row){const int i=offset+row;if(i>=count)break;const bool unlocked=static_cast<std::size_t>(i)<profile_.Data().unlocked;const auto y=top+row*step;const float hover=hoverWeights_[static_cast<std::size_t>(i)];const bool focused=selected_==i;const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));const auto rowRect=ButtonRect(margin,y,width-2*margin,cardH);Fill(renderer_,rowRect,MixColor(unlocked?kPanel:Color{18,24,34},Color{37,67,78},hover));Outline(renderer_,rowRect,focused?kAccent:MixColor(Color{48,67,87},kEcho,hover));if(hover>0.08F&&!focused)Fill(renderer_,{rowRect.x+4,rowRect.y+4,2.0F+2.0F*hover,rowRect.h-8},kEcho);const int numberW=compact?52:72,statusW=compact?82:92;const int numberX=rtl?width-margin-numberW:margin+12;const int statusX=rtl?margin+12:width-margin-statusW;const int nameW=width-2*margin-numberW-statusW-44;const int nameX=rtl?margin+statusW+24:margin+numberW+24;Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",static_cast<float>(numberX),static_cast<float>(y+(compact?14:22)),compact?1:3,unlocked?kAccent:kMuted,static_cast<float>(numberW));Text(renderer_,levels[static_cast<std::size_t>(i)].data.name,static_cast<float>(nameX),static_cast<float>(y+(compact?10:22)),compact?1:3,kText,static_cast<float>(nameW));const bool completed=(profile_.Data().completedMask&(1U<<static_cast<unsigned>(i)))!=0U;const std::string status=completed?"CLEARED":unlocked?"AVAILABLE":"LOCKED";Text(renderer_,levels[static_cast<std::size_t>(i)].objective,static_cast<float>(nameX),static_cast<float>(y+(compact?32:54)),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(nameW));Text(renderer_,status,static_cast<float>(statusX),static_cast<float>(y+(compact?14:24)),1,completed?kAccent:unlocked?kGold:kMuted,static_cast<float>(statusW));}Button(renderer_,ButtonRect(width/2-100,height-(compact?54:80),200,compact?36:48),"BACK",selected_==static_cast<int>(levels.size()),false,hoverWeights_[std::min<std::size_t>(levels.size(),hoverWeights_.size()-1)]);if(!compact)CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,static_cast<float>(height-24),2,kMuted);PresentScreen();return;}
+        if(screen_==Screen::Levels){const bool compact=CompactLevelList(width,height);const int top=LevelListTop(width,height),step=LevelListStep(width,height),cardH=LevelCardHeight(width,height),margin=compact?20:130;CenterText(renderer_,"CHAPTER SELECT",static_cast<float>(width)/2,compact?28:92,compact?3:4,kText);const auto levels=content::Campaign();const int count=static_cast<int>(levels.size()),offset=LevelListOffset(width,height,selected_,count),visible=LevelVisibleCount(width,height,count);for(int row=0;row<visible;++row){const int i=offset+row;if(i>=count)break;const bool unlocked=static_cast<std::size_t>(i)<profile_.Data().unlocked;const auto y=top+row*step;const float hover=hoverWeights_[static_cast<std::size_t>(i)];const bool pressed=hover>1.05F;const float hoverAmount=std::clamp(hover,0.0F,1.0F);const bool focused=selected_==i;const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));const auto rowRect=ButtonRect(margin,y,width-2*margin,cardH);Fill(renderer_,rowRect,MixColor(pressed?Color{17,43,53}:unlocked?kPanel:Color{18,24,34},Color{37,67,78},hoverAmount));Outline(renderer_,rowRect,pressed?kGold:focused?kAccent:MixColor(Color{48,67,87},kEcho,hoverAmount));if(pressed||hoverAmount>0.08F&&!focused)Fill(renderer_,{rowRect.x+4,rowRect.y+4,pressed?3.0F:2.0F+2.0F*hoverAmount,rowRect.h-8},pressed?kGold:kEcho);const int numberW=compact?52:72,statusW=compact?82:92;const int numberX=rtl?width-margin-numberW:margin+12;const int statusX=rtl?margin+12:width-margin-statusW;const int nameW=width-2*margin-numberW-statusW-44;const int nameX=rtl?margin+statusW+24:margin+numberW+24;Text(renderer_,unlocked?"0"+std::to_string(i+1):"LOCKED",static_cast<float>(numberX),static_cast<float>(y+(compact?14:22)),compact?1:3,unlocked?kAccent:kMuted,static_cast<float>(numberW));Text(renderer_,levels[static_cast<std::size_t>(i)].data.name,static_cast<float>(nameX),static_cast<float>(y+(compact?10:22)),compact?1:3,kText,static_cast<float>(nameW));const bool completed=(profile_.Data().completedMask&(1U<<static_cast<unsigned>(i)))!=0U;const std::string status=completed?"CLEARED":unlocked?"AVAILABLE":"LOCKED";Text(renderer_,levels[static_cast<std::size_t>(i)].objective,static_cast<float>(nameX),static_cast<float>(y+(compact?32:54)),1,unlocked?kMuted:Color{65,79,95},static_cast<float>(nameW));Text(renderer_,status,static_cast<float>(statusX),static_cast<float>(y+(compact?14:24)),1,completed?kAccent:unlocked?kGold:kMuted,static_cast<float>(statusW));}Button(renderer_,ButtonRect(width/2-100,height-(compact?54:80),200,compact?36:48),"BACK",selected_==static_cast<int>(levels.size()),false,hoverWeights_[std::min<std::size_t>(levels.size(),hoverWeights_.size()-1)]);if(!compact)CenterText(renderer_,"ESC BACK  |  ENTER PLAY",static_cast<float>(width)/2,static_cast<float>(height-24),2,kMuted);PresentScreen();return;}
         if(screen_==Screen::Tutorial){
             const int panelW=std::min(760,width-32),panelH=std::min(440,height-100),left=width/2-panelW/2,top=height/2-panelH/2;
             Fill(renderer_,{static_cast<float>(left),static_cast<float>(top),static_cast<float>(panelW),static_cast<float>(panelH)},Color{10,16,25,245});
@@ -1110,10 +1125,10 @@ private:
             CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,compact?24:48,compact?3:4,kText);
             constexpr std::array<std::string_view,kOptionCount> labels{"LANGUAGE","DISPLAY MODE","RESOLUTION","MASTER VOLUME","SFX VOLUME","HIGH CONTRAST","REDUCED MOTION","BACK"};
             for(int i=0;i<kOptionCount;++i){
-                const int y=top+i*step;const bool focused=selected_==i;const float hover=hoverWeights_[static_cast<std::size_t>(i)];
+                const int y=top+i*step;const bool focused=selected_==i;const float hover=hoverWeights_[static_cast<std::size_t>(i)];const bool pressed=hover>1.05F;const float hoverAmount=std::clamp(hover,0.0F,1.0F);
                 const SDL_FRect rect=ButtonRect(left,y,buttonW,buttonH);
-                Fill(renderer_,rect,MixColor(focused?Color{32,63,73}:kPanel,Color{37,67,78},hover));Outline(renderer_,rect,focused?kAccent:MixColor(Color{49,68,87},kEcho,hover));
-                if(focused||hover>0.08F)Fill(renderer_,{rect.x+4,rect.y+4,focused?4.0F:2.0F+2.0F*hover,rect.h-8},focused?kAccent:kEcho);
+                Fill(renderer_,rect,MixColor(pressed?Color{17,43,53}:focused?Color{32,63,73}:kPanel,Color{37,67,78},hoverAmount));Outline(renderer_,rect,pressed?kGold:focused?kAccent:MixColor(Color{49,68,87},kEcho,hoverAmount));
+                if(focused||pressed||hoverAmount>0.08F)Fill(renderer_,{rect.x+4,rect.y+4,focused?4.0F:pressed?3.0F:2.0F+2.0F*hoverAmount,rect.h-8},pressed?kGold:focused?kAccent:kEcho);
                 const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
                 const int labelX=rtl?left+190:left+16,valueX=rtl?left+16:left+buttonW-166;
                 Text(renderer_,labels[static_cast<std::size_t>(i)],static_cast<float>(labelX),static_cast<float>(y+8),2,focused||hover>0.25F?kText:kMuted,static_cast<float>(buttonW-206));
@@ -1127,7 +1142,7 @@ private:
         if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?150:300,compact?1:2,kMuted);
             CenterText(renderer_,"ACTIONS "+std::to_string(playerActions_)+"  |  ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width)/2,compact?164:324,1,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?190:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked),hoverWeights_[static_cast<std::size_t>(i)]);PresentScreen();return;}
     }
-    SDL_Renderer*renderer_{};SDL_Window*window_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
+    SDL_Renderer*renderer_{};SDL_Window*window_{};SDL_Cursor*pointerCursor_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
     float mouseX_{-1.0F},mouseY_{-1.0F};int hovered_{-1};
     Screen lastRenderedScreen_{Screen::Main};Uint64 transitionStarted_{0};bool hasRenderedScreen_{false};
     struct Motion final { EntityId actor{};Cell from{},to{};Uint64 start{}; };

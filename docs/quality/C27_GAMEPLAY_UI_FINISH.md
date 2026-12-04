@@ -21,8 +21,8 @@ Stabilize the player-facing game after the first Windows distribution test. This
 - Confirmation dialog after X now supports Left/Right and A/D focus movement between Cancel and Confirm.
 - Language and resolution are opened as dropdown selectors; Up/Down and Left/Right move through entries, Enter confirms, Escape closes.
 - Display mode remains a three-state setting and exposes separately clickable previous/next arrows.
-- Gameplay HUD replaces raw simulation tick display with player-facing move count and recording state.
-- Gameplay controls are shown as keycaps with matching keyboard bindings: WASD, E, R, X and ESC.
+- Gameplay HUD removes raw tick/action counters; it shows Echo track count, playing/holding states, and a recording action count only while recording.
+- Gameplay controls are shown as individual keycaps with matching bindings: W, A, S, D, E, R, X and ESC.
 - Recording status displays the number of recorded actions and a clear start/finalization message.
 - Victory-screen compact text spacing is adjusted to avoid overlap.
 - Door and Echo-plate glyphs use measured font metrics for centering; Arabic line height now uses the selected Arabic font metrics.

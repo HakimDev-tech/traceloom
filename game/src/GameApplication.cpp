@@ -153,7 +153,7 @@ SDL_Renderer* gTextRenderer{};
 std::unordered_map<std::string,CachedText> gTextCache{};
 std::uint64_t gTextCacheClock{};
 bool gTtfInitialized{};
-constexpr std::array<float,6> kFontSizes{16.0F,20.0F,26.0F,32.0F,40.0F,48.0F};
+constexpr std::array<float,6> kFontSizes{18.0F,22.0F,28.0F,36.0F,44.0F,52.0F};
 
 bool ContainsArabic(std::string_view value) noexcept {
     for(const char raw:value){const auto ch=static_cast<unsigned char>(raw);if(ch>=0xd8U&&ch<=0xdbU)return true;}
@@ -328,13 +328,18 @@ int WinButtonHeight(int height) noexcept { return height < 700 ? 32 : 48; }
 void Button(SDL_Renderer* renderer,SDL_FRect rect,std::string_view label,bool selected,bool disabled=false,float hover=0.0F) {
     const bool pressed=hover>1.05F;
     const float hoverAmount=std::clamp(hover,0.0F,1.0F);
+    const float lift=disabled?0.0F:hoverAmount*2.5F;
+    const SDL_FRect visual{rect.x,rect.y-lift,rect.w,rect.h};
     const Color base=disabled?Color{22,29,39}:pressed?Color{17,43,53}:selected?Color{32,63,73}:kPanel;
-    Fill(renderer,rect,disabled?base:MixColor(base,Color{37,67,78},hoverAmount));
-    Outline(renderer,rect,pressed?kGold:selected?kAccent:MixColor(Color{49,68,87},kEcho,hoverAmount*0.8F));
-    if(!disabled&&(selected||pressed||hoverAmount>0.08F))
-        Fill(renderer,{rect.x+4,rect.y+4,selected?4.0F:pressed?3.0F:2.0F+2.0F*hoverAmount,rect.h-8},pressed?kGold:selected?kAccent:MixColor(kAccent,kEcho,hoverAmount));
+    Fill(renderer,{visual.x,visual.y+4.0F,visual.w,visual.h},Color{4,9,16,static_cast<std::uint8_t>(35+hoverAmount*30)});
+    Fill(renderer,visual,disabled?base:MixColor(base,Color{43,83,96},hoverAmount));
+    if(!disabled&&hoverAmount>0.03F)
+        Outline(renderer,{visual.x-2.0F,visual.y-2.0F,visual.w+4.0F,visual.h+4.0F},Color{kEcho.r,kEcho.g,kEcho.b,static_cast<std::uint8_t>(65+hoverAmount*115)});
+    Outline(renderer,visual,pressed?kGold:selected?kAccent:MixColor(Color{49,68,87},kEcho,hoverAmount));
+    if(!disabled&&(selected||pressed||hoverAmount>0.03F))
+        Fill(renderer,{visual.x+4,visual.y+4,selected?5.0F:pressed?4.0F:3.0F+3.0F*hoverAmount,visual.h-8},pressed?kGold:selected?kAccent:MixColor(kAccent,kEcho,hoverAmount));
     int labelWidth=0,labelHeight=0;(void)GetTextMetrics(label,2,labelWidth,labelHeight);(void)labelWidth;
-    CenterText(renderer,label,rect.x+rect.w/2,rect.y+(rect.h-static_cast<float>(labelHeight))*0.5F+(pressed?1.0F:0.0F),2,disabled?kMuted:pressed||selected||hoverAmount>0.25F?kText:kMuted);
+    CenterText(renderer,label,visual.x+visual.w/2,visual.y+(visual.h-static_cast<float>(labelHeight))*0.5F+(pressed?1.0F:0.0F),2,disabled?kMuted:pressed||selected||hoverAmount>0.18F?kText:kMuted);
 }
 void Background(SDL_Renderer* renderer,int width,int height) {
     Fill(renderer,{0,0,static_cast<float>(width),static_cast<float>(height)},kInk);
@@ -346,22 +351,37 @@ void Background(SDL_Renderer* renderer,int width,int height) {
 }
 void Logo(SDL_Renderer* renderer,float x,float y,int scale) {
     const float u=static_cast<float>(std::max(1,scale));
-    const SDL_FRect frame{x,y,24.0F*u,24.0F*u};
-    Outline(renderer,frame,Color{39,67,83});
-    Outline(renderer,{x+2*u,y+2*u,20*u,20*u},kEcho);
-    Outline(renderer,{x+5*u,y+5*u,14*u,14*u},kMuted);
-    Fill(renderer,{x+10*u,y+2*u,4*u,8*u},kEcho);
-    Fill(renderer,{x+10*u,y+14*u,4*u,8*u},kAccent);
-    Fill(renderer,{x+2*u,y+10*u,8*u,4*u},Color{255,239,210});
-    Fill(renderer,{x+14*u,y+10*u,8*u,4*u},kGold);
-    Fill(renderer,{x+9*u,y+9*u,6*u,6*u},kInk);
-    Outline(renderer,{x+9*u,y+9*u,6*u,6*u},Color{255,239,210});
-    Fill(renderer,{x+11*u,y+11*u,2*u,2*u},kAccent);
-    // Four interrupted corner paths suggest a woven route around a stable core.
-    Fill(renderer,{x+4*u,y+4*u,4*u,2*u},kGold);
-    Fill(renderer,{x+16*u,y+4*u,4*u,2*u},kAccent);
-    Fill(renderer,{x+4*u,y+18*u,4*u,2*u},kAccent);
-    Fill(renderer,{x+16*u,y+18*u,4*u,2*u},kGold);
+    const float left=x+2*u,top=y+2*u,right=x+26*u,bottom=y+26*u;
+    const float cx=x+14*u,cy=y+14*u;
+    const auto stroke=[&](float x1,float y1,float x2,float y2,Color color,float thickness) {
+        SetColor(renderer,color);
+        for(int offset=-1;offset<=1;++offset) {
+            const float shift=static_cast<float>(offset)*thickness*0.34F;
+            (void)SDL_RenderLine(renderer,x1+shift,y1,x2+shift,y2);
+            (void)SDL_RenderLine(renderer,x1,y1+shift,x2,y2+shift);
+        }
+    };
+    const Color cyan=MixColor(kEcho,kAccent,0.28F);
+    const Color ivory{255,244,222};
+    const Color amber=kGold;
+    // An interlaced diamond: two paths weave around a shared central node.
+    stroke(cx,top,cx+12*u,cy,cyan,2.0F*u);
+    stroke(cx+12*u,cy,cx,bottom,cyan,2.0F*u);
+    stroke(cx,bottom,cx-12*u,cy,amber,2.0F*u);
+    stroke(cx-12*u,cy,cx,top,amber,2.0F*u);
+    stroke(x+7*u,y+8*u,x+21*u,y+8*u,ivory,1.5F*u);
+    stroke(x+21*u,y+8*u,x+21*u,y+20*u,cyan,1.5F*u);
+    stroke(x+21*u,y+20*u,x+7*u,y+20*u,ivory,1.5F*u);
+    stroke(x+7*u,y+20*u,x+7*u,y+11*u,amber,1.5F*u);
+    stroke(x+7*u,y+11*u,x+17*u,y+11*u,amber,1.5F*u);
+    stroke(x+17*u,y+11*u,x+17*u,y+17*u,cyan,1.5F*u);
+    stroke(x+17*u,y+17*u,x+11*u,y+17*u,ivory,1.5F*u);
+    Fill(renderer,{cx-2.5F*u,cy-2.5F*u,5*u,5*u},kInk);
+    Outline(renderer,{cx-3*u,cy-3*u,6*u,6*u},ivory);
+    const float pulse=0.65F+0.35F*std::sin(static_cast<float>(SDL_GetTicks())*0.003F);
+    Fill(renderer,{cx-1.2F*u,cy-1.2F*u,2.4F*u,2.4F*u},MixColor(kAccent,kGold,pulse));
+    stroke(x+2*u,y+14*u,x+5*u,y+14*u,amber,1.0F*u);
+    stroke(x+23*u,y+14*u,x+26*u,y+14*u,cyan,1.0F*u);
 }
 namespace profile = content::profile;
 using Profile = profile::Profile;
@@ -880,6 +900,10 @@ private:
         if(pointerCursor_)(void)SDL_SetCursor(Hit(mouseX_,mouseY_)>=0?pointerCursor_:nullptr);
     }
     void UpdateHoverAnimation() noexcept {
+        // Re-hit-test every frame so a stationary pointer stays synchronized
+        // when a menu, modal, or screen changes beneath it.
+        hovered_=Hit(mouseX_,mouseY_);
+        UpdatePointerCursor();
         const Uint64 now=SDL_GetTicks();
         const float delta=lastHoverUpdate_==0?0.016F:std::clamp(static_cast<float>(now-lastHoverUpdate_)/1000.0F,0.0F,0.05F);
         lastHoverUpdate_=now;
@@ -1089,9 +1113,12 @@ private:
         const float t=std::clamp(static_cast<float>(now-transitionStarted_)/260.0F,0.0F,1.0F);
         const float eased=t*t*(3.0F-2.0F*t);
         const auto alpha=static_cast<std::uint8_t>(220.0F*(1.0F-eased));
-        if(alpha>0){
-            int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
-            Fill(renderer_,{0.0F,0.0F,static_cast<float>(width),static_cast<float>(height)},Color{5,10,18,alpha});
+        int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
+        if(alpha>0)Fill(renderer_,{0.0F,0.0F,static_cast<float>(width),static_cast<float>(height)},Color{5,10,18,alpha});
+        if(t<1.0F&&!profile_.Data().reducedMotion) {
+            const float sweepY=static_cast<float>(height)*(1.0F-eased);
+            const auto sweepAlpha=static_cast<std::uint8_t>(190.0F*(1.0F-eased));
+            Fill(renderer_,{0.0F,sweepY,static_cast<float>(width),2.0F},Color{kAccent.r,kAccent.g,kAccent.b,sweepAlpha});
         }
         SDL_RenderPresent(renderer_);
     }

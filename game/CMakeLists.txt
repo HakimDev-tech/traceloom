@@ -19,6 +19,10 @@ if(TLE_BUILD_GAME)
         target_compile_features(traceloom_game PRIVATE cxx_std_20)
         set_target_properties(traceloom_game PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
         tle_enable_warnings(traceloom_game)
+        add_custom_command(TARGET traceloom_game POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                ${PROJECT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:traceloom_game>/assets
+            VERBATIM)
         if(WIN32)
             add_custom_command(TARGET traceloom_game POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:traceloom_game> $<TARGET_FILE_DIR:traceloom_game>

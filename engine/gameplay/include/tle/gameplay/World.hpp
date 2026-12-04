@@ -24,7 +24,7 @@ enum class WorldError:std::uint8_t{None,InvalidWorld,OutOfBounds,EntityLimit,Inv
 struct SpawnResult final{WorldError error{WorldError::None};EntityId id{};};
 struct CollisionResult final{EntityId entity{};Cell cell{};bool trigger{false};};
 struct CommandExecution final{GameplayCommand command{};WorldError error{WorldError::None};EntityId resolvedTarget{};[[nodiscard]] constexpr bool Succeeded()const noexcept{return error==WorldError::None;}};
-struct AdvanceResult final{WorldError error{WorldError::None};std::uint64_t completedTick{0};std::size_t executedCommands{0},rejectedCommands{0};std::vector<CommandExecution> commandResults{};[[nodiscard]] constexpr bool Succeeded()const noexcept{return error==WorldError::None;}};
+struct AdvanceResult final{WorldError error{WorldError::None};std::uint64_t completedTick{0};std::size_t executedCommands{0},rejectedCommands{0};std::vector<CommandExecution> commandResults{};[[nodiscard]] bool Succeeded()const noexcept{return error==WorldError::None;}};
 enum class SystemPhase:std::uint8_t{AfterCommands,AfterCollision,AfterMechanisms};
 using SystemCallback=std::function<WorldError(class World&)>;
 struct SystemDescriptor final{SystemPhase phase{SystemPhase::AfterCommands};std::string name{};SystemCallback callback{};};

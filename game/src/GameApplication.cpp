@@ -411,7 +411,7 @@ private:
 };
 class Audio final {
 public:
-    enum class Cue : std::uint8_t { Hover,Click,Move,Interact,Record,Echo,Success,Blocked,Failure,Count };
+    enum class Cue : std::uint8_t { Hover,Click,Move,Interact,Plate,Door,Record,Echo,Success,Blocked,Failure,Count };
     void Initialize() {
         if(!SDL_InitSubSystem(SDL_INIT_AUDIO)||!MIX_Init()) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO,"SDL_mixer initialization unavailable: %s",SDL_GetError());
@@ -430,7 +430,7 @@ public:
             base=rawBase;SDL_free(rawBase);
         }
         constexpr std::array<std::string_view,static_cast<std::size_t>(Cue::Count)> files{
-            "hover.wav","click.wav","move.wav","interact.wav","record.wav","echo.wav","success.wav","blocked.wav","failure.wav"
+            "hover.wav","click.wav","move.wav","interact.wav","plate.wav","door.wav","record.wav","echo.wav","success.wav","blocked.wav","failure.wav"
         };
         for(std::size_t i=0;i<files.size();++i) {
             const auto path=android?(std::string{"assets/audio/"}+std::string(files[i])):(base/"assets/audio"/files[i]).string();
@@ -590,8 +590,12 @@ private:
     }
     void Step() {
         std::vector<std::pair<EntityId,Cell>> actorPositions;
-        for(const auto id:world_.Entities())if(const auto*entity=world_.Get(id);entity&&entity->actor!=ActorKind::None)
-            actorPositions.emplace_back(id,entity->position);
+        struct MechanismBefore final {EntityId id{};MechanismKind kind{MechanismKind::None};bool active{false},open{false};};
+        std::vector<MechanismBefore> mechanismsBefore;
+        for(const auto id:world_.Entities())if(const auto*entity=world_.Get(id)){
+            if(entity->actor!=ActorKind::None)actorPositions.emplace_back(id,entity->position);
+            if(entity->mechanism!=MechanismKind::None)mechanismsBefore.push_back({id,entity->mechanism,entity->active,entity->open});
+        }
         order_=1;
         for(const auto&pending:pending_){
             GameplayCommand command{world_.Tick()+1,order_++,pending.kind,player_,{},pending.direction};
@@ -614,6 +618,12 @@ private:
         pending_.clear();
         if(hadPlayerAction&&simulationResult.rejectedCommands==0)++playerActions_;
         const Uint64 motionStart=SDL_GetTicks();
+        for(const auto&before:mechanismsBefore)if(const auto*entity=world_.Get(before.id)){
+            if((before.kind==MechanismKind::PressurePlate||before.kind==MechanismKind::EchoPlate)&&before.active!=entity->active&&entity->active)
+                audio_.Play(Audio::Cue::Plate);
+            if(before.kind==MechanismKind::Door&&before.open!=entity->open)
+                audio_.Play(Audio::Cue::Door);
+        }
         for(const auto&[actor,from]:actorPositions)if(const auto*entity=world_.Get(actor);entity&&entity->position!=from){
             std::erase_if(motions_,[actor](const Motion&motion){return motion.actor==actor;});
             motions_.push_back({actor,from,entity->position,motionStart});

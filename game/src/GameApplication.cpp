@@ -706,7 +706,7 @@ private:
         const auto tickBeforeAdvance=world_.Tick();
         const auto*playerBefore=world_.Get(player_);
         const Cell playerPositionBefore=playerBefore?playerBefore->position:Cell{};
-        const std::uint8_t playerInteractionRangeBefore=playerBefore?playerBefore->interactionRange:0;
+        const std::uint32_t playerInteractionRangeBefore=playerBefore?playerBefore->interactionRange:0U;
         const bool hadPlayerAction=!pending_.empty();
         const Pending playerAction=hadPlayerAction?pending_.front():Pending{};
         GameplayCommand recordedCommand{};

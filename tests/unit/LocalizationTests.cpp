@@ -34,6 +34,19 @@ TEST(Localization, CampaignNamesAreTranslatedInsideDynamicLabels) {
     EXPECT_EQ(Localize("LEVEL 2 DUAL SIGNAL",Language::Spanish),"NIVEL 2 SEÑAL DOBLE");
 }
 
+TEST(Localization, GameplayHudLabelsAreTranslatedForAllSixLanguages) {
+    constexpr std::array languages{Language::Arabic,Language::French,Language::English,Language::Spanish,Language::German,Language::Italian};
+    for(const auto language:languages) {
+        EXPECT_NE(Translate("PLATES",language),"PLATES");
+        EXPECT_NE(Translate("ECHO PLATES",language),"ECHO PLATES");
+        EXPECT_NE(Translate("DOORS",language),"DOORS");
+        EXPECT_NE(Translate("SWITCHES",language),"SWITCHES");
+        EXPECT_NE(Translate("INTERACT",language),"INTERACT");
+        EXPECT_NE(Translate("PAUSE",language),"PAUSE");
+    }
+    EXPECT_EQ(Localize("ECHO TRACKS: 2/3",Language::French),"PISTES D’ÉCHO: 2/3");
+}
+
 TEST(Localization, UnknownTextFallsBackWithoutCorruption) {
     constexpr std::string_view value="A future untranslated debug marker";
     EXPECT_EQ(Localize(value,Language::Italian),value);

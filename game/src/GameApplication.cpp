@@ -283,7 +283,9 @@ float TextWidth(std::string_view value,int scale) {
     int width=0,height=0;return GetTextMetrics(value,scale,width,height)?static_cast<float>(width):0.0F;
 }
 float TextLineHeight(int scale) {
-    const auto*font=gLatinFonts[static_cast<std::size_t>(FontIndex(scale))];
+    const auto index=static_cast<std::size_t>(FontIndex(scale));
+    const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
+    const auto*font=rtl&&gArabicFonts[index]?gArabicFonts[index]:gLatinFonts[index];
     return font?static_cast<float>(TTF_GetFontLineSkip(font)+3):static_cast<float>(8*scale);
 }
 void CenterText(SDL_Renderer* renderer,std::string_view value,float center,float y,int scale,Color color) {
@@ -643,7 +645,7 @@ private:
         trackStart_=player->position;
         const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
         if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
-        recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Play(Audio::Cue::Record);
+        recording_=true;recordedActions_=0;message_="RECORDING STARTED - PRESS R TO FINISH";messageTicks_=36;Haptic(24);audio_.Play(Audio::Cue::Record);
     }
     void FinishTrack() {
         const auto error=recorder_.Finalize(world_.Tick());
@@ -689,6 +691,8 @@ private:
                     // commands already accepted by the live world.
                     recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
                     message_="RECORDING ERROR";messageTicks_=36;
+                } else {
+                    ++recordedActions_;
                 }
             }
         }
@@ -897,7 +901,7 @@ private:
         if(screen_==Screen::Win){MenuKey(key,3);return;}
         if(screen_!=Screen::Playing)return;
         if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Play(Audio::Cue::Click);return;}
-        if(key==SDLK_R){if(recording_)recordStopRequested_=true;else StartTrack();return;}
+        if(key==SDLK_R){if(recording_){recordStopRequested_=true;message_="FINALIZING RECORDING";messageTicks_=36;}else StartTrack();return;}
         if(key==SDLK_F11){ToggleFullscreen();return;}
         if(key==SDLK_X){AskConfirmation(ConfirmAction::RestartLevel);return;}
         if(key==SDLK_E||key==SDLK_SPACE||key==SDLK_F)Queue(CommandKind::Interact);
@@ -908,10 +912,14 @@ private:
     }
     void AskConfirmation(ConfirmAction action){confirmAction_=action;screen_=Screen::Confirm;selected_=0;}
     void MenuKey(SDL_Keycode key,int count) {
-        if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
+        // The confirmation dialog is laid out horizontally: left/right must
+        // move focus between CANCEL and CONFIRM, not leave focus unchanged.
+        if(screen_==Screen::Confirm&&(key==SDLK_LEFT||key==SDLK_A||key==SDLK_RIGHT||key==SDLK_D)) {
+            selected_=selected_==0?1:0;
+        } else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
         else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%count;
         else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}
-        else if(key==SDLK_ESCAPE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
+        else if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
     }
     void Activate(int action) {
         const Screen activatedOn=screen_;
@@ -1109,10 +1117,21 @@ private:
                 Outline(renderer_,tile,MixColor(kDanger,kAccent,openBlend));
                 const float shutterWidth=tile.w*0.44F*(1.0F-openBlend);
                 if(shutterWidth>0.5F)Fill(renderer_,{tile.x+(tile.w-shutterWidth)*0.5F,tile.y+3,shutterWidth,tile.h-6},MixColor(Color{170,75,82},Color{60,150,125},openBlend));
-                Text(renderer_,e->open?"O":"X",tile.x+tile.w/2-5,tile.y+tile.h/2-7,2,kText);
+                {
+                    const std::string_view glyph=e->open?"O":"X";
+                    int glyphWidth=0,glyphHeight=0;
+                    (void)GetTextMetrics(glyph,1,glyphWidth,glyphHeight);
+                    Text(renderer_,glyph,tile.x+(tile.w-static_cast<float>(glyphWidth))*0.5F,
+                         tile.y+(tile.h-static_cast<float>(glyphHeight))*0.5F,1,kText);
+                }
             }
             else if(e->mechanism==MechanismKind::Switch){Fill(renderer_,tile,Color{65,61,49});Outline(renderer_,tile,e->active?kAccent:kGold);if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.004F);const auto alpha=static_cast<std::uint8_t>(75.0F+145.0F*pulse);Outline(renderer_,{tile.x-cellF*0.06F,tile.y-cellF*0.06F,tile.w+cellF*0.12F,tile.h+cellF*0.12F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.48F,tile.w*0.6F,tile.h*0.18F},e->active?kAccent:kGold);Fill(renderer_,{tile.x+cellF*0.46F,tile.y+cellF*0.2F,tile.w*0.13F,tile.h*0.5F},Color{225,217,187});}
-            else if(e->mechanism==MechanismKind::EchoPlate){Fill(renderer_,tile,Color{46,44,72});Outline(renderer_,tile,e->active?kAccent:Color{190,130,255});Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{120,82,155});Text(renderer_,"E",tile.x+tile.w/2-3,tile.y+tile.h/2-4,1,kText);if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
+            else if(e->mechanism==MechanismKind::EchoPlate){Fill(renderer_,tile,Color{46,44,72});Outline(renderer_,tile,e->active?kAccent:Color{190,130,255});Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{120,82,155});{
+                    int glyphWidth=0,glyphHeight=0;
+                    (void)GetTextMetrics("E",1,glyphWidth,glyphHeight);
+                    Text(renderer_,"E",tile.x+(tile.w-static_cast<float>(glyphWidth))*0.5F,
+                         tile.y+(tile.h-static_cast<float>(glyphHeight))*0.5F,1,kText);
+                }if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
             else if(e->mechanism==MechanismKind::PressurePlate){Fill(renderer_,tile,Color{38,62,76});Outline(renderer_,tile,e->active?kAccent:kEcho);Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{67,106,127});if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
             else if(e->mechanism==MechanismKind::Trigger){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.0035F);const auto alpha=static_cast<std::uint8_t>(70.0F+150.0F*pulse);Fill(renderer_,tile,Color{46,60,64});Outline(renderer_,tile,kGold);Outline(renderer_,{tile.x-cellF*0.08F,tile.y-cellF*0.08F,tile.w+cellF*0.16F,tile.h+cellF*0.16F},Color{kGold.r,kGold.g,kGold.b,alpha});Fill(renderer_,{tile.x+cellF*0.28F,tile.y+cellF*0.28F,tile.w*0.44F,tile.h*0.44F},Color{94,125,95});Outline(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},kGold);}
             if(e->actor==ActorKind::Player){Fill(renderer_,{tile.x+cellF*0.24F,tile.y+cellF*0.22F,tile.w*0.52F,tile.h*0.58F},kGold);Outline(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.18F,tile.w*0.6F,tile.h*0.66F},Color{255,227,165});Fill(renderer_,{tile.x+cellF*0.33F,tile.y+cellF*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);Fill(renderer_,{tile.x+cellF*0.55F,tile.y+cellF*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);}
@@ -1138,13 +1157,19 @@ private:
             Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
-            const std::string statusLine="ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+mechanismStatus;
+            const std::string statusLine="ECHO "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
+                "  |  PLATES "+std::to_string(activePlates+activeEchoPlates)+"/"+std::to_string(totalPlates+totalEchoPlates)+
+                "  |  OPEN GATES "+std::to_string(openDoors)+"/"+std::to_string(totalDoors);
             Text(renderer_,statusLine,20,106,1,kEcho,static_cast<float>(width-40));
             const std::string hintLine=messageTicks_>0?message_:level.hint;
             WrappedText(renderer_,hintLine,20,126,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
-            const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/250U)%2U==0U;
+            const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/350U)%2U==0U;
             const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
-            Text(renderer_,recording_?"REC ON":"REC OFF",static_cast<float>(rtl?20:width-100),66,1,recording_&&recordBlink?kDanger:kMuted,80.0F);
+            const std::string recordLabel=recording_?"REC  "+std::to_string(recordedActions_):"R  RECORD";
+            const float recordWidth=recording_?96.0F:88.0F;
+            const float recordX=static_cast<float>(rtl?20:std::max(20,width-static_cast<int>(recordWidth)-20));
+            if(recording_)Fill(renderer_,{recordX-10.0F,66.0F,recordWidth+14.0F,22.0F},Color{67,31,39,210});
+            Text(renderer_,recordLabel,recordX,68,1,recording_&&recordBlink?kDanger:kMuted,recordWidth);
         }else{
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent,static_cast<float>(panelW-42));
             Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText,static_cast<float>(panelW-42));
@@ -1168,12 +1193,10 @@ private:
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1,!profile_.Data().reducedMotion);Text(renderer_,"TRACELOOM",52,18,2,kText);
         if(width>=850){
-            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-390),20,1,kMuted);
-            Text(renderer_,"ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width-255),20,1,kGold);
-            Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-125),20,1,kMuted);
+            Text(renderer_,"MOVES "+std::to_string(playerActions_),static_cast<float>(width-230),20,1,kMuted);
+            Text(renderer_,recording_?"● RECORDING":"R  RECORD",static_cast<float>(width-112),20,1,recording_?kDanger:kAccent,100.0F);
         }else{
-            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-170),20,1,kMuted);
-            Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-76),20,1,kMuted);
+            Text(renderer_,"MOVES "+std::to_string(playerActions_),static_cast<float>(width-150),20,1,kMuted);
         }
     }
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
@@ -1277,7 +1300,7 @@ private:
     struct DoorMotion final { EntityId door{};bool wasOpen{false};Uint64 start{}; };
     std::vector<Motion> motions_{};
     std::vector<DoorMotion> doorMotions_{};
-    std::uint32_t playerActions_{0},levelRestarts_{0};
+    std::uint32_t playerActions_{0},levelRestarts_{0},recordedActions_{0};
     std::array<float,32> hoverWeights_{};Uint64 lastHoverUpdate_{0};
     struct TutorialPage final { std::string_view title; std::string_view body; };
     static constexpr std::array<TutorialPage,5> tutorialPages_{{

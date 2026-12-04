@@ -23,6 +23,13 @@ void ValidateLayout(const std::array<NormalizedRect, 7>& layout) {
 }
 }
 
+TEST(TouchControlLayout, CompactGameplayBreakpointIsSharedAcrossViewportDimensions) {
+    EXPECT_FALSE(IsCompactGameplayViewport(1200, 640));
+    EXPECT_TRUE(IsCompactGameplayViewport(1200, 639));
+    EXPECT_TRUE(IsCompactGameplayViewport(959, 780));
+    EXPECT_FALSE(IsCompactGameplayViewport(960, 640));
+}
+
 TEST(TouchControlLayout, StandardControlsRemainInBoundsAndDisjoint) {
     ValidateLayout(TouchControlLayout(false));
 }

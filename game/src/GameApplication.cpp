@@ -804,7 +804,7 @@ private:
     void MenuKey(SDL_Keycode key,int count) {
         if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
         else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%count;
-        else if(key==SDLK_RETURN||key==SDLK_SPACE)audio_.Play(Audio::Cue::Click);Activate(selected_);
+        else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}
         else if(key==SDLK_ESCAPE){if(screen_==Screen::Pause)screen_=Screen::Playing;else if(screen_==Screen::Confirm){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}else screen_=Screen::Main;}
     }
     void Activate(int action) {

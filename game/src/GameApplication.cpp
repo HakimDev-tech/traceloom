@@ -155,7 +155,7 @@ bool gTtfInitialized{};
 constexpr std::array<float,6> kFontSizes{16.0F,20.0F,26.0F,32.0F,40.0F,48.0F};
 
 bool ContainsArabic(std::string_view value) noexcept {
-    for(const unsigned char ch:value) if(ch>=0xd8U&&ch<=0xdbU)return true;
+    for(const char raw:value){const auto ch=static_cast<unsigned char>(raw);if(ch>=0xd8U&&ch<=0xdbU)return true;}
     return false;
 }
 int FontIndex(int scale) noexcept { return std::clamp(scale-1,0,5); }
@@ -169,9 +169,9 @@ void InitializeText(SDL_Renderer* renderer) {
     const bool android=std::string_view(SDL_GetPlatform())=="Android";
     std::filesystem::path base;
     if(!android){
-        char* rawBase=SDL_GetBasePath();
+        const char* rawBase=SDL_GetBasePath();
         if(!rawBase)return;
-        base=rawBase;SDL_free(rawBase);
+        base=rawBase;
     }
     const auto latinPath=android?std::string{"assets/fonts/NotoSans-Variable.ttf"}:(base/"assets/fonts/NotoSans-Variable.ttf").string();
     const auto arabicPath=android?std::string{"assets/fonts/NotoSansArabic-Variable.ttf"}:(base/"assets/fonts/NotoSansArabic-Variable.ttf").string();
@@ -417,7 +417,7 @@ public:
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO,"SDL_mixer initialization unavailable: %s",SDL_GetError());
             return;
         }
-        mixer_=MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,nullptr);
+        mixer_=MIX_CreateMixerDevice(static_cast<SDL_AudioDeviceID>(0xFFFFFFFFu),nullptr);
         if(!mixer_) {
             SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO,"Audio device unavailable: %s",SDL_GetError());
             MIX_Quit();return;
@@ -425,9 +425,9 @@ public:
         const bool android=std::string_view(SDL_GetPlatform())=="Android";
         std::filesystem::path base;
         if(!android){
-            char* rawBase=SDL_GetBasePath();
+            const char* rawBase=SDL_GetBasePath();
             if(!rawBase)return;
-            base=rawBase;SDL_free(rawBase);
+            base=rawBase;
         }
         constexpr std::array<std::string_view,static_cast<std::size_t>(Cue::Count)> files{
             "hover.wav","click.wav","move.wav","interact.wav","plate.wav","door.wav","record.wav","echo.wav","success.wav","blocked.wav","failure.wav"
@@ -779,7 +779,7 @@ private:
             if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=previousScreen_;selected_=0;}
             else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+kOptionCount-1)%kOptionCount;
             else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%kOptionCount;
-            else if(key==SDLK_RETURN||key==SDLK_SPACE)audio_.Play(Audio::Cue::Click);Activate(selected_);
+            else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}
             else if(key==SDLK_LEFT||key==SDLK_MINUS)AdjustOption(-1);
             else if(key==SDLK_RIGHT||key==SDLK_EQUALS)AdjustOption(1);
             else if(key==SDLK_F11)ToggleFullscreen();
@@ -975,7 +975,7 @@ private:
         for(const auto id:world_.Entities()){
             const auto*e=world_.Get(id);if(!e)continue;
             const auto visual=InterpolatedPosition(e->id,e->position);
-            const SDL_FRect tile{static_cast<float>(ox+visual.first*cell),static_cast<float>(oy+visual.second*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
+            const SDL_FRect tile{static_cast<float>(ox)+visual.first*static_cast<float>(cell),static_cast<float>(oy)+visual.second*static_cast<float>(cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
             if(e->mechanism==MechanismKind::Door){Fill(renderer_,tile,e->open?Color{30,95,80}:Color{122,54,63});Outline(renderer_,tile,e->open?kAccent:kDanger);Fill(renderer_,{tile.x+cellF*0.28F,tile.y+3,tile.w*0.44F,tile.h-6},e->open?Color{60,150,125}:Color{170,75,82});Text(renderer_,e->open?"O":"X",tile.x+tile.w/2-5,tile.y+tile.h/2-7,2,kText);}
             else if(e->mechanism==MechanismKind::Switch){Fill(renderer_,tile,Color{65,61,49});Outline(renderer_,tile,e->active?kAccent:kGold);if(e->active){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.004F);const auto alpha=static_cast<std::uint8_t>(75.0F+145.0F*pulse);Outline(renderer_,{tile.x-cellF*0.06F,tile.y-cellF*0.06F,tile.w+cellF*0.12F,tile.h+cellF*0.12F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.48F,tile.w*0.6F,tile.h*0.18F},e->active?kAccent:kGold);Fill(renderer_,{tile.x+cellF*0.46F,tile.y+cellF*0.2F,tile.w*0.13F,tile.h*0.5F},Color{225,217,187});}
             else if(e->mechanism==MechanismKind::EchoPlate){Fill(renderer_,tile,Color{46,44,72});Outline(renderer_,tile,e->active?kAccent:Color{190,130,255});Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{120,82,155});Text(renderer_,"E",tile.x+tile.w/2-3,tile.y+tile.h/2-4,1,kText);if(e->active){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}

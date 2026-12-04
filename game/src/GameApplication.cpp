@@ -435,14 +435,17 @@ public:
     bool DeleteProgress() {
         if(!initialized_)return false;
         std::error_code ec;
+        std::vector<std::filesystem::path> saveFiles;
         for(std::filesystem::directory_iterator it(root_,ec),end;!ec&&it!=end;it.increment(ec)) {
             const auto name=it->path().filename().string();
-            if(name.starts_with("gameplay-level-")&&it->path().extension()==".tles") {
-                std::filesystem::remove(it->path(),ec);
-                if(ec)return false;
-            }
+            if(name.starts_with("gameplay-level-")&&it->path().extension()==".tles")
+                saveFiles.push_back(it->path());
         }
         if(ec)return false;
+        for(const auto&savePath:saveFiles) {
+            std::filesystem::remove(savePath,ec);
+            if(ec)return false;
+        }
         std::filesystem::remove(root_/"profile.bin",ec);
         if(ec)return false;
         data_.unlocked=1;

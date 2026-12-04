@@ -735,9 +735,17 @@ private:
                 playerActionSucceeded=playerAfter&&playerAfter->position!=playerPositionBefore;
             }else{
                 for(const auto&before:mechanismsBefore)if(const auto*after=world_.Get(before.id)){
-                    if(before.active!=after->active||before.open!=after->open){
-                        playerActionSucceeded=true;
-                        break;
+                    const bool interactable=before.kind==MechanismKind::Switch||
+                        before.kind==MechanismKind::Door||before.kind==MechanismKind::Trigger;
+                    const auto*player=world_.Get(player_);
+                    if(interactable&&player&&before.active!=after->active||interactable&&player&&before.open!=after->open){
+                        const auto*beforePlayer=playerBefore;
+                        const int dx=beforePlayer?std::abs(beforePlayer->position.x-after->position.x):9999;
+                        const int dy=beforePlayer?std::abs(beforePlayer->position.y-after->position.y):9999;
+                        if(dx+dy<=static_cast<int>(player->interactionRange)){
+                            playerActionSucceeded=true;
+                            break;
+                        }
                     }
                 }
             }
@@ -994,7 +1002,7 @@ private:
     }
     void HandleKey(SDL_Keycode key) {
         if(screen_==Screen::Main){MenuKey(key,6);return;}
-        if(screen_==Screen::Levels){MenuKey(key,static_cast<int>(content::Campaign().size())+1);return;}
+        if(screen_==Screen::Levels){MenuKey(key,static_cast<int>(profile_.Data().unlocked)+1);return;}
         if(screen_==Screen::Tutorial){
             if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=Screen::Main;selected_=0;}
             else if(key==SDLK_LEFT||key==SDLK_A||key==SDLK_RIGHT||key==SDLK_D){

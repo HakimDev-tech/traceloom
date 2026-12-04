@@ -1245,7 +1245,7 @@ private:
         const bool android=std::string_view(SDL_GetPlatform())=="Android";
         const bool narrowHud=width<720;
         const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
-        const int boardTop=integratedHud?(narrowHud?254:214):96;
+        const int boardTop=integratedHud?(narrowHud?264:224):96;
         const int touchZonePercent=integratedHud?41:45;
         const int bottomReserve=android?(height*touchZonePercent+99)/100+28:(height>=680?56:16);
         const int availableW=integratedHud?width-24:width-440;
@@ -1324,16 +1324,16 @@ private:
         const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/350U)%2U==0U;
         const std::string mechanismStatus=std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  |  "+std::string(content::Translate("ECHO PLATES",language))+" "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  |  "+std::string(content::Translate("SWITCHES",language))+" "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(integratedHud){
-            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?190:150)},Color{21,31,47,245});
+            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?200:160)},Color{21,31,47,245});
             Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),static_cast<float>(narrowHud?190:150)},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,88,1,kText,static_cast<float>(width-40),narrowHud?3:2);
             const std::string statusLine=std::string(content::Translate("ECHOES",language))+" "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+
                 "  |  "+std::string(content::Translate("PLAY",language))+" "+std::to_string(playingEchoes)+
                 "  |  "+std::string(content::Translate("HOLD",language))+" "+std::to_string(holdingEchoes);
-            Text(renderer_,statusLine,20,narrowHud?156:132,1,kEcho,static_cast<float>(width-40));
+            Text(renderer_,statusLine,20,narrowHud?162:138,1,kEcho,static_cast<float>(width-40));
             const std::string hintLine=messageTicks_>0?message_:level.hint;
-            WrappedText(renderer_,hintLine,20,narrowHud?180:154,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),narrowHud?3:2);
+            WrappedText(renderer_,hintLine,20,narrowHud?186:160,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),narrowHud?3:2);
             const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
             const auto recWord=content::Translate("REC",language);
             if(recording_) {

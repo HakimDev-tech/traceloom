@@ -580,10 +580,10 @@ private:
         if(restart)++levelRestarts_;else levelRestarts_=0;
         playerActions_=0;
         currentLevel_=index;profile_.Mutable().lastLevel=static_cast<std::uint8_t>(index);profile_.Save();
-        tracks_.clear();motions_.clear();recording_=false;pending_.clear();selected_=0;
+        tracks_.clear();motions_.clear();doorMotions_.clear();recording_=false;pending_.clear();selected_=0;
         const auto result=InitializeLevel(campaign[index].data);
         if(!result.Succeeded()){screen_=Screen::Main;return;}
-        world_=result.world;echoes_=EchoSystem{};player_={};motions_.clear();
+        world_=result.world;echoes_=EchoSystem{};player_={};motions_.clear();doorMotions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         initialSnapshot_=world_.Snapshot();
         if(trySave&&profile_.Ready()&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
@@ -598,7 +598,7 @@ private:
     void RebuildWithTracks() {
         const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
         if(!result.Succeeded()){screen_=Screen::Main;return;}
-        world_=result.world;echoes_=EchoSystem{};pending_.clear();motions_.clear();
+        world_=result.world;echoes_=EchoSystem{};pending_.clear();motions_.clear();doorMotions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&track:tracks_){
             const auto spawned=echoes_.Spawn(world_,track.tape,track.spawn);
@@ -713,7 +713,7 @@ private:
         if(!profile_.Ready()){message_="LOAD UNAVAILABLE";messageTicks_=36;return;}
         SaveData save{};
         if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
-        player_={};tracks_.clear();motions_.clear();
+        player_={};tracks_.clear();motions_.clear();doorMotions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});
         screen_=Screen::Playing;message_="SAVE RESTORED";messageTicks_=36;

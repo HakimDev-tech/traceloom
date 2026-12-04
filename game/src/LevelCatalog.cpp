@@ -328,30 +328,36 @@ std::span<const LevelDefinition> Campaign() noexcept {
                 std::move(walls), std::move(p)));
         }
         {
-            constexpr std::uint32_t width = 20;
+            constexpr std::uint32_t width = 22;
             const std::uint32_t firstGate[]{5};
-            const std::uint32_t secondGate[]{11};
-            const std::uint32_t finalGate[]{16};
+            const std::uint32_t relayGate[]{10};
+            const std::uint32_t thirdGate[]{15};
+            const std::uint32_t finalGate[]{19};
             auto walls = Divider(width, 4, firstGate);
-            auto secondWalls = Divider(width, 8, secondGate);
-            auto finalWalls = Divider(width, 11, finalGate);
-            walls.insert(walls.end(), secondWalls.begin(), secondWalls.end());
+            auto relayWalls = Divider(width, 8, relayGate);
+            auto thirdWalls = Divider(width, 12, thirdGate);
+            auto finalWalls = Divider(width, 15, finalGate);
+            walls.insert(walls.end(), relayWalls.begin(), relayWalls.end());
+            walls.insert(walls.end(), thirdWalls.begin(), thirdWalls.end());
             walls.insert(walls.end(), finalWalls.begin(), finalWalls.end());
             std::vector<LevelPlacement> p;
             p.push_back({Actor({2, 2}, ActorKind::Player), {}});
-            const auto firstDoor = p.size();
+            const auto entryDoor = p.size();
             p.push_back({Mechanism({5, 4}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({5, 3}, MechanismKind::Switch), firstDoor});
-            const auto secondDoor = p.size();
-            p.push_back({Mechanism({11, 8}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({10, 7}, MechanismKind::EchoPlate), secondDoor});
+            p.push_back({Mechanism({4, 3}, MechanismKind::Switch), entryDoor});
+            const auto relayDoor = p.size();
+            p.push_back({Mechanism({10, 8}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({10, 7}, MechanismKind::EchoPlate), relayDoor});
+            const auto thirdDoor = p.size();
+            p.push_back({Mechanism({15, 12}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({14, 11}, MechanismKind::Switch), thirdDoor});
             const auto finalDoor = p.size();
-            p.push_back({Mechanism({16, 11}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({16, 10}, MechanismKind::Switch), finalDoor});
-            p.push_back({Mechanism({18, 13}, MechanismKind::Trigger), {}});
-            result.push_back(MakeLevel(12, "LAST THREAD", width, 15, {2, 2}, {18, 13},
-                "One Echo opens the first gate, another holds the relay beyond it. Open the final gate yourself.",
-                "The first Echo must interact, not just stand. The second cannot cross until the first switch is held.",
+            p.push_back({Mechanism({19, 15}, MechanismKind::Door, true), {}});
+            p.push_back({Mechanism({18, 14}, MechanismKind::Switch), finalDoor});
+            p.push_back({Mechanism({20, 16}, MechanismKind::Trigger), {}});
+            result.push_back(MakeLevel(12, "LAST THREAD", width, 18, {2, 2}, {20, 16},
+                "Chain three Echoes: open the entry switch, hold the relay plate, then activate the far switch. Open the final gate yourself.",
+                "Each Echo must reach its mechanism in sequence. The relay Echo cannot cross until the previous Echo is holding the plate.",
                 std::move(walls), std::move(p)));
         }
         return result;

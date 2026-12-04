@@ -16,35 +16,31 @@ bool EchoCellAllowed(const World& world, Cell cell, EntityId ignore) {
 }
 }
 recording::RecordingError GameplayRecorder::Start(simulation::SimulationState initial,EntityId actor){if(!actor.IsValid())return recording::RecordingError::InvalidCommand;const auto error=session_.Start(initial);if(error==recording::RecordingError::None)actor_=actor;return error;}
-recording::RecordingError GameplayRecorder::Record(const GameplayCommand&command,simulation::Tick current){if(!actor_.IsValid()||command.actor!=actor_)return recording::RecordingError::InvalidCommand;if(command.kind==CommandKind::Interact&&command.target.IsValid())return recording::RecordingError::UnsupportedCommand;std::int64_t action=0;switch(command.kind){case CommandKind::Move:switch(command.direction){case Direction::North:action=1;break;case Direction::East:action=2;break;case Direction::South:action=3;break;case Direction::West:action=4;break;}break;case CommandKind::Interact:action=5;break;default:return recording::RecordingError::InvalidCommand;}return session_.Record({command.targetTick,command.order,action},current);}
+recording::RecordingError GameplayRecorder::Record(const GameplayCommand&command,simulation::Tick current,EntityId resolvedTarget){if(!actor_.IsValid()||command.actor!=actor_)return recording::RecordingError::InvalidCommand;std::int64_t action=0;switch(command.kind){case CommandKind::Move:switch(command.direction){case Direction::North:action=1;break;case Direction::East:action=2;break;case Direction::South:action=3;break;case Direction::West:action=4;break;}break;case CommandKind::Interact:{action=5;const auto target=command.target.IsValid()?command.target:resolvedTarget;if(target.IsValid()){if(target.index>=4096U)return recording::RecordingError::UnsupportedCommand;const auto token=(static_cast<std::uint64_t>(target.generation)<<12U)|(static_cast<std::uint64_t>(target.index)+1U);action=static_cast<std::int64_t>((token<<3U)|5U);}break;}default:return recording::RecordingError::InvalidCommand;}return session_.Record({command.targetTick,command.order,action},current);}
 recording::RecordingError GameplayRecorder::Finalize(simulation::Tick finalTick){if(!actor_.IsValid())return recording::RecordingError::InvalidState;return session_.Finalize(finalTick);}
-bool EchoSystem::ValidTape(const recording::RecordingData&t)noexcept{if(recording::Validate(t)!=recording::RecordingError::None)return false;for(const auto&c:t.commands)if(c.command.delta<1||c.command.delta>5)return false;return true;}
+namespace { bool DecodeEchoAction(std::int64_t encoded,EchoAction& action,EntityId& target) noexcept { target={}; if(encoded>=1&&encoded<=5){action=static_cast<EchoAction>(encoded);return true;} if(encoded<=0)return false;const auto value=static_cast<std::uint64_t>(encoded);const auto code=value&7U;if(code!=5U)return false;const auto token=value>>3U;const auto indexPlusOne=static_cast<std::uint32_t>(token&0xfffU);const auto generation=token>>12U;if(indexPlusOne==0U||indexPlusOne>4096U||generation==0U||generation>std::numeric_limits<std::uint32_t>::max())return false;action=EchoAction::Interact;target={indexPlusOne-1U,static_cast<std::uint32_t>(generation)};return true;} }
+bool EchoSystem::ValidTape(const recording::RecordingData&t)noexcept{if(recording::Validate(t)!=recording::RecordingError::None)return false;for(const auto&entry:t.commands){EchoAction action{};EntityId target{};if(!DecodeEchoAction(entry.command.delta,action,target))return false;}return true;}
 EchoResult EchoSystem::Spawn(World& w,const recording::RecordingData& tape,Cell cell) {
     if(!ValidTape(tape))return{EchoError::InvalidRecording,{}};
     if(echoes_.size()>=kMaxEchoes)return{EchoError::Limit,{}};
 
-    // Every rehearsal is rebuilt from the level's canonical tick zero. A tape
-    // recorded after another Echo has advanced therefore needs its timeline
-    // rebased, while preserving every relative delay between player actions.
+    // Rehearsals rebuild from the level's canonical tick zero. A track
+    // recorded later in that rehearsal already carries absolute level ticks;
+    // preserve those ticks so its Echo waits for the same beat. Only shift a
+    // tape forward when spawning it into a world that is already past its start.
     recording::RecordingData normalized=tape;
     const auto sourceStart=normalized.initialState.GetTick();
     const auto targetStart=w.Tick();
     if(sourceStart>normalized.finalTick)return{EchoError::InvalidRecording,{}};
-    const auto shift=[sourceStart,targetStart](std::uint64_t tick,std::uint64_t& out) {
-        if(tick<sourceStart)return false;
-        const auto relative=tick-sourceStart;
-        if(relative>std::numeric_limits<std::uint64_t>::max()-targetStart)return false;
-        out=targetStart+relative;
-        return true;
-    };
-    std::uint64_t rebasedFinal{};
-    if(!shift(normalized.finalTick,rebasedFinal))return{EchoError::InvalidRecording,{}};
-    for(auto& entry:normalized.commands) {
-        std::uint64_t rebasedTick{};
-        if(!shift(entry.command.targetTick,rebasedTick))return{EchoError::InvalidRecording,{}};
-        entry.command.targetTick=rebasedTick;
+    if(sourceStart<targetStart){
+        const auto offset=targetStart-sourceStart;
+        if(normalized.finalTick>std::numeric_limits<std::uint64_t>::max()-offset)return{EchoError::InvalidRecording,{}};
+        normalized.finalTick+=offset;
+        for(auto& entry:normalized.commands){
+            if(entry.command.targetTick>std::numeric_limits<std::uint64_t>::max()-offset)return{EchoError::InvalidRecording,{}};
+            entry.command.targetTick+=offset;
+        }
     }
-    normalized.finalTick=rebasedFinal;
     normalized.initialState=simulation::SimulationState{targetStart,tape.initialState.GetValue()};
     if(!ValidTape(normalized))return{EchoError::InvalidRecording,{}};
 
@@ -93,11 +89,13 @@ WorldError EchoSystem::Advance(World& world,AdvanceResult* result) {
         if (echo.replay.GetStatus().currentTick != previousTick) return WorldError::InvalidSnapshot;
         while (nextCursors[index] < echo.tape.commands.size() &&
                echo.tape.commands[nextCursors[index]].command.targetTick == nextTick) {
-            const auto action = static_cast<EchoAction>(echo.tape.commands[nextCursors[index]].command.delta);
+            EchoAction action{};EntityId recordedTarget{};
+            if(!DecodeEchoAction(echo.tape.commands[nextCursors[index]].command.delta,action,recordedTarget))return WorldError::InvalidCommand;
             GameplayCommand command{};
             command.targetTick = nextTick;
             command.order = order++;
             command.actor = echo.actor;
+            command.target = recordedTarget;
             command.kind = CommandKind::Interact;
             switch (action) {
                 case EchoAction::MoveNorth: command.kind = CommandKind::Move; command.direction = Direction::North; break;
@@ -126,6 +124,17 @@ WorldError EchoSystem::Advance(World& world,AdvanceResult* result) {
     if (!worldStep.Succeeded()) {
         (void)world.Restore(before);
         return worldStep.error;
+    }
+    for (std::size_t index=0;index<echoes_.size();++index) {
+        const auto& echo=echoes_[index];
+        if(echo.state!=EchoState::Running)continue;
+        const auto expected=nextCursors[index]-echo.cursor;
+        std::size_t succeeded=0;
+        for(const auto& execution:worldStep.commandResults)if(execution.command.actor==echo.actor){
+            if(!execution.Succeeded()){(void)world.Restore(before);return WorldError::SystemFailure;}
+            ++succeeded;
+        }
+        if(succeeded!=expected){(void)world.Restore(before);return WorldError::SystemFailure;}
     }
     for (const auto& echo : echoes_) {
         if (echo.state != EchoState::Running) continue;

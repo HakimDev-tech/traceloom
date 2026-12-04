@@ -28,10 +28,19 @@ if(TLE_BUILD_GAME)
 
     if(NOT ANDROID)
         add_executable(tle_ui_gameplay_automation ui_SDLGameplayAutomation.cpp ${PROJECT_SOURCE_DIR}/game/src/GameApplication.cpp)
-        target_link_libraries(tle_ui_gameplay_automation PRIVATE tle_platform tle_input tle_gameplay tle_simulation traceloom_content SDL3::SDL3)
+        target_link_libraries(tle_ui_gameplay_automation PRIVATE tle_platform tle_input tle_gameplay tle_simulation traceloom_content SDL3::SDL3 SDL3_ttf::SDL3_ttf SDL3_mixer::SDL3_mixer)
         target_compile_features(tle_ui_gameplay_automation PRIVATE cxx_std_20)
         set_target_properties(tle_ui_gameplay_automation PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
         tle_enable_warnings(tle_ui_gameplay_automation)
+        add_custom_command(TARGET tle_ui_gameplay_automation POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                ${PROJECT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tle_ui_gameplay_automation>/assets
+            VERBATIM)
+        if(WIN32)
+            add_custom_command(TARGET tle_ui_gameplay_automation POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:tle_ui_gameplay_automation> $<TARGET_FILE_DIR:tle_ui_gameplay_automation>
+                COMMAND_EXPAND_LISTS VERBATIM)
+        endif()
         add_test(NAME ui_gameplay_automation COMMAND tle_ui_gameplay_automation)
         set_tests_properties(ui_gameplay_automation PROPERTIES TIMEOUT 30 LABELS "ui;integration" ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
     endif()

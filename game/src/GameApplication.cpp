@@ -1005,7 +1005,8 @@ private:
             const std::string hintLine="ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+(messageTicks_>0?message_:level.hint);
             WrappedText(renderer_,hintLine,20,106,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
             const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;
-            Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(width-100),66,1,recording_&&recordBlink?kDanger:kMuted);
+            const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
+            Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(rtl?20:width-100),66,1,recording_&&recordBlink?kDanger:kMuted,80.0F);
         }else{
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent,static_cast<float>(panelW-42));
             Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText,static_cast<float>(panelW-42));

@@ -177,12 +177,20 @@ TEST(Echo, RejectedPlaybackCommandRollsBackWithoutAdvancingCursor){
     EXPECT_EQ(w.Snapshot(),before);const auto state=echoes.Snapshot();ASSERT_EQ(state.size(),1U);
     EXPECT_EQ(state[0].replayTick,0U);EXPECT_EQ(state[0].commandCursor,0U);EXPECT_EQ(state[0].state,EchoState::Running);
 }
-TEST(Echo, SpawnPreservesAbsoluteTimelineOffset){
-    World w{4,2};recording::RecordingData tape{};tape.initialState=simulation::SimulationState{4,0};tape.finalTick=6;
-    tape.commands.push_back({simulation::ValueDeltaCommand{6,1,static_cast<std::int64_t>(EchoAction::MoveEast)}});
-    EchoSystem echoes;const auto created=echoes.Spawn(w,tape,{0,0});ASSERT_TRUE(created.Succeeded());
-    for(int tick=0;tick<5;++tick){ASSERT_EQ(echoes.Advance(w),WorldError::None);EXPECT_EQ(w.Get(created.actor)->position,(Cell{0,0}));}
-    ASSERT_EQ(echoes.Advance(w),WorldError::None);EXPECT_EQ(w.Get(created.actor)->position,(Cell{1,0}));
+TEST(Echo, SpawnPreservesAbsoluteTimelineOffsetAcrossMultipleTracks){
+    World w{4,3};recording::RecordingData firstTape{};firstTape.initialState=simulation::SimulationState{0,0};firstTape.finalTick=1;
+    firstTape.commands.push_back({simulation::ValueDeltaCommand{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}});
+    recording::RecordingData delayedTape{};delayedTape.initialState=simulation::SimulationState{4,0};delayedTape.finalTick=6;
+    delayedTape.commands.push_back({simulation::ValueDeltaCommand{6,1,static_cast<std::int64_t>(EchoAction::MoveSouth)}});
+    EchoSystem echoes;const auto first=echoes.Spawn(w,firstTape,{0,0});ASSERT_TRUE(first.Succeeded());
+    const auto delayed=echoes.Spawn(w,delayedTape,{0,1});ASSERT_TRUE(delayed.Succeeded());
+    for(int tick=0;tick<5;++tick){
+        ASSERT_EQ(echoes.Advance(w),WorldError::None);
+        EXPECT_EQ(w.Get(first.actor)->position,(Cell{1,0}));
+        EXPECT_EQ(w.Get(delayed.actor)->position,(Cell{0,1}));
+    }
+    ASSERT_EQ(echoes.Advance(w),WorldError::None);
+    EXPECT_EQ(w.Get(delayed.actor)->position,(Cell{0,2}));
 }
 TEST(GameplayRecording, InteractTapeRetainsTheExactResolvedMechanism){
     World w{4,2};auto player=w.Spawn(Player({0,0}));ASSERT_TRUE(player.id.IsValid());

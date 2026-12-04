@@ -1007,8 +1007,10 @@ private:
     void MenuKey(SDL_Keycode key,int count) {
         // The confirmation dialog is laid out horizontally: left/right must
         // move focus between CANCEL and CONFIRM, not leave focus unchanged.
-        if(screen_==Screen::Confirm&&(key==SDLK_LEFT||key==SDLK_A||key==SDLK_RIGHT||key==SDLK_D)) {
-            selected_=selected_==0?1:0;
+        if(screen_==Screen::Confirm&&(key==SDLK_LEFT||key==SDLK_A)) {
+            selected_=0;
+        } else if(screen_==Screen::Confirm&&(key==SDLK_RIGHT||key==SDLK_D)) {
+            selected_=1;
         } else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+count-1)%count;
         else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%count;
         else if(key==SDLK_RETURN||key==SDLK_SPACE){audio_.Play(Audio::Cue::Click);Activate(selected_);}

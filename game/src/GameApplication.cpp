@@ -1210,18 +1210,30 @@ private:
         Text(renderer_,action,x+keyWidth+8.0F,y+4.0F,1,kMuted,actionWidth+2.0F);
         return keyWidth+8.0F+actionWidth;
     }
+    float DrawMoveKeycaps(float x,float y) {
+        constexpr std::array<std::string_view,4> keys{"W","A","S","D"};
+        for(const auto key:keys) {
+            Fill(renderer_,{x,y,26.0F,26.0F},Color{24,35,49});
+            Outline(renderer_,{x,y,26.0F,26.0F},kEcho);
+            CenterText(renderer_,key,x+13.0F,y+4.0F,1,kText);
+            x+=30.0F;
+        }
+        const float labelWidth=TextWidth("MOVE / ARROWS",1);
+        Text(renderer_,"MOVE / ARROWS",x+4.0F,y+4.0F,1,kMuted,labelWidth+2.0F);
+        return 120.0F+4.0F+labelWidth;
+    }
     void DrawKeyboardHints(int width,int height) {
         if(width<900||height<680)return;
         const float gap=12.0F;
-        const float totalWidth=
-            52.0F+8.0F+TextWidth("MOVE",1)+
+        const float moveWidth=120.0F+4.0F+TextWidth("MOVE / ARROWS",1);
+        const float totalWidth=moveWidth+
             26.0F+8.0F+TextWidth("INTERACT",1)+
             26.0F+8.0F+TextWidth("RECORD",1)+
             26.0F+8.0F+TextWidth("RESTART",1)+
             52.0F+8.0F+TextWidth("PAUSE",1)+gap*4.0F;
         float x=(static_cast<float>(width)-totalWidth)*0.5F;
         const float y=static_cast<float>(height)-36.0F;
-        x+=DrawKeyHint(x,y,"WASD","MOVE",kEcho)+gap;
+        x+=DrawMoveKeycaps(x,y)+gap;
         x+=DrawKeyHint(x,y,"E","INTERACT",kGold)+gap;
         x+=DrawKeyHint(x,y,"R","RECORD",kDanger)+gap;
         x+=DrawKeyHint(x,y,"X","RESTART",kGold)+gap;

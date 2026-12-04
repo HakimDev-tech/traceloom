@@ -249,10 +249,20 @@ public:
     void Save() {
         if(!initialized_)return;
         std::vector<std::uint8_t> bytes;
-        if(profile::Encode(data_,bytes)!=profile::CodecError::None)return;
-        (void)tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
+        const auto encoded=profile::Encode(data_,bytes);
+        if(encoded!=profile::CodecError::None){
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Profile encoding failed (%u)",static_cast<unsigned>(encoded));
+            return;
+        }
+        const auto written=tle::core::AtomicWriteFile(root_/"profile.bin",bytes);
+        if(written!=tle::core::AtomicFileError::None)
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Profile write failed (%u)",static_cast<unsigned>(written));
     }
 private:
+    std::filesystem::path root_{};
+    bool initialized_{false};
+    Profile data_{};
+
     void Load() {
         std::ifstream file(root_/"profile.bin",std::ios::binary);
         if(!file)return;
@@ -458,7 +468,7 @@ private:
         if(player&&!recording_&&player->position==content::Campaign()[currentLevel_].goal){CompleteLevel();}
     }
     void CompleteLevel() {
-        SDL_Log("TRACELOOM_LEVEL_COMPLETE:%zu",currentLevel_+1);
+        SDL_Log("TRACELOOM_LEVEL_COMPLETE:%u",static_cast<unsigned>(currentLevel_+1));
         audio_.SetTheme(Audio::Theme::Victory);
         screen_=Screen::Win;recording_=false;pending_.clear();audio_.Tone(523.25F,0.18F);audio_.Tone(783.99F,0.22F);
         profile_.Mutable().completedMask=static_cast<std::uint16_t>(profile_.Data().completedMask|(1U<<currentLevel_));
@@ -594,7 +604,7 @@ private:
         int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
         const float x=nx*static_cast<float>(width),y=ny*static_cast<float>(height);
         if(screen_!=Screen::Playing){HandleClick(x,y);return;}
-        const auto layout=ui::TouchControlLayout(height<600);
+        const auto layout=ui::TouchControlLayout(ui::IsCompactGameplayViewport(width,height));
         for(std::size_t i=0;i<layout.size();++i){
             if(!ui::Contains(layout[i],nx,ny))continue;
             switch(static_cast<ui::TouchAction>(i)){
@@ -656,11 +666,21 @@ private:
     }
     void DrawBoard(int width,int height) {
         const auto&level=content::Campaign()[currentLevel_];
-        const int minCell=height<700?16:24;
-        const int cell=std::clamp(std::min((height-170)/static_cast<int>(level.data.height),(width-440)/static_cast<int>(level.data.width)),minCell,42);
+        const bool compactGame=width<960||height<640;
+        const bool android=std::string_view(SDL_GetPlatform())=="Android";
+        const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
+        const int boardTop=compactGame?128:96;
+        const int touchZonePercent=compactGame?41:45;
+        const int bottomReserve=android?(height*touchZonePercent+99)/100+28:16;
+        const int availableW=compactGame?width-24:width-440;
+        const int availableH=height-boardTop-bottomReserve-24;
+        const int fitCell=std::min(availableW/gridW,availableH/gridH);
+        const int cell=std::clamp(fitCell,compactGame?5:6,42);
         const float cellF=static_cast<float>(cell);
-        const int ox=36,oy=96;
-        Fill(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{19,28,41});
+        const int boardW=cell*gridW,boardH=cell*gridH;
+        const int ox=compactGame?std::max(12,(width-boardW)/2):36;
+        const int oy=compactGame?boardTop+std::max(0,(availableH-boardH)/2):96;
+        Fill(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(boardW+24),static_cast<float>(boardH+24)},Color{19,28,41});
         for(int y=0;y<static_cast<int>(level.data.height);++y)for(int x=0;x<static_cast<int>(level.data.width);++x){
             const SDL_FRect tile{static_cast<float>(ox+x*cell),static_cast<float>(oy+y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
             Fill(renderer_,tile,((x+y)%2)==0?Color{33,45,60}:Color{29,40,54});
@@ -679,11 +699,9 @@ private:
             else if(e->actor==ActorKind::Echo){const float pulse=0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.008F);const auto alpha=static_cast<std::uint8_t>(100.0F+130.0F*pulse);Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.2F,tile.w*0.6F,tile.h*0.6F},Color{38,126,160});Outline(renderer_,{tile.x+cellF*0.1F,tile.y+cellF*0.1F,tile.w*0.8F,tile.h*0.8F},Color{kEcho.r,kEcho.g,kEcho.b,alpha});Fill(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},Color{130,231,255});}
         }
         Outline(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{54,81,102});
-        const int panelX=ox+cell*static_cast<int>(level.data.width)+36;
-        const bool compactGame=height<600;
-        const int panelTop=compactGame?68:80,panelH=height-panelTop-(compactGame?88:112),panelW=width-panelX-28;
-        Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
-        const float panelTextWidth=static_cast<float>(compactGame?std::max(60,panelW-150):panelW-42);
+        const int panelX=compactGame?width+20:ox+boardW+36;
+        const int panelTop=80,panelH=height-panelTop-112,panelW=compactGame?0:width-panelX-28;
+        if(!compactGame)Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
         std::size_t activePlates=0,totalPlates=0,activeEchoPlates=0,totalEchoPlates=0,openDoors=0,totalDoors=0,activeSwitches=0,totalSwitches=0;
         for(const auto id:world_.Entities()){
             const auto*entity=world_.Get(id);if(!entity)continue;
@@ -694,23 +712,15 @@ private:
         }
         const std::string mechanismStatus="PLT "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  EPL "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  DR "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  SW "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(compactGame){
-            Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+12),82,1,kAccent);
-            Text(renderer_,level.data.name,static_cast<float>(panelX+12),100,1,kText);
-            Text(renderer_,"OBJECTIVE",static_cast<float>(panelX+12),122,1,kGold);
-            WrappedText(renderer_,level.objective,static_cast<float>(panelX+12),138,1,kText,panelTextWidth,2);
-            WrappedText(renderer_,level.hint,static_cast<float>(panelX+12),154,1,kMuted,panelTextWidth,2);
-            Text(renderer_,"TRACKS "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+12),174,1,kEcho);
-            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?(recordBlink?"REC ON":"REC   "):"REC OFF",static_cast<float>(panelX+12),190,1,recording_&&recordBlink?kDanger:kMuted);
-            Text(renderer_,"ECHOES",static_cast<float>(panelX+12),236,1,kEcho);
-            int row=252;
-            for(const auto&track:echoes_.Snapshot()){
-                const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
-                Text(renderer_,state,static_cast<float>(panelX+12),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho);
-                row+=14;
-            }
-            if(tracks_.empty())Text(renderer_,"NO TRACK",static_cast<float>(panelX+12),static_cast<float>(row),1,kMuted);
-            Text(renderer_,mechanismStatus,static_cast<float>(panelX+12),220,1,kGold,panelTextWidth);
-            if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+12),static_cast<float>(height-38),1,kGold,panelTextWidth);
+            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),58.0F},Color{21,31,47,245});
+            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),58.0F},Color{49,68,87});
+            Text(renderer_,"L"+std::to_string(currentLevel_+1)+" "+level.data.name,20,68,1,kAccent,static_cast<float>(std::max(1,width-112)));
+            WrappedText(renderer_,level.objective,20,82,1,kText,static_cast<float>(width-40),1);
+            const std::string hintLine="TR "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  "+(messageTicks_>0?message_:level.hint);
+            WrappedText(renderer_,hintLine,20,94,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
+            Text(renderer_,mechanismStatus,20,108,1,kGold,static_cast<float>(width-40));
+            const bool recordBlink=(SDL_GetTicks()/250U)%2U==0U;
+            Text(renderer_,recording_?(recordBlink?"REC":"REC "):"IDLE",static_cast<float>(width-56),68,1,recording_&&recordBlink?kDanger:kMuted);
         }else{
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1),static_cast<float>(panelX+18),100,2,kAccent);
             Text(renderer_,level.data.name,static_cast<float>(panelX+18),128,2,kText);
@@ -735,13 +745,13 @@ private:
             if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),static_cast<float>(row),1,kMuted);
             if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(panelW-40));
         }
-        if(std::string_view(SDL_GetPlatform())=="Android")DrawTouchControls(width,height);
+        if(android)DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1);Text(renderer_,"TRACELOOM",52,18,2,kText);
         Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-200),20,2,kMuted);
     }
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
-        const bool compact=height<600;
+        const bool compact=ui::IsCompactGameplayViewport(width,height);
         const auto layout=ui::TouchControlLayout(compact);
         std::array<SDL_FRect,7> buttons{};
         for(std::size_t i=0;i<layout.size();++i){

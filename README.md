@@ -232,3 +232,11 @@ MIT. See LICENSE; dependencies retain upstream licenses.
 - Flagged narrow-screen gameplay board/sidebar geometry as the highest-priority responsive risk; also recorded HUD width-mode, options label collision and touch-target verification.
 - Added a viewport/input acceptance matrix. No speculative visual rewrite or gameplay change made before a rendered baseline is available.
 - Static source review only; build, screenshots, device and usability checks pending. See `docs/quality/C24_UI_UX_AUDIT.md` and `docs/quality/C24_UI_ACCEPTANCE_MATRIX.md`.
+
+
+## C25 — Responsive Gameplay UI (implementation pending validation)
+
+- Added a compact gameplay HUD and centered board fitting on narrow/short viewports (width < 960 or height < 640).
+- Wide HUD/sidebar retained; board fit now uses both available dimensions.
+- Android touch controls use the same compact breakpoint for layout and hit testing, with bottom space reserved for controls.
+- Simulation and persistence behavior unchanged. Source review only; build/runtime/device validation pending. See `docs/quality/C25_RESPONSIVE_GAMEPLAY.md` and `docs/quality/C25_TEST_CHECKLIST.md`.

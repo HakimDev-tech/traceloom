@@ -516,6 +516,8 @@ public:
     ~Game() { if(pointerCursor_){(void)SDL_SetCursor(nullptr);SDL_DestroyCursor(pointerCursor_);} }
     int Run() {
         pointerCursor_=SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+        (void)SDL_GetMouseState(&mouseX_,&mouseY_);
+        UpdatePointerCursor();
         if(!profile_.Initialize())std::cerr<<"Could not create user profile directory; progress will remain session-only.\n";
         gHighContrast=profile_.Data().highContrast;gLanguage=profile_.Data().language;
         audio_.Initialize();audio_.SetVolume(profile_.Data().volume);audio_.SetSfxVolume(profile_.Data().sfxVolume);
@@ -651,8 +653,11 @@ private:
         for(const auto&before:mechanismsBefore)if(const auto*entity=world_.Get(before.id)){
             if((before.kind==MechanismKind::PressurePlate||before.kind==MechanismKind::EchoPlate)&&before.active!=entity->active)
                 audio_.Play(Audio::Cue::Plate);
-            if(before.kind==MechanismKind::Door&&before.open!=entity->open)
+            if(before.kind==MechanismKind::Door&&before.open!=entity->open){
+                std::erase_if(doorMotions_,[&before](const DoorMotion&motion){return motion.door==before.id;});
+                doorMotions_.push_back({before.id,before.open,motionStart});
                 audio_.Play(Audio::Cue::Door);
+            }
         }
         for(const auto&[actor,from]:actorPositions)if(const auto*entity=world_.Get(actor);entity&&entity->position!=from){
             std::erase_if(motions_,[actor](const Motion&motion){return motion.actor==actor;});
@@ -1018,17 +1023,34 @@ private:
             Fill(renderer_,{tile.x+2,tile.y+2,tile.w-4,2},Color{42,58,72});
             if(world_.IsBlocked({x,y})){Fill(renderer_,tile,Color{11,16,25});Outline(renderer_,tile,Color{45,61,76});Fill(renderer_,{tile.x+4,tile.y+4,tile.w-8,tile.h-8},Color{22,31,43});}
         }
+        std::erase_if(doorMotions_,[](const DoorMotion&motion){return SDL_GetTicks()-motion.start>=260;});
+        for(int layer=0;layer<2;++layer){
         for(const auto id:world_.Entities()){
             const auto*e=world_.Get(id);if(!e)continue;
+            if((e->actor!=ActorKind::None)!=(layer==1))continue;
             const auto visual=InterpolatedPosition(e->id,e->position);
             const SDL_FRect tile{static_cast<float>(ox)+visual.first*static_cast<float>(cell),static_cast<float>(oy)+visual.second*static_cast<float>(cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
-            if(e->mechanism==MechanismKind::Door){Fill(renderer_,tile,e->open?Color{30,95,80}:Color{122,54,63});Outline(renderer_,tile,e->open?kAccent:kDanger);Fill(renderer_,{tile.x+cellF*0.28F,tile.y+3,tile.w*0.44F,tile.h-6},e->open?Color{60,150,125}:Color{170,75,82});Text(renderer_,e->open?"O":"X",tile.x+tile.w/2-5,tile.y+tile.h/2-7,2,kText);}
+            if(e->mechanism==MechanismKind::Door){
+                float openBlend=e->open?1.0F:0.0F;
+                if(!profile_.Data().reducedMotion)for(const auto&motion:doorMotions_)if(motion.door==e->id){
+                    const float t=std::clamp(static_cast<float>(SDL_GetTicks()-motion.start)/240.0F,0.0F,1.0F);
+                    const float eased=t*t*(3.0F-2.0F*t);
+                    openBlend=motion.wasOpen?1.0F-eased:eased;
+                    break;
+                }
+                Fill(renderer_,tile,MixColor(Color{122,54,63},Color{30,95,80},openBlend));
+                Outline(renderer_,tile,MixColor(kDanger,kAccent,openBlend));
+                const float shutterWidth=tile.w*0.44F*(1.0F-openBlend);
+                if(shutterWidth>0.5F)Fill(renderer_,{tile.x+(tile.w-shutterWidth)*0.5F,tile.y+3,shutterWidth,tile.h-6},MixColor(Color{170,75,82},Color{60,150,125},openBlend));
+                Text(renderer_,e->open?"O":"X",tile.x+tile.w/2-5,tile.y+tile.h/2-7,2,kText);
+            }
             else if(e->mechanism==MechanismKind::Switch){Fill(renderer_,tile,Color{65,61,49});Outline(renderer_,tile,e->active?kAccent:kGold);if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.004F);const auto alpha=static_cast<std::uint8_t>(75.0F+145.0F*pulse);Outline(renderer_,{tile.x-cellF*0.06F,tile.y-cellF*0.06F,tile.w+cellF*0.12F,tile.h+cellF*0.12F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.48F,tile.w*0.6F,tile.h*0.18F},e->active?kAccent:kGold);Fill(renderer_,{tile.x+cellF*0.46F,tile.y+cellF*0.2F,tile.w*0.13F,tile.h*0.5F},Color{225,217,187});}
             else if(e->mechanism==MechanismKind::EchoPlate){Fill(renderer_,tile,Color{46,44,72});Outline(renderer_,tile,e->active?kAccent:Color{190,130,255});Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{120,82,155});Text(renderer_,"E",tile.x+tile.w/2-3,tile.y+tile.h/2-4,1,kText);if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
             else if(e->mechanism==MechanismKind::PressurePlate){Fill(renderer_,tile,Color{38,62,76});Outline(renderer_,tile,e->active?kAccent:kEcho);Fill(renderer_,{tile.x+cellF*0.18F,tile.y+cellF*0.35F,tile.w*0.64F,tile.h*0.3F},e->active?kAccent:Color{67,106,127});if(e->active){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.006F);const auto alpha=static_cast<std::uint8_t>(110.0F+120.0F*pulse);Outline(renderer_,{tile.x+cellF*0.05F,tile.y+cellF*0.05F,tile.w-cellF*0.1F,tile.h-cellF*0.1F},Color{kAccent.r,kAccent.g,kAccent.b,alpha});}}
             else if(e->mechanism==MechanismKind::Trigger){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.0035F);const auto alpha=static_cast<std::uint8_t>(70.0F+150.0F*pulse);Fill(renderer_,tile,Color{46,60,64});Outline(renderer_,tile,kGold);Outline(renderer_,{tile.x-cellF*0.08F,tile.y-cellF*0.08F,tile.w+cellF*0.16F,tile.h+cellF*0.16F},Color{kGold.r,kGold.g,kGold.b,alpha});Fill(renderer_,{tile.x+cellF*0.28F,tile.y+cellF*0.28F,tile.w*0.44F,tile.h*0.44F},Color{94,125,95});Outline(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},kGold);}
             if(e->actor==ActorKind::Player){Fill(renderer_,{tile.x+cellF*0.24F,tile.y+cellF*0.22F,tile.w*0.52F,tile.h*0.58F},kGold);Outline(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.18F,tile.w*0.6F,tile.h*0.66F},Color{255,227,165});Fill(renderer_,{tile.x+cellF*0.33F,tile.y+cellF*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);Fill(renderer_,{tile.x+cellF*0.55F,tile.y+cellF*0.31F,tile.w*0.12F,tile.h*0.12F},kInk);}
             else if(e->actor==ActorKind::Echo){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.008F);const auto alpha=static_cast<std::uint8_t>(100.0F+130.0F*pulse);Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.2F,tile.w*0.6F,tile.h*0.6F},Color{38,126,160});Outline(renderer_,{tile.x+cellF*0.1F,tile.y+cellF*0.1F,tile.w*0.8F,tile.h*0.8F},Color{kEcho.r,kEcho.g,kEcho.b,alpha});Fill(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},Color{130,231,255});}
+        }
         }
         Outline(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{54,81,102});
         const int panelX=integratedHud?width+20:ox+boardW+36;
@@ -1173,7 +1195,9 @@ private:
     float mouseX_{-1.0F},mouseY_{-1.0F};int hovered_{-1};
     Screen lastRenderedScreen_{Screen::Main};Uint64 transitionStarted_{0};bool hasRenderedScreen_{false};
     struct Motion final { EntityId actor{};Cell from{},to{};Uint64 start{}; };
+    struct DoorMotion final { EntityId door{};bool wasOpen{false};Uint64 start{}; };
     std::vector<Motion> motions_{};
+    std::vector<DoorMotion> doorMotions_{};
     std::uint32_t playerActions_{0},levelRestarts_{0};
     std::array<float,32> hoverWeights_{};Uint64 lastHoverUpdate_{0};
     struct TutorialPage final { std::string_view title; std::string_view body; };

@@ -1367,7 +1367,8 @@ private:
         Logo(renderer_,22,17,1,!profile_.Data().reducedMotion);Text(renderer_,"TRACELOOM",52,18,2,kText);
         if(width>=850){
             Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-230),20,1,kMuted);
-            Text(renderer_,recording_?"● RECORDING":"R  RECORD",static_cast<float>(width-112),20,1,recording_?kDanger:kAccent,100.0F);
+            const std::string topRecordLabel=recording_?"● "+std::string(content::Translate("REC",language))+" "+std::to_string(recordedActions_):"R  "+std::string(content::Translate("RECORD",language));
+            Text(renderer_,topRecordLabel,static_cast<float>(width-112),20,1,recording_?kDanger:kAccent,100.0F);
         }else{
             Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-150),20,1,kMuted);
         }

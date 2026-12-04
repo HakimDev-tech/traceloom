@@ -144,6 +144,7 @@ std::array<TTF_Font*,6> gArabicFonts{};
 SDL_Renderer* gTextRenderer{};
 std::unordered_map<std::string,CachedText> gTextCache{};
 std::uint64_t gTextCacheClock{};
+bool gTtfInitialized{};
 constexpr std::array<float,6> kFontSizes{14.0F,18.0F,24.0F,30.0F,38.0F,46.0F};
 
 bool ContainsArabic(std::string_view value) noexcept {
@@ -157,7 +158,7 @@ TTF_Font* SelectFont(std::string_view value,int scale) noexcept {
 }
 void InitializeText(SDL_Renderer* renderer) {
     if(!TTF_Init()) { SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"SDL_ttf initialization failed: %s",SDL_GetError()); return; }
-    gTextRenderer=renderer;
+    gTtfInitialized=true;gTextRenderer=renderer;
     char* rawBase=SDL_GetBasePath();
     if(!rawBase)return;
     const std::filesystem::path base{rawBase};
@@ -179,7 +180,7 @@ void ShutdownText() noexcept {
     for(auto*font:gArabicFonts)if(font)TTF_CloseFont(font);
     gLatinFonts.fill(nullptr);gArabicFonts.fill(nullptr);
     gTextRenderer=nullptr;
-    TTF_Quit();
+    if(gTtfInitialized){TTF_Quit();gTtfInitialized=false;}
 }
 bool GetTextMetrics(std::string_view value,int scale,int& width,int& height) {
     const auto localized=content::Localize(value,static_cast<content::Language>(gLanguage));value=localized;
@@ -317,7 +318,7 @@ void Button(SDL_Renderer* renderer,SDL_FRect rect,std::string_view label,bool se
     Fill(renderer,rect,disabled?Color{22,29,39}:selected?Color{32,63,73}:kPanel);
     Outline(renderer,rect,selected?kAccent:Color{49,68,87});
     if(selected&&!disabled) Fill(renderer,{rect.x+4,rect.y+4,4,rect.h-8},kAccent);
-    int labelWidth=0,labelHeight=0;(void)GetTextMetrics(label,2,labelWidth,labelHeight);
+    int labelWidth=0,labelHeight=0;(void)GetTextMetrics(label,2,labelWidth,labelHeight);(void)labelWidth;
     CenterText(renderer,label,rect.x+rect.w/2,rect.y+(rect.h-static_cast<float>(labelHeight))*0.5F,2,disabled?kMuted:selected?kText:kMuted);
 }
 void Background(SDL_Renderer* renderer,int width,int height) {

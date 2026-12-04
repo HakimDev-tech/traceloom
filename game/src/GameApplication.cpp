@@ -507,8 +507,10 @@ public:
         return 0;
     }
 private:
-    void LoadLevel(std::size_t index,bool trySave) {
+    void LoadLevel(std::size_t index,bool trySave,bool restart=false) {
         const auto campaign=content::Campaign();if(index>=campaign.size()||index>=profile_.Data().unlocked)index=0;
+        if(restart)++levelRestarts_;else levelRestarts_=0;
+        playerActions_=0;
         currentLevel_=index;profile_.Mutable().lastLevel=static_cast<std::uint8_t>(index);profile_.Save();
         tracks_.clear();motions_.clear();recording_=false;pending_.clear();selected_=0;
         const auto result=InitializeLevel(campaign[index].data);
@@ -591,7 +593,9 @@ private:
             simulationResult=world_.Advance();
             if(!simulationResult.Succeeded()){message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;}
         }
+        const bool hadPlayerAction=!pending_.empty();
         pending_.clear();
+        if(hadPlayerAction&&simulationResult.rejectedCommands==0)++playerActions_;
         const Uint64 motionStart=SDL_GetTicks();
         for(const auto&[actor,from]:actorPositions)if(const auto*entity=world_.Get(actor);entity&&entity->position!=from){
             std::erase_if(motions_,[actor](const Motion&motion){return motion.actor==actor;});
@@ -797,7 +801,7 @@ private:
         case Screen::Confirm:
             if(action==0){screen_=Screen::Pause;confirmAction_=ConfirmAction::None;selected_=0;}
             else if(action==1){const auto pending=confirmAction_;confirmAction_=ConfirmAction::None;selected_=0;
-                if(pending==ConfirmAction::RestartLevel)LoadLevel(currentLevel_,false);
+                if(pending==ConfirmAction::RestartLevel)LoadLevel(currentLevel_,false,true);
                 else if(pending==ConfirmAction::MainMenu)screen_=Screen::Main;
                 else if(pending==ConfirmAction::LoadSave){screen_=Screen::Pause;LoadGame();}
             }
@@ -813,7 +817,7 @@ private:
             if(action==0){
                 if(currentLevel_+1<content::Campaign().size()&&currentLevel_+1<profile_.Data().unlocked)
                     LoadLevel(currentLevel_+1,false);
-            }else if(action==1)LoadLevel(currentLevel_,false);
+            }else if(action==1)LoadLevel(currentLevel_,false,true);
             else if(action==2)screen_=Screen::Levels;
             break;
         default:break;
@@ -980,7 +984,9 @@ private:
         if(android)DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1);Text(renderer_,"TRACELOOM",52,18,2,kText);
-        Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-200),20,2,kMuted);
+        Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-390),20,1,kMuted);
+        Text(renderer_,"ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width-255),20,1,kGold);
+        Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-125),20,1,kMuted);
     }
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
         const bool compact=ui::IsCompactGameplayViewport(width,height);
@@ -1054,13 +1060,15 @@ private:
             PresentScreen();return;
         }
         if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);PresentScreen();return;}
-        if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?150:300,compact?1:2,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?190:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],(selected_==i||hovered_==i),i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked));PresentScreen();return;}
+        if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?150:300,compact?1:2,kMuted);
+            CenterText(renderer_,"ACTIONS "+std::to_string(playerActions_)+"  |  ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width)/2,compact?164:324,1,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?190:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],(selected_==i||hovered_==i),i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked));PresentScreen();return;}
     }
     SDL_Renderer*renderer_{};SDL_Window*window_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
     float mouseX_{-1.0F},mouseY_{-1.0F};int hovered_{-1};
     Screen lastRenderedScreen_{Screen::Main};Uint64 transitionStarted_{0};bool hasRenderedScreen_{false};
     struct Motion final { EntityId actor{};Cell from{},to{};Uint64 start{}; };
     std::vector<Motion> motions_{};
+    std::uint32_t playerActions_{0},levelRestarts_{0};
     struct TutorialPage final { std::string_view title; std::string_view body; };
     static constexpr std::array<TutorialPage,5> tutorialPages_{{
         {"REACH THE EXIT","Find the glowing exit tile. Walls block your movement, doors block closed routes, and each level has a puzzle objective."},

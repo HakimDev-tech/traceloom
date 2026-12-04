@@ -1099,7 +1099,7 @@ private:
     void HandleClick(float x,float y) {
         mouseX_=x;mouseY_=y;
         const int action=Hit(x,y);
-        if(optionSelectorOpen_&&action<100) {
+        if(optionSelectorOpen_&&(action<100||action>=200)) {
             const bool clickedSameSelector=action==selectorOption_;
             optionSelectorOpen_=false;
             if(clickedSameSelector){hovered_=Hit(mouseX_,mouseY_);return;}

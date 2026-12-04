@@ -980,14 +980,19 @@ private:
             }
             if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),static_cast<float>(row),1,kMuted);
             if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(panelW-40));
-            Text(renderer_,"WASD / ARROWS: MOVE   E: INTERACT   R: RECORD   ESC: PAUSE",static_cast<float>(panelX+18),static_cast<float>(height-42),1,kMuted,static_cast<float>(panelW-36));
         }
+        if(!compactGame)Text(renderer_,"WASD / ARROWS: MOVE   E: INTERACT   R: RECORD   ESC: PAUSE",28.0F,static_cast<float>(height-26),1,kMuted,static_cast<float>(width-56));
         if(android)DrawTouchControls(width,height);
         Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
         Logo(renderer_,22,17,1);Text(renderer_,"TRACELOOM",52,18,2,kText);
-        Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-390),20,1,kMuted);
-        Text(renderer_,"ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width-255),20,1,kGold);
-        Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-125),20,1,kMuted);
+        if(width>=850){
+            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-390),20,1,kMuted);
+            Text(renderer_,"ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width-255),20,1,kGold);
+            Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-125),20,1,kMuted);
+        }else{
+            Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-170),20,1,kMuted);
+            Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-76),20,1,kMuted);
+        }
     }
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
         const bool compact=ui::IsCompactGameplayViewport(width,height);

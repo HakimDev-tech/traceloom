@@ -104,6 +104,9 @@ constexpr std::array kEntries{
  Entry{"CHAPTER",{"الفصل","CHAPITRE","CHAPTER","CAPÍTULO","KAPITEL","CAPITOLO"}},
  Entry{"PAGE",{"الصفحة","PAGE","PAGE","PÁGINA","SEITE","PAGINA"}},
  Entry{"NEXT",{"التالي","SUIVANT","NEXT","SIGUIENTE","WEITER","AVANTI"}},
+ Entry{"REC ON",{"تسجيل","ENREG.","REC ON","GRABANDO","AUFNAHME","REGISTRA"}},
+ Entry{"REC OFF",{"غير مسجل","À L’ARRÊT","REC OFF","DETENIDO","INAKTIV","FERMO"}},
+ Entry{"IDLE",{"خامل","INACTIF","IDLE","INACTIVO","INAKTIV","INATTIVO"}},
  Entry{"DESKTOP",{"سطح المكتب","BUREAU","DESKTOP","ESCRITORIO","DESKTOP","DESKTOP"}},
  Entry{"ACTIONS",{"الحركات","ACTIONS","ACTIONS","ACCIONES","AKTIONEN","AZIONI"}},
  Entry{"ATTEMPT",{"المحاولة","TENTATIVE","ATTEMPT","INTENTO","VERSUCH","TENTATIVO"}},
@@ -150,7 +153,21 @@ std::string Localize(std::string_view source,Language language) {
     }};
     for(const auto&[prefix,key]:prefixes)if(source.starts_with(prefix)){
         const auto translated=Translate(key,language);
-        if(translated!=key)return std::string(translated)+" "+std::string(source.substr(prefix.size()));
+        if(translated==key)continue;
+        auto suffix=source.substr(prefix.size());
+        if(prefix=="NEXT: ")suffix=Translate(suffix,language);
+        if(prefix=="LEVEL "){
+            const auto separator=suffix.find(' ');
+            if(separator!=std::string_view::npos)
+                suffix=std::string(suffix.substr(0,separator+1))+std::string(Translate(suffix.substr(separator+1),language));
+        }
+        if(prefix=="ACTIONS "){
+            constexpr std::string_view marker=" | ATTEMPT ";
+            const auto split=suffix.find(marker);
+            if(split!=std::string_view::npos)
+                suffix=std::string(suffix.substr(0,split))+ " | "+std::string(Translate("ATTEMPT",language))+" "+std::string(suffix.substr(split+marker.size()));
+        }
+        return std::string(translated)+" "+std::string(suffix);
     }
     return std::string(source);
 }

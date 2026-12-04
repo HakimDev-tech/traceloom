@@ -1320,6 +1320,7 @@ private:
             else if(entity->mechanism==MechanismKind::Switch){++totalSwitches;if(entity->active)++activeSwitches;}
         }
         const auto language=static_cast<content::Language>(gLanguage);
+        const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/350U)%2U==0U;
         const std::string mechanismStatus=std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  |  "+std::string(content::Translate("ECHO PLATES",language))+" "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  |  "+std::string(content::Translate("SWITCHES",language))+" "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(integratedHud){
             Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{21,31,47,245});
@@ -1332,7 +1333,6 @@ private:
             Text(renderer_,statusLine,20,106,1,kEcho,static_cast<float>(width-40));
             const std::string hintLine=messageTicks_>0?message_:level.hint;
             WrappedText(renderer_,hintLine,20,126,1,messageTicks_>0?kGold:kMuted,static_cast<float>(width-40),1);
-            const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/350U)%2U==0U;
             const bool rtl=content::IsRightToLeft(static_cast<content::Language>(gLanguage));
             const auto recWord=content::Translate("REC",language);
             if(recording_) {
@@ -1349,7 +1349,7 @@ private:
             WrappedText(renderer_,level.objective,static_cast<float>(panelX+18),200,1,kText,static_cast<float>(panelW-42),3);
             WrappedText(renderer_,level.hint,static_cast<float>(panelX+18),274,1,kMuted,static_cast<float>(panelW-42),3);
             Text(renderer_,"ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks),static_cast<float>(panelX+18),348,2,kEcho,static_cast<float>(panelW-42));
-            const bool recordBlink=profile_.Data().reducedMotion||(SDL_GetTicks()/250U)%2U==0U;Text(renderer_,recording_?"REC ON":"REC OFF",static_cast<float>(panelX+18),378,2,recording_&&recordBlink?kDanger:kMuted,static_cast<float>(panelW-42));
+            Text(renderer_,recording_?"REC ON":"REC OFF",static_cast<float>(panelX+18),378,2,recording_&&recordBlink?kDanger:kMuted,static_cast<float>(panelW-42));
             Text(renderer_,mechanismStatus,static_cast<float>(panelX+18),408,1,kGold,static_cast<float>(panelW-40));
             Text(renderer_,"ECHOES",static_cast<float>(panelX+18),438,2,kEcho,static_cast<float>(panelW-42));
             int row=464;

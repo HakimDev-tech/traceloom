@@ -670,11 +670,11 @@ private:
         const bool android=std::string_view(SDL_GetPlatform())=="Android";
         const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
         const int boardTop=compactGame?128:96;
-        const int bottomReserve=android?(height<500?88:116):16;
+        const int bottomReserve=android?(height*41+99)/100+28:16;
         const int availableW=compactGame?width-24:width-440;
         const int availableH=height-boardTop-bottomReserve-24;
         const int fitCell=std::min(availableW/gridW,availableH/gridH);
-        const int cell=std::clamp(fitCell,6,42);
+        const int cell=std::clamp(fitCell,compactGame?5:6,42);
         const float cellF=static_cast<float>(cell);
         const int boardW=cell*gridW,boardH=cell*gridH;
         const int ox=compactGame?std::max(12,(width-boardW)/2):36;

@@ -604,7 +604,7 @@ private:
         int width=kWindowWidth,height=kWindowHeight;SDL_GetWindowSize(window_,&width,&height);
         const float x=nx*static_cast<float>(width),y=ny*static_cast<float>(height);
         if(screen_!=Screen::Playing){HandleClick(x,y);return;}
-        const auto layout=ui::TouchControlLayout(width<960||height<600);
+        const auto layout=ui::TouchControlLayout(ui::IsCompactGameplayViewport(width,height));
         for(std::size_t i=0;i<layout.size();++i){
             if(!ui::Contains(layout[i],nx,ny))continue;
             switch(static_cast<ui::TouchAction>(i)){
@@ -750,7 +750,7 @@ private:
         Text(renderer_,"TICK "+std::to_string(world_.Tick()),static_cast<float>(width-200),20,2,kMuted);
     }
     std::array<SDL_FRect,7> TouchControlRects(int width,int height) const {
-        const bool compact=width<960||height<600;
+        const bool compact=ui::IsCompactGameplayViewport(width,height);
         const auto layout=ui::TouchControlLayout(compact);
         std::array<SDL_FRect,7> buttons{};
         for(std::size_t i=0;i<layout.size();++i){

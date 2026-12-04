@@ -23,7 +23,8 @@ struct GameplayCommand final{std::uint64_t targetTick{0},order{0};CommandKind ki
 enum class WorldError:std::uint8_t{None,InvalidWorld,OutOfBounds,EntityLimit,InvalidEntity,InvalidLifecycle,InvalidCollider,InvalidMechanism,InvalidCommand,CommandInPast,DuplicateOrder,CommandLimit,Collision,InteractionRejected,TickOverflow,InvalidSystem,SystemLimit,SystemFailure,InvalidSnapshot};
 struct SpawnResult final{WorldError error{WorldError::None};EntityId id{};};
 struct CollisionResult final{EntityId entity{};Cell cell{};bool trigger{false};};
-struct AdvanceResult final{WorldError error{WorldError::None};std::uint64_t completedTick{0};std::size_t executedCommands{0},rejectedCommands{0};[[nodiscard]] constexpr bool Succeeded()const noexcept{return error==WorldError::None;}};
+struct CommandExecution final{GameplayCommand command{};WorldError error{WorldError::None};EntityId resolvedTarget{};[[nodiscard]] constexpr bool Succeeded()const noexcept{return error==WorldError::None;}};
+struct AdvanceResult final{WorldError error{WorldError::None};std::uint64_t completedTick{0};std::size_t executedCommands{0},rejectedCommands{0};std::vector<CommandExecution> commandResults{};[[nodiscard]] bool Succeeded()const noexcept{return error==WorldError::None;}};
 enum class SystemPhase:std::uint8_t{AfterCommands,AfterCollision,AfterMechanisms};
 using SystemCallback=std::function<WorldError(class World&)>;
 struct SystemDescriptor final{SystemPhase phase{SystemPhase::AfterCommands};std::string name{};SystemCallback callback{};};
@@ -35,11 +36,11 @@ public:
  [[nodiscard]] bool IsValid()const noexcept;[[nodiscard]] std::uint32_t Width()const noexcept{return width_;}[[nodiscard]] std::uint32_t Height()const noexcept{return height_;}[[nodiscard]] std::uint64_t Tick()const noexcept{return tick_;}
  [[nodiscard]] SpawnResult Spawn(const EntityDescriptor&);[[nodiscard]] WorldError Destroy(EntityId);[[nodiscard]] Entity* Get(EntityId)noexcept;[[nodiscard]] const Entity* Get(EntityId)const noexcept;[[nodiscard]] std::vector<EntityId> Entities()const;
  [[nodiscard]] WorldError SetBlocked(Cell,bool);[[nodiscard]] bool IsBlocked(Cell)const noexcept;[[nodiscard]] bool CanOccupy(Cell,EntityId ignore={})const noexcept;[[nodiscard]] std::vector<CollisionResult> QueryCollisions(Cell,EntityId ignore={})const;
- [[nodiscard]] WorldError Queue(const GameplayCommand&);[[nodiscard]] AdvanceResult Advance();[[nodiscard]] WorldError RegisterSystem(SystemDescriptor);
+ [[nodiscard]] WorldError Queue(const GameplayCommand&);void ClearQueuedCommands()noexcept{commands_.clear();}[[nodiscard]] AdvanceResult Advance();[[nodiscard]] WorldError RegisterSystem(SystemDescriptor);
  [[nodiscard]] WorldSnapshot Snapshot()const;[[nodiscard]] WorldError Restore(const WorldSnapshot&);void Reset();
 private:
  struct Slot final{std::uint32_t generation{1};bool alive{false};Entity entity{};};
- [[nodiscard]] bool InBounds(Cell)const noexcept;[[nodiscard]] bool OccupiedBySolid(Cell,EntityId)const noexcept;[[nodiscard]] WorldError AdvanceImpl(AdvanceResult&);[[nodiscard]] WorldError Execute(const GameplayCommand&);[[nodiscard]] WorldError Interact(EntityId,EntityId);void UpdateMechanisms()noexcept;[[nodiscard]] bool IsActorAt(Cell)const noexcept;
+ [[nodiscard]] bool InBounds(Cell)const noexcept;[[nodiscard]] bool OccupiedBySolid(Cell,EntityId)const noexcept;[[nodiscard]] WorldError AdvanceImpl(AdvanceResult&);[[nodiscard]] WorldError Execute(const GameplayCommand&,EntityId* resolvedTarget=nullptr);[[nodiscard]] WorldError Interact(EntityId,EntityId,EntityId* resolvedTarget=nullptr);void UpdateMechanisms()noexcept;[[nodiscard]] bool IsActorAt(Cell)const noexcept;
  std::uint32_t width_{0},height_{0};std::uint64_t tick_{0};std::vector<Slot> slots_{};std::vector<std::uint32_t> freeIndices_{};std::vector<Cell> blockedCells_{};std::vector<GameplayCommand> commands_{};std::vector<SystemDescriptor> systems_{};bool advancing_{false};
 };
 }

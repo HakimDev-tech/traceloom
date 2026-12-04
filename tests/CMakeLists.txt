@@ -2,6 +2,15 @@ add_executable(tle_tests unit/AtomicFileTests.cpp unit/Extent2DTests.cpp unit/Si
 target_link_libraries(tle_tests PRIVATE tle_core tle_simulation tle_recording tle_gameplay tle_input traceloom_content GTest::gtest_main)
 target_compile_features(tle_tests PRIVATE cxx_std_20)
 set_target_properties(tle_tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+
+# The unit-test executable is launched by GoogleTest discovery before CTest
+# can report individual tests. On MinGW, avoid depending on GCC runtime DLLs
+# being found through the caller's PATH; the test binary is self-contained
+# with respect to the MinGW C/C++ runtimes.
+if(MINGW)
+    target_link_options(tle_tests PRIVATE -static -static-libgcc -static-libstdc++)
+endif()
+
 include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
 tle_enable_warnings(tle_tests)
 if(WIN32 AND TLE_BUILD_GAME)

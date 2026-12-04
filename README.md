@@ -125,7 +125,7 @@ Headless preset builds/tests core, simulation, recording, gameplay, input and sa
 - GameplayRecorder converts player logical commands into action tapes; Echo actor uses existing Replay and can move/interact
 - TLES v1 save/load with CRC, bounded parser and Echo tape persistence
 
-Echo recordings currently encode five action identifiers in TLER v1 ValueDelta payloads; this is an explicitly documented compatibility bridge, not the future typed gameplay command schema.
+Echo recordings use TLER v1 ValueDelta payloads as a compatibility envelope: movement uses compact action codes, while new interactions also persist the resolved target EntityId. Legacy untargeted interaction tapes remain readable; a future typed gameplay command schema can replace this bridge.
 
 ## CI & Quality
 - **C1–C5 baseline:** 119 tests and quality gates were passed on the merged baseline.

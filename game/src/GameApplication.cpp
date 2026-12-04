@@ -301,9 +301,10 @@ int LevelListOffset(int width,int height,int selected,int count) noexcept {
     const int active=selected>=count?count-1:selected;
     return std::max(0,std::min(count-visible,active-visible+1));
 }
-int OptionsTop(int height) noexcept { return height < 700 ? 90 : 300; }
-int OptionsStep(int height) noexcept { return height < 700 ? 42 : 64; }
-int OptionsButtonHeight(int height) noexcept { return height < 700 ? 34 : 48; }
+int OptionsTop(int height) noexcept { return height < 700 ? 64 : 112; }
+int OptionsStep(int height) noexcept { return height < 700 ? 42 : 58; }
+int OptionsButtonHeight(int height) noexcept { return height < 700 ? 34 : 42; }
+constexpr int kOptionCount=8;
 int PausePanelTop(int height) noexcept { return height < 700 ? height / 2 - 160 : 140; }
 int PausePanelHeight(int height) noexcept { return height < 700 ? 320 : 520; }
 int PauseButtonTop(int height) noexcept { return height < 700 ? height / 2 - 100 : 230; }
@@ -475,8 +476,8 @@ public:
     int Run() {
         if(!profile_.Initialize())std::cerr<<"Could not create user profile directory; progress will remain session-only.\n";
         gHighContrast=profile_.Data().highContrast;gLanguage=profile_.Data().language;
-        audio_.Initialize();audio_.SetVolume(profile_.Data().volume);audio_.SetSfxVolume(80);
-        if(profile_.Data().fullscreen)(void)SDL_SetWindowFullscreen(window_,true);
+        audio_.Initialize();audio_.SetVolume(profile_.Data().volume);audio_.SetSfxVolume(profile_.Data().sfxVolume);
+        (void)ApplyDisplaySettings();
         LoadLevel(profile_.Data().lastLevel,false);
         screen_=Screen::Main;
         Uint64 previous=SDL_GetTicks();std::uint32_t accumulator=0;
@@ -621,9 +622,101 @@ private:
         for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});
         screen_=Screen::Playing;message_="SAVE RESTORED";messageTicks_=36;
     }
+    std::vector<std::pair<int,int>> AvailableResolutions() const {
+        std::vector<std::pair<int,int>> result;
+        const SDL_DisplayID display=SDL_GetDisplayForWindow(window_);
+        int count=0;SDL_DisplayMode** modes=SDL_GetFullscreenDisplayModes(display,&count);
+        if(!modes)return result;
+        for(int i=0;i<count;++i)if(modes[i]&&modes[i]->w>=640&&modes[i]->h>=480)
+            result.emplace_back(modes[i]->w,modes[i]->h);
+        SDL_free(modes);
+        std::sort(result.begin(),result.end());
+        result.erase(std::unique(result.begin(),result.end()),result.end());
+        return result;
+    }
+    bool ApplyDisplaySettings() {
+        const auto&settings=profile_.Data();
+        bool ok=false;
+        if(settings.displayMode==0) {
+            ok=SDL_SetWindowFullscreen(window_,false);
+            if(ok)ok=SDL_SetWindowBordered(window_,true);
+            if(ok)ok=SDL_SetWindowSize(window_,settings.resolutionWidth?settings.resolutionWidth:1200,
+                                      settings.resolutionHeight?settings.resolutionHeight:780);
+            if(ok)(void)SDL_SetWindowPosition(window_,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED);
+        } else if(settings.displayMode==1) {
+            ok=SDL_SetWindowFullscreenMode(window_,nullptr);
+            if(ok)ok=SDL_SetWindowBordered(window_,false);
+            if(ok)ok=SDL_SetWindowFullscreen(window_,true);
+        } else {
+            const SDL_DisplayID display=SDL_GetDisplayForWindow(window_);
+            int count=0;SDL_DisplayMode** modes=SDL_GetFullscreenDisplayModes(display,&count);
+            const SDL_DisplayMode* selected=nullptr;
+            for(int i=0;modes&&i<count;++i)if(modes[i]&&modes[i]->w==settings.resolutionWidth&&modes[i]->h==settings.resolutionHeight){selected=modes[i];break;}
+            if(!selected)selected=SDL_GetDesktopDisplayMode(display);
+            if(selected)ok=SDL_SetWindowFullscreenMode(window_,selected);
+            if(ok)ok=SDL_SetWindowFullscreen(window_,true);
+            if(modes)SDL_free(modes);
+        }
+        if(!ok){SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,"Display settings rejected: %s",SDL_GetError());return false;}
+        profile_.Mutable().fullscreen=profile_.Data().displayMode==2;
+        profile_.Save();return true;
+    }
     void ToggleFullscreen() {
-        const bool next=!profile_.Data().fullscreen;
-        if(SDL_SetWindowFullscreen(window_,next)){profile_.Mutable().fullscreen=next;profile_.Save();}
+        const auto previous=profile_.Data();
+        profile_.Mutable().displayMode=profile_.Data().displayMode==0?2U:0U;
+        if(!ApplyDisplaySettings()){profile_.Mutable()=previous;(void)ApplyDisplaySettings();}
+    }
+    std::string OptionValue(int index) const {
+        const auto&data=profile_.Data();
+        switch(index) {
+        case 0: {
+            constexpr std::array<std::string_view,6> names{"العربية","Français","English","Español","Deutsch","Italiano"};
+            return std::string(names[std::min<std::size_t>(data.language,names.size()-1)]);
+        }
+        case 1: {
+            constexpr std::array<std::string_view,3> names{"WINDOWED","BORDERLESS","FULLSCREEN"};
+            return std::string(names[std::min<std::size_t>(data.displayMode,names.size()-1)]);
+        }
+        case 2:return data.resolutionWidth==0||data.resolutionHeight==0?"DESKTOP":std::to_string(data.resolutionWidth)+" x "+std::to_string(data.resolutionHeight);
+        case 3:return std::to_string(data.volume)+"%";
+        case 4:return std::to_string(data.sfxVolume)+"%";
+        case 5:return data.highContrast?"ON":"OFF";
+        case 6:return data.reducedMotion?"ON":"OFF";
+        default:return {};
+        }
+    }
+    void AdjustOption(int direction) {
+        const auto previous=profile_.Data();
+        auto&data=profile_.Mutable();
+        switch(selected_) {
+        case 0:
+            data.language=static_cast<std::uint8_t>((static_cast<int>(data.language)+direction+6)%6);
+            gLanguage=data.language;profile_.Save();return;
+        case 1:
+            data.displayMode=static_cast<std::uint8_t>((static_cast<int>(data.displayMode)+direction+3)%3);
+            if(!ApplyDisplaySettings()){data=previous;gLanguage=data.language;(void)ApplyDisplaySettings();}
+            return;
+        case 2: {
+            auto modes=AvailableResolutions();modes.insert(modes.begin(),{0,0});
+            const std::pair<int,int> current{data.resolutionWidth,data.resolutionHeight};
+            auto it=std::find(modes.begin(),modes.end(),current);
+            int index=it==modes.end()?0:static_cast<int>(std::distance(modes.begin(),it));
+            index=(index+direction+static_cast<int>(modes.size()))%static_cast<int>(modes.size());
+            data.resolutionWidth=static_cast<std::uint16_t>(modes[static_cast<std::size_t>(index)].first);
+            data.resolutionHeight=static_cast<std::uint16_t>(modes[static_cast<std::size_t>(index)].second);
+            if(!ApplyDisplaySettings()){data=previous;(void)ApplyDisplaySettings();}
+            return;
+        }
+        case 3:
+            data.volume=static_cast<std::uint8_t>(std::clamp(static_cast<int>(data.volume)+direction*5,0,100));
+            audio_.SetVolume(data.volume);profile_.Save();return;
+        case 4:
+            data.sfxVolume=static_cast<std::uint8_t>(std::clamp(static_cast<int>(data.sfxVolume)+direction*5,0,100));
+            audio_.SetSfxVolume(data.sfxVolume);profile_.Save();return;
+        case 5:data.highContrast=!data.highContrast;gHighContrast=data.highContrast;profile_.Save();return;
+        case 6:data.reducedMotion=!data.reducedMotion;profile_.Save();return;
+        default:return;
+        }
     }
     void HandleKey(SDL_Keycode key) {
         if(screen_==Screen::Main){MenuKey(key,6);return;}
@@ -636,13 +729,12 @@ private:
         }
         if(screen_==Screen::Options){
             if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=previousScreen_;selected_=0;}
-            else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+4)%5;
-            else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%5;
+            else if(key==SDLK_UP||key==SDLK_W)selected_=(selected_+kOptionCount-1)%kOptionCount;
+            else if(key==SDLK_DOWN||key==SDLK_S)selected_=(selected_+1)%kOptionCount;
             else if(key==SDLK_RETURN||key==SDLK_SPACE)Activate(selected_);
+            else if(key==SDLK_LEFT||key==SDLK_MINUS)AdjustOption(-1);
+            else if(key==SDLK_RIGHT||key==SDLK_EQUALS)AdjustOption(1);
             else if(key==SDLK_F11)ToggleFullscreen();
-            else if(key==SDLK_LEFT||key==SDLK_MINUS){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}
-            else if(key==SDLK_RIGHT||key==SDLK_EQUALS){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}
-            else if(key==SDLK_C){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}
             return;
         }
         if(screen_==Screen::Credits){if(key==SDLK_ESCAPE||key==SDLK_BACKSPACE){screen_=Screen::Main;selected_=0;}return;}
@@ -703,11 +795,8 @@ private:
             }
             break;
         case Screen::Options:
-            if(action==0)ToggleFullscreen();
-            else if(action==1){profile_.Mutable().volume=profile_.Data().volume>5?static_cast<std::uint8_t>(profile_.Data().volume-5):0;audio_.SetVolume(profile_.Data().volume);profile_.Save();}
-            else if(action==2){profile_.Mutable().volume=std::min<std::uint8_t>(100,static_cast<std::uint8_t>(profile_.Data().volume+5));audio_.SetVolume(profile_.Data().volume);profile_.Save();}
-            else if(action==3){profile_.Mutable().highContrast=!profile_.Data().highContrast;gHighContrast=profile_.Data().highContrast;profile_.Save();}
-            else if(action==4){screen_=previousScreen_;selected_=0;}
+            if(action==kOptionCount-1){screen_=previousScreen_;selected_=0;}
+            else {selected_=action;AdjustOption(1);}
             break;
         case Screen::Credits:
             if(action==0){screen_=Screen::Main;selected_=0;}
@@ -777,8 +866,8 @@ private:
             for(int i=0;i<6;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Options){
-            const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(440,width-30);
-            for(int i=0;i<5;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
+            const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32);
+            for(int i=0;i<kOptionCount;++i)if(inside(width/2-buttonW/2,top+i*step,width/2+buttonW/2,top+i*step+buttonH))return i;
         }
         if(screen_==Screen::Confirm){
             const int cy=height/2,buttonW=height<700?140:160,gap=20,buttonH=height<700?36:40;
@@ -932,7 +1021,22 @@ private:
             CenterText(renderer_,"LEFT / RIGHT OR ENTER TO NAVIGATE  |  ESC MENU",static_cast<float>(width)/2,static_cast<float>(top+panelH-18),1,kMuted);
             PresentScreen();return;
         }
-        if(screen_==Screen::Options){const bool compact=height<700;const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(440,width-30);CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,compact?45:145,compact?3:4,kText);const char*labels[]{"FULLSCREEN","VOLUME -","VOLUME +","HIGH CONTRAST","BACK"};for(int i=0;i<5;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],(selected_==i||hovered_==i));const int valueX=width/2+buttonW/2-90;Text(renderer_,profile_.Data().fullscreen?"ON":"OFF",static_cast<float>(valueX),static_cast<float>(top+14),1,kAccent);Text(renderer_,"MASTER "+std::to_string(profile_.Data().volume)+"%",static_cast<float>(valueX-10),static_cast<float>(top+step+14),1,kAccent);Text(renderer_,profile_.Data().highContrast?"ON":"OFF",static_cast<float>(valueX),static_cast<float>(top+3*step+14),1,kAccent);CenterText(renderer_,"F11 TOGGLE FULLSCREEN  |  ARROWS SELECT",static_cast<float>(width)/2,static_cast<float>(height-24),1,kMuted);PresentScreen();return;}
+        if(screen_==Screen::Options){
+            const bool compact=height<700;const int top=OptionsTop(height),step=OptionsStep(height),buttonH=OptionsButtonHeight(height),buttonW=std::min(560,width-32),left=width/2-buttonW/2;
+            CenterText(renderer_,"OPTIONS",static_cast<float>(width)/2,compact?24:48,compact?3:4,kText);
+            constexpr std::array<std::string_view,kOptionCount> labels{"LANGUAGE","DISPLAY MODE","RESOLUTION","MASTER VOLUME","SFX VOLUME","HIGH CONTRAST","REDUCED MOTION","BACK"};
+            for(int i=0;i<kOptionCount;++i){
+                const int y=top+i*step;const bool active=selected_==i||hovered_==i;
+                const SDL_FRect rect=ButtonRect(left,y,buttonW,buttonH);
+                Fill(renderer_,rect,active?Color{32,63,73}:kPanel);Outline(renderer_,rect,active?kAccent:Color{49,68,87});
+                if(active)Fill(renderer_,{rect.x+4,rect.y+4,4,rect.h-8},kAccent);
+                Text(renderer_,labels[static_cast<std::size_t>(i)],static_cast<float>(left+16),static_cast<float>(y+8),2,active?kText:kMuted,static_cast<float>(buttonW-190));
+                const auto value=OptionValue(i);
+                if(!value.empty())Text(renderer_,value,static_cast<float>(left+buttonW-166),static_cast<float>(y+10),1,kAccent,150.0F);
+            }
+            CenterText(renderer_,"LEFT / RIGHT: CHANGE  |  ENTER: SELECT  |  ESC: BACK",static_cast<float>(width)/2,static_cast<float>(height-22),1,kMuted);
+            PresentScreen();return;
+        }
         if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);PresentScreen();return;}
         if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?150:300,compact?1:2,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?190:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],(selected_==i||hovered_==i),i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked));PresentScreen();return;}
     }

@@ -118,7 +118,7 @@ int main(int argc,char** argv) {
     });
     if(first!=0)return 11;
     const auto profilePath=profileDirectory/"profile.bin";
-    std::array<std::uint8_t,16> bytes{};
+    std::array<std::uint8_t,23> bytes{};
     if(!ReadProfile(profilePath,bytes)){std::cerr<<"Expected valid TLP profile was not written\n";return 12;}
     if((bytes[7]&1U)==0U||bytes[5]<2U){std::cerr<<"First Thread completion/unlock was not persisted\n";return 13;}
     const std::string command="\""+std::filesystem::absolute(argv[0]).string()+"\" --phase=progression";

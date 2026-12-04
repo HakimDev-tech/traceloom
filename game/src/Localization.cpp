@@ -170,7 +170,8 @@ std::string Localize(std::string_view source,Language language) {
             if(split!=std::string::npos)
                 suffix=suffix.substr(0,split)+" | "+std::string(Translate("ATTEMPT",language))+" "+suffix.substr(split+marker.size());
         }
-        return std::string(translated)+" "+suffix;
+        const std::string separator=(prefix=="NEXT: "||prefix=="ECHO TRACKS: ")?": ":" ";
+        return std::string(translated)+separator+suffix;
     }
     return std::string(source);
 }

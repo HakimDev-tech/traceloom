@@ -69,6 +69,21 @@ TEST(Localization, DoorStateInstructionsAreTranslatedForAllSixLanguages) {
         EXPECT_EQ(Translate(source,languages[i]),expected[i]) << "language index " << i;
 }
 
+TEST(Localization, FirstThreadPressurePlateHintExplainsHoldSemanticsInAllLanguages) {
+    constexpr std::string_view source="The gate stays open only while the plate is occupied. Record an Echo there, then leave it holding the plate as you cross.";
+    constexpr std::array<std::string_view,6> expected{
+        "يبقى الباب مفتوحًا فقط ما دامت اللوحة مشغولة. سجّل صدى عليها، ثم اتركه يثبتها بينما تعبر.",
+        "La porte reste ouverte uniquement tant que la plaque est occupée. Enregistre un Écho dessus, puis laisse-le maintenir la plaque pendant que tu traverses.",
+        source,
+        "La puerta permanece abierta solo mientras la placa esté ocupada. Graba un Eco sobre ella y déjalo sostenerla mientras cruzas.",
+        "Das Tor bleibt nur offen, solange die Platte belegt ist. Zeichne dort ein Echo auf und lass es die Platte halten, während du hinübergehst.",
+        "Il varco resta aperto solo finché la piastra è occupata. Registra un Eco sulla piastra e lascialo mantenerla premuta mentre attraversi."
+    };
+    constexpr std::array languages{Language::Arabic,Language::French,Language::English,Language::Spanish,Language::German,Language::Italian};
+    for(std::size_t i=0;i<languages.size();++i)
+        EXPECT_EQ(Translate(source,languages[i]),expected[i]) << "language index " << i;
+}
+
 TEST(Localization, UnknownTextFallsBackWithoutCorruption) {
     constexpr std::string_view value="A future untranslated debug marker";
     EXPECT_EQ(Localize(value,Language::Italian),value);

@@ -533,60 +533,65 @@ TEST(Campaign, AfterimageSolutionUsesTwoEchoOnlyPlatesAndFinalSwitch) {
     EXPECT_EQ(world.Get(player)->position, level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
 }
-TEST(Campaign, SecondVoiceEchoOperatesSwitchThenPlayerCompletesRoute) {
+TEST(Campaign, SecondVoiceEchoOperatesBothSwitchesBeforePlayerTraversal) {
     const auto& level = traceloom::content::Campaign()[7];
     auto initialized = InitializeLevel(level.data);
     ASSERT_TRUE(initialized.Succeeded());
     auto world = std::move(initialized.world);
-    EntityId player{}, echoSwitch{}, echoDoor{}, liveSwitch{}, liveDoor{}, goal{};
+    EntityId player{}, firstSwitch{}, firstDoor{}, relaySwitch{}, relayDoor{}, goal{};
     for (const auto id : world.Entities()) {
         const auto* entity = world.Get(id);
         if (entity->actor == ActorKind::Player) player = id;
         if (entity->mechanism == MechanismKind::Switch) {
-            if (entity->position == (Cell{5,2})) { echoSwitch = id; echoDoor = entity->linkedEntity; }
-            if (entity->position.x == 11) { liveSwitch = id; liveDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{5,2})) { firstSwitch = id; firstDoor = entity->linkedEntity; }
+            if (entity->position == (Cell{11,6})) { relaySwitch = id; relayDoor = entity->linkedEntity; }
         }
         if (entity->mechanism == MechanismKind::Trigger) goal = id;
     }
-    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(echoSwitch.IsValid()); ASSERT_TRUE(echoDoor.IsValid());
-    ASSERT_TRUE(liveSwitch.IsValid()); ASSERT_TRUE(liveDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
+    ASSERT_TRUE(player.IsValid()); ASSERT_TRUE(firstSwitch.IsValid()); ASSERT_TRUE(firstDoor.IsValid());
+    ASSERT_TRUE(relaySwitch.IsValid()); ASSERT_TRUE(relayDoor.IsValid()); ASSERT_TRUE(goal.IsValid());
 
     tle::recording::RecordingData tape{};
     tape.initialState = tle::simulation::SimulationState{0, 0};
-    tape.finalTick = 5;
+    tape.finalTick = 15;
     tape.commands = {
         {{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}},
         {{2,2,static_cast<std::int64_t>(EchoAction::MoveEast)}},
         {{3,3,static_cast<std::int64_t>(EchoAction::MoveEast)}},
-        {{4,4,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
-        {{5,5,static_cast<std::int64_t>(EchoAction::Interact)}}
+        {{4,4,static_cast<std::int64_t>(EchoAction::Interact)}},
+        {{5,5,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{6,6,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{7,7,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{8,8,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{9,9,static_cast<std::int64_t>(EchoAction::MoveSouth)}},
+        {{10,10,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{11,11,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{12,12,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{13,13,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{14,14,static_cast<std::int64_t>(EchoAction::MoveEast)}},
+        {{15,15,static_cast<std::int64_t>(EchoAction::Interact)}}
     };
     EchoSystem echoes;
     const auto spawned = echoes.Spawn(world, tape, level.playerStart);
     ASSERT_TRUE(spawned.Succeeded());
-    for (int tick = 0; tick < 5; ++tick) ASSERT_EQ(echoes.Advance(world), WorldError::None);
-    EXPECT_EQ(world.Get(spawned.actor)->position, (Cell{5,3}));
-    EXPECT_TRUE(world.Get(echoSwitch)->active);
-    EXPECT_TRUE(world.Get(echoDoor)->open);
-    EXPECT_FALSE(world.Get(liveDoor)->open);
+    for (int tick = 0; tick < 15; ++tick) ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    EXPECT_EQ(world.Get(spawned.actor)->position, (Cell{11,6}));
+    EXPECT_EQ(echoes.Snapshot().front().state, EchoState::Completed);
+    EXPECT_TRUE(world.Get(firstSwitch)->active); EXPECT_TRUE(world.Get(firstDoor)->open);
+    EXPECT_TRUE(world.Get(relaySwitch)->active); EXPECT_TRUE(world.Get(relayDoor)->open);
 
-    const std::vector<TestAction> actions = {
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::North},{CommandKind::Interact,Direction::East},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},{CommandKind::Move,Direction::South},
-        {CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},{CommandKind::Move,Direction::East},
-        {CommandKind::Move,Direction::South}
-    };
-    RunLiveSolution(world, echoes, player, actions, liveSwitch);
-    EXPECT_TRUE(world.Get(liveSwitch)->active);
-    EXPECT_TRUE(world.Get(liveDoor)->open);
-    EXPECT_TRUE(world.Get(echoSwitch)->active);
-    EXPECT_TRUE(world.Get(echoDoor)->open);
+    std::vector<TestAction> route;
+    route.insert(route.end(),4,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),4,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),6,{CommandKind::Move,Direction::East});
+    route.insert(route.end(),3,{CommandKind::Move,Direction::South});
+    route.insert(route.end(),3,{CommandKind::Move,Direction::East});
+    route.push_back({CommandKind::Move,Direction::South});
+    RunLiveSolution(world, echoes, player, route);
     EXPECT_EQ(world.Get(player)->position, level.goal);
     EXPECT_TRUE(world.Get(goal)->active);
+    EXPECT_TRUE(world.Get(firstSwitch)->active); EXPECT_TRUE(world.Get(firstDoor)->open);
+    EXPECT_TRUE(world.Get(relaySwitch)->active); EXPECT_TRUE(world.Get(relayDoor)->open);
 }
 TEST(Campaign, ResonanceTwoEchoesAndLiveSwitchCompleteNine) {
     const auto& level = traceloom::content::Campaign()[8];

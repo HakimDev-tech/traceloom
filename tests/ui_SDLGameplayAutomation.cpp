@@ -60,16 +60,16 @@ template <typename Script> int RunApplicationWithDriver(Script script) {
     if(!eventsAccepted.load()){std::cerr<<"SDL rejected scripted events\n";return 2;}
     return 0;
 }
-bool ReadProfile(const std::filesystem::path& path,std::array<std::uint8_t,16>& bytes) {
+bool ReadProfile(const std::filesystem::path& path,std::array<std::uint8_t,23>& bytes) {
     std::ifstream profile(path,std::ios::binary);
     profile.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));
     if(profile.gcount()!=static_cast<std::streamsize>(bytes.size()))return false;
-    if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=2)return false;
-    const auto expected=static_cast<std::uint32_t>(bytes[12])|
-        (static_cast<std::uint32_t>(bytes[13])<<8U)|
-        (static_cast<std::uint32_t>(bytes[14])<<16U)|
-        (static_cast<std::uint32_t>(bytes[15])<<24U);
-    return ProfileCrc32(bytes.data(),12)==expected;
+    if(bytes[0]!='T'||bytes[1]!='L'||bytes[2]!='P'||bytes[3]!='R'||bytes[4]!=3)return false;
+    const auto expected=static_cast<std::uint32_t>(bytes[19])|
+        (static_cast<std::uint32_t>(bytes[20])<<8U)|
+        (static_cast<std::uint32_t>(bytes[21])<<16U)|
+        (static_cast<std::uint32_t>(bytes[22])<<24U);
+    return ProfileCrc32(bytes.data(),19)==expected;
 }
 int RunProgressionAfterRestart(const std::filesystem::path& path) {
     ConfigureSDL();
@@ -80,7 +80,7 @@ int RunProgressionAfterRestart(const std::filesystem::path& path) {
         if(!PushQuit())accepted.store(false);
     });
     if(result!=0)return result;
-    std::array<std::uint8_t,16> bytes{};
+    std::array<std::uint8_t,23> bytes{};
     if(!ReadProfile(path,bytes)){std::cerr<<"Profile missing/corrupt after process restart\n";return 3;}
     if(bytes[5]<2U||bytes[6]!=1U||(bytes[7]&1U)==0U){std::cerr<<"Restarted progression mismatch: unlocked="<<static_cast<unsigned>(bytes[5])<<", lastLevel="<<static_cast<unsigned>(bytes[6])<<", completedMaskLow="<<static_cast<unsigned>(bytes[7])<<", completedMaskHigh="<<static_cast<unsigned>(bytes[8])<<"\n";return 4;}
     return 0;
@@ -118,7 +118,7 @@ int main(int argc,char** argv) {
     });
     if(first!=0)return 11;
     const auto profilePath=profileDirectory/"profile.bin";
-    std::array<std::uint8_t,16> bytes{};
+    std::array<std::uint8_t,23> bytes{};
     if(!ReadProfile(profilePath,bytes)){std::cerr<<"Expected valid TLP profile was not written\n";return 12;}
     if((bytes[7]&1U)==0U||bytes[5]<2U){std::cerr<<"First Thread completion/unlock was not persisted\n";return 13;}
     const std::string command="\""+std::filesystem::absolute(argv[0]).string()+"\" --phase=progression";

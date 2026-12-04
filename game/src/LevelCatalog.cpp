@@ -66,7 +66,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({goal, {}});
             result.push_back(MakeLevel(1, "FIRST THREAD", width, 11, {2, 2}, {14, 8},
                 "Record an Echo on the pressure plate. Cross the gate while it stays held.",
-                "A completed Echo stays in place. Use that persistence to cross the barrier.",
+                "The gate stays open only while the plate is occupied. Record an Echo there, then leave it holding the plate as you cross.",
                 Divider(width, 5, gates), std::move(p)));
         }
         {

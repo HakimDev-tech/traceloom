@@ -1,6 +1,7 @@
 #include "traceloom/LevelCatalog.hpp"
 #include "tle/gameplay/Echo.hpp"
 #include "tle/gameplay/Save.hpp"
+#include <array>
 #include <cstdint>
 
 #include <gtest/gtest.h>
@@ -115,6 +116,68 @@ TEST(Campaign, AllDefinitionsValidateAndInitialize) {
         EXPECT_TRUE(initialized.world.CanOccupy(level.playerStart,player));
         EXPECT_FALSE(initialized.world.IsBlocked(level.goal));
     }
+}
+
+TEST(Campaign, FirstThreadLivePlayerHoldsPressureDoorWhileOccupyingPlate) {
+    const auto& level=traceloom::content::Campaign()[0];
+    auto initialized=InitializeLevel(level.data);
+    ASSERT_TRUE(initialized.Succeeded());
+    auto world=std::move(initialized.world);
+    EntityId player{},plate{},door{};
+    for(const auto id:world.Entities())if(const auto*entity=world.Get(id)){
+        if(entity->actor==ActorKind::Player)player=id;
+        if(entity->mechanism==MechanismKind::PressurePlate){plate=id;door=entity->linkedEntity;}
+    }
+    ASSERT_TRUE(player.IsValid());ASSERT_TRUE(plate.IsValid());ASSERT_TRUE(door.IsValid());
+    EXPECT_FALSE(world.Get(plate)->active);
+    EXPECT_FALSE(world.Get(door)->open);
+
+    constexpr std::array route{Direction::East,Direction::East,Direction::East,Direction::South};
+    for(const auto direction:route){
+        GameplayCommand command{world.Tick()+1,1,CommandKind::Move,player,{},direction};
+        ASSERT_EQ(world.Queue(command),WorldError::None);
+        ASSERT_TRUE(world.Advance().Succeeded());
+    }
+    EXPECT_EQ(world.Get(player)->position,(Cell{5,3}));
+    EXPECT_TRUE(world.Get(plate)->active);
+    EXPECT_TRUE(world.Get(door)->open);
+
+    ASSERT_TRUE(world.Advance().Succeeded());
+    EXPECT_TRUE(world.Get(plate)->active);
+    EXPECT_TRUE(world.Get(door)->open);
+
+    GameplayCommand leavePlate{world.Tick()+1,1,CommandKind::Move,player,{},Direction::North};
+    ASSERT_EQ(world.Queue(leavePlate),WorldError::None);
+    ASSERT_TRUE(world.Advance().Succeeded());
+    EXPECT_FALSE(world.Get(plate)->active);
+    EXPECT_FALSE(world.Get(door)->open);
+}
+
+TEST(Campaign, FirstThreadCompletedEchoKeepsPressureDoorOpen) {
+    const auto& level=traceloom::content::Campaign()[0];
+    auto initialized=InitializeLevel(level.data);ASSERT_TRUE(initialized.Succeeded());
+    auto world=std::move(initialized.world);
+    EntityId player{},plate{},door{};
+    for(const auto id:world.Entities())if(const auto*entity=world.Get(id)){
+        if(entity->actor==ActorKind::Player)player=id;
+        if(entity->mechanism==MechanismKind::PressurePlate){plate=id;door=entity->linkedEntity;}
+    }
+    ASSERT_TRUE(player.IsValid());ASSERT_TRUE(plate.IsValid());ASSERT_TRUE(door.IsValid());
+    EchoSystem echoes;
+    const auto spawned=echoes.Spawn(world,TapeFromDirections({Direction::East,Direction::East,Direction::East,Direction::South}),level.playerStart);
+    ASSERT_TRUE(spawned.Succeeded());
+    for(int tick=0;tick<4;++tick)ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    ASSERT_EQ(echoes.Snapshot().size(),1U);
+    EXPECT_EQ(echoes.Snapshot()[0].state,EchoState::Completed);
+    EXPECT_EQ(world.Get(plate)->position,(Cell{5,3}));
+    EXPECT_TRUE(world.Get(plate)->active);
+    EXPECT_TRUE(world.Get(door)->open);
+
+    GameplayCommand liveMove{world.Tick()+1,1,CommandKind::Move,player,{},Direction::East};
+    ASSERT_EQ(world.Queue(liveMove),WorldError::None);
+    ASSERT_EQ(echoes.Advance(world),WorldError::None);
+    EXPECT_TRUE(world.Get(plate)->active);
+    EXPECT_TRUE(world.Get(door)->open);
 }
 
 TEST(Campaign, DualSignalSolutionUsesEchoAndLiveSwitch) {

@@ -131,6 +131,36 @@ TEST(Echo, AdvanceExposesRejectedGameplayCommandsForFrontendFeedback){
     EXPECT_EQ(result.completedTick,1U);EXPECT_EQ(result.rejectedCommands,1U);EXPECT_EQ(result.executedCommands,0U);
     EXPECT_EQ(w.Get(player.id)->position,(Cell{0,0}));
 }
+TEST(Echo, PlaybackAdvancesAlongsideLivePlayerDuringRecording){
+    World w{4,2};
+    auto player=w.Spawn(Player({0,0}));ASSERT_TRUE(player.id.IsValid());
+    EchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(w,EchoTape(),{0,1}).Succeeded());
+    ASSERT_EQ(w.Queue({1,1,CommandKind::Move,player.id,{},Direction::East}),WorldError::None);
+    AdvanceResult result{};
+    ASSERT_EQ(echoes.Advance(w,&result),WorldError::None);
+    EXPECT_EQ(result.completedTick,1U);
+    EXPECT_EQ(w.Get(player.id)->position,(Cell{1,0}));
+    const auto snapshots=echoes.Snapshot();
+    ASSERT_EQ(snapshots.size(),1U);
+    EXPECT_EQ(w.Get(snapshots.front().actor)->position,(Cell{1,1}));
+}
+TEST(Echo, AllExistingEchoesAdvanceAlongsideLivePlayerDuringRecording){
+    World w{5,3};
+    auto player=w.Spawn(Player({0,0}));ASSERT_TRUE(player.id.IsValid());
+    EchoSystem echoes;
+    const auto first=echoes.Spawn(w,EchoTape(),{0,1});
+    const auto second=echoes.Spawn(w,EchoTape(),{0,2});
+    ASSERT_TRUE(first.Succeeded());ASSERT_TRUE(second.Succeeded());
+    ASSERT_EQ(w.Queue({1,1,CommandKind::Move,player.id,{},Direction::East}),WorldError::None);
+    AdvanceResult result{};
+    ASSERT_EQ(echoes.Advance(w,&result),WorldError::None);
+    EXPECT_EQ(result.completedTick,1U);
+    EXPECT_EQ(w.Get(player.id)->position,(Cell{1,0}));
+    EXPECT_EQ(w.Get(first.actor)->position,(Cell{1,1}));
+    EXPECT_EQ(w.Get(second.actor)->position,(Cell{1,2}));
+    ASSERT_EQ(echoes.Snapshot().size(),2U);
+}
 TEST(Echo, CompletedEchoRemainsOnPressurePlateAndHoldsDoor) {
     World w{4,2};
     EntityDescriptor plate{}; plate.position={1,0}; plate.mechanism=MechanismKind::PressurePlate;

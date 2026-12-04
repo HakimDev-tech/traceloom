@@ -212,7 +212,7 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Mechanism({8, 3}, MechanismKind::EchoPlate), secondDoor});
             const auto finalDoor = p.size();
             p.push_back({Mechanism({17, 11}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({16, 10}, MechanismKind::Switch), finalDoor});
+            p.push_back({Mechanism({15, 10}, MechanismKind::Switch), finalDoor});
             p.push_back({Mechanism({18, 14}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(7, "AFTERIMAGE", width, 16, {2, 2}, {18, 14},
                 "Keep two Echo-only gates open, then operate the final switch from the lower corridor.",
@@ -233,10 +233,10 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({Actor({2, 2}, ActorKind::Player), {}});
             const auto firstDoor = p.size();
             p.push_back({Mechanism({5, 4}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({4, 2}, MechanismKind::Switch), firstDoor});
+            p.push_back({Mechanism({4, 3}, MechanismKind::Switch), firstDoor});
             const auto relayDoor = p.size();
             p.push_back({Mechanism({11, 8}, MechanismKind::Door, true), {}});
-            p.push_back({Mechanism({11, 7}, MechanismKind::Switch), relayDoor});
+            p.push_back({Mechanism({10, 7}, MechanismKind::Switch), relayDoor});
             const auto finalDoor = p.size();
             p.push_back({Mechanism({16, 11}, MechanismKind::Door, true), {}});
             p.push_back({Mechanism({16, 10}, MechanismKind::Switch), finalDoor});

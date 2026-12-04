@@ -36,7 +36,7 @@ public:
  [[nodiscard]] bool IsValid()const noexcept;[[nodiscard]] std::uint32_t Width()const noexcept{return width_;}[[nodiscard]] std::uint32_t Height()const noexcept{return height_;}[[nodiscard]] std::uint64_t Tick()const noexcept{return tick_;}
  [[nodiscard]] SpawnResult Spawn(const EntityDescriptor&);[[nodiscard]] WorldError Destroy(EntityId);[[nodiscard]] Entity* Get(EntityId)noexcept;[[nodiscard]] const Entity* Get(EntityId)const noexcept;[[nodiscard]] std::vector<EntityId> Entities()const;
  [[nodiscard]] WorldError SetBlocked(Cell,bool);[[nodiscard]] bool IsBlocked(Cell)const noexcept;[[nodiscard]] bool CanOccupy(Cell,EntityId ignore={})const noexcept;[[nodiscard]] std::vector<CollisionResult> QueryCollisions(Cell,EntityId ignore={})const;
- [[nodiscard]] WorldError Queue(const GameplayCommand&);[[nodiscard]] AdvanceResult Advance();[[nodiscard]] WorldError RegisterSystem(SystemDescriptor);
+ [[nodiscard]] WorldError Queue(const GameplayCommand&);void ClearQueuedCommands()noexcept{commands_.clear();}[[nodiscard]] AdvanceResult Advance();[[nodiscard]] WorldError RegisterSystem(SystemDescriptor);
  [[nodiscard]] WorldSnapshot Snapshot()const;[[nodiscard]] WorldError Restore(const WorldSnapshot&);void Reset();
 private:
  struct Slot final{std::uint32_t generation{1};bool alive{false};Entity entity{};};

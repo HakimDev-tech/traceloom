@@ -168,6 +168,12 @@ std::vector<TypedEchoSnapshot> TypedEchoSystem::Snapshot() const {
     snapshots.reserve(echoes_.size());
     for (const auto& echo : echoes_)
         snapshots.push_back({echo.actor, echo.spawnCell, echo.tape, echo.cursor, echo.state});
+    // Persist in creation order so rebuilding tracks preserves their original
+    // precedence. The live controller vector itself remains newest-first.
+    std::sort(snapshots.begin(), snapshots.end(),
+        [](const TypedEchoSnapshot& lhs, const TypedEchoSnapshot& rhs) {
+            return lhs.actor < rhs.actor;
+        });
     return snapshots;
 }
 

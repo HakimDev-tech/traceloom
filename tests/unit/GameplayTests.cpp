@@ -283,7 +283,7 @@ TEST(GameplayRecorder, StoresOnlyCommandsConfirmedByWorld) {
     ASSERT_NE(tape, nullptr);
     ASSERT_EQ(tape->commands.size(), 1U);
     EXPECT_EQ(tape->commands.front().command.delta, 3);
-    EXPECT_EQ(tape->commands.front().command.tick, 1U);
+    EXPECT_EQ(tape->commands.front().command.targetTick, 1U);
 }
 
 TEST(GameplayRecorder, RejectsOutcomeForAnotherActor) {

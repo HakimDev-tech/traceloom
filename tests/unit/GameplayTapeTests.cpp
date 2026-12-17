@@ -5,6 +5,18 @@
 
 namespace tle::gameplay {
 namespace {
+void RefreshChecksum(std::vector<std::uint8_t>& bytes) {
+    std::uint32_t crc = 0xffffffffU;
+    for (std::size_t i = 0; i + 4 < bytes.size(); ++i) {
+        crc ^= bytes[i];
+        for (unsigned bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1U) ^ (0xedb88320U & (0U - (crc & 1U)));
+    }
+    crc = ~crc;
+    for (unsigned i = 0; i < 4; ++i)
+        bytes[bytes.size() - 4 + i] = static_cast<std::uint8_t>(crc >> (8U * i));
+}
+
 GameplayTape ValidTape() {
     GameplayTape tape{};
     tape.levelId = "archive/residue";
@@ -104,8 +116,10 @@ TEST(GameplayTapeCodec, RejectsTruncatedAndCorruptedPayloadsWithoutMutatingOutpu
     ASSERT_EQ(SerializeGameplayTape(source, bytes), GameplayTapeCodecError::None);
     GameplayTape output = ValidTape();
     const auto original = output;
-    EXPECT_EQ(DeserializeGameplayTape(std::span<const std::uint8_t>{bytes.data(), bytes.size() - 1}, output),
-              GameplayTapeCodecError::Truncated);
+    auto truncated = bytes;
+    truncated.erase(truncated.end() - 5);
+    RefreshChecksum(truncated);
+    EXPECT_EQ(DeserializeGameplayTape(truncated, output), GameplayTapeCodecError::Truncated);
     EXPECT_EQ(output, original);
     bytes[bytes.size() / 2] ^= 0x40U;
     EXPECT_EQ(DeserializeGameplayTape(bytes, output), GameplayTapeCodecError::IntegrityFailure);
@@ -117,16 +131,7 @@ TEST(GameplayTapeCodec, RejectsUnsupportedContainerVersion) {
     ASSERT_EQ(SerializeGameplayTape(ValidTape(), bytes), GameplayTapeCodecError::None);
     bytes[4] = 2;
     bytes[5] = 0;
-    const std::uint32_t crc = [] (const std::vector<std::uint8_t>& data) {
-        std::uint32_t value = 0xffffffffU;
-        for (std::size_t i = 0; i + 4 < data.size(); ++i) {
-            value ^= data[i];
-            for (unsigned bit = 0; bit < 8; ++bit)
-                value = (value >> 1U) ^ (0xedb88320U & (0U - (value & 1U)));
-        }
-        return ~value;
-    }(bytes);
-    for (unsigned i = 0; i < 4; ++i) bytes[bytes.size() - 4 + i] = static_cast<std::uint8_t>(crc >> (8U * i));
+    RefreshChecksum(bytes);
     GameplayTape output{};
     EXPECT_EQ(DeserializeGameplayTape(bytes, output), GameplayTapeCodecError::UnsupportedVersion);
 }

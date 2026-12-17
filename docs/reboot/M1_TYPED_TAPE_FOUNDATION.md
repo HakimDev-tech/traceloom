@@ -15,13 +15,11 @@ Status: **in progress — not integrated into the live Echo lifecycle**
 
 ## Explicitly not completed
 
-This increment does **not** yet replace `GameplayRecorder`, `EchoSystem`, or TLES v1. The existing live Echo path still uses `recording::RecordingData` and the scalar `delta` encoding. The new type is an isolated foundation and must not be presented as a completed gameplay migration.
+The live Echo path still uses `recording::RecordingData` and scalar `delta` encoding. The new typed tape remains a validated foundation, not the active persisted gameplay format.
 
 ## Next required implementation steps
 
-1. Add per-command execution outcomes to `World::Advance`, preserving the distinction between accepted and rejected commands.
-2. Make player recording consume confirmed execution outcomes, not queued intent.
-3. Migrate `GameplayRecorder` to produce `GameplayTape`.
+1. Migrate `GameplayRecorder` to produce `GameplayTape` with level identity, fingerprint and spawn metadata.
 4. Migrate Echo replay to enqueue the exact typed action and exact target ID.
 5. Make each tick atomic across World state and all Echo cursors.
 6. Add TLES v2 serialization with level identity and typed tape payloads.
@@ -30,7 +28,7 @@ This increment does **not** yet replace `GameplayRecorder`, `EchoSystem`, or TLE
 
 ## Validation
 
-No local compiler, CTest, or runtime result is claimed in this increment. CI results must be inspected at job-step level before their failures are classified.
+No local compiler, CTest, or runtime result is claimed in these increments. CI results must be inspected at job-step level before their failures are classified.
 
 ## M1 increment 2 — authoritative World command outcomes
 
@@ -44,13 +42,19 @@ Implemented after the initial typed-tape scaffold:
 - Echo advancement now treats a rejected recorded Echo command as a failed tick: World state is restored and the Echo cursor/replay tick remain unchanged.
 - Added a regression test proving a blocked recorded Echo movement rolls back atomically.
 
+### M1 increment 3 — confirmed player recording
+
+- Changed `GameplayRecorder::Record` to consume `CommandExecutionResult` rather than an unconfirmed queued command.
+- The live game now records player commands only after `World::Advance` reports that exact command as accepted.
+- Rejected player commands are omitted from the recording; commands belonging to other actors are rejected by the recorder.
+- Added unit tests for accepted-only recording and actor identity.
+
 ### Remaining limitations
 
-- The live `GameplayRecorder` still records legacy scalar actions before the World has confirmed execution.
 - Legacy `Interact` still has no exact target in its serialized payload and may use automatic target selection.
 - The live Echo controller still wraps `recording::Replay`; it has not yet migrated to `GameplayTape`.
 - TLES v2 serialization and level fingerprint integration are not implemented.
-- The new command outcome API is the prerequisite for moving player recording after successful execution; that call-site migration is still pending.
+- Player recording now consumes confirmed outcomes, but it still serializes into the legacy scalar recording format.
 
 ### Validation status
 

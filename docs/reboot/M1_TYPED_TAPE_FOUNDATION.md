@@ -9,6 +9,7 @@ Status: **in progress — typed model and standalone codec implemented; live Ech
 - Movement stores a typed direction and cannot carry an interaction target.
 - Interactions require an exact generation-aware `EntityId`.
 - A tape carries a stable level identifier and non-zero level fingerprint.
+- Added `ComputeLevelFingerprint`: canonical FNV-1a over the level ID, dimensions, sorted walls and ordered gameplay placements/links in explicit little-endian field order. Presentation names are excluded.
 - Validation enforces schema version, tick range, command resource limit, valid spawn coordinates, per-tick order uniqueness and canonical ordering.
 - Added unit tests for the validation invariants.
 - Added a bounded binary codec (`TLGT`, container version 1) with explicit little-endian fields, exact `EntityId` generations, resource limits, CRC-32 integrity verification, and decode-into-temporary semantics.
@@ -17,7 +18,7 @@ Status: **in progress — typed model and standalone codec implemented; live Ech
 
 ## Explicitly not completed
 
-The live Echo path still uses `recording::RecordingData` and scalar `delta` encoding. The new typed tape remains a validated foundation, not the active persisted gameplay format.
+The live Echo path still uses `recording::RecordingData` and scalar `delta` encoding. The new typed tape and codec remain a validated foundation, not the active persisted gameplay format.
 
 ## Next required implementation steps
 

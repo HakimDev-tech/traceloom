@@ -22,6 +22,14 @@ struct TypedEchoStatus final {
     std::size_t cursor{0};
     TypedEchoState state{TypedEchoState::Running};
 };
+struct TypedEchoSnapshot final {
+    EntityId actor{};
+    Cell spawnCell{};
+    GameplayTape tape{};
+    std::size_t cursor{0};
+    TypedEchoState state{TypedEchoState::Running};
+    [[nodiscard]] bool operator==(const TypedEchoSnapshot&) const noexcept = default;
+};
 class TypedEchoSystem final {
 public:
     [[nodiscard]] EchoResult Spawn(World&, const GameplayTape&, Cell,
@@ -30,6 +38,10 @@ public:
     [[nodiscard]] WorldError Advance(World&, AdvanceResult* result = nullptr);
     [[nodiscard]] std::size_t Count() const noexcept { return echoes_.size(); }
     [[nodiscard]] std::vector<TypedEchoStatus> Status() const;
+    [[nodiscard]] std::vector<TypedEchoSnapshot> Snapshot() const;
+    [[nodiscard]] EchoError Restore(World&, const std::vector<TypedEchoSnapshot>&,
+                                    const std::string& levelId,
+                                    std::uint64_t levelFingerprint);
 private:
     struct Controller final {
         EntityId actor{};

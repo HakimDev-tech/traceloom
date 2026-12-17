@@ -50,6 +50,9 @@ GameplayTapeRecorderError GameplayTapeRecorder::Record(const CommandExecutionRes
     action.order = command.order;
     switch (command.kind) {
         case CommandKind::Move:
+            if (static_cast<std::uint8_t>(command.direction) >
+                static_cast<std::uint8_t>(Direction::West))
+                return GameplayTapeRecorderError::InvalidCommand;
             action.kind = GameplayActionKind::Move;
             action.direction = command.direction;
             break;

@@ -107,3 +107,10 @@ persistence. This typed adapter is not yet connected to `GameApplication` or
 the TLES save codec. That integration is intentionally deferred until typed
 Echo snapshot serialization and explicit v1/v2 save dispatch exist.
 
+
+
+Typed Echo state now also has an in-memory snapshot contract. Restoration
+validates the active level identity, actor handles, spawn-cell bounds, cursor
+against the global world tick, and Running/Completed state before replacing the
+controller collection. The world itself is not mutated by typed Echo restore.
+A tampered cursor is rejected without partially restoring controllers.

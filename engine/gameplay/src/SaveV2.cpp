@@ -1,7 +1,9 @@
 #include "tle/gameplay/SaveV2.hpp"
+#include "tle/core/AtomicFile.hpp"
 
 #include <algorithm>
 #include <bit>
+#include <fstream>
 #include <limits>
 #include <iterator>
 #include <utility>
@@ -198,6 +200,35 @@ SaveError RestoreTypedSave(World& world, TypedEchoSystem& echoes, const TypedSav
     world = std::move(candidateWorld);
     echoes = std::move(candidateEchoes);
     return SaveError::None;
+}
+
+
+SaveError SaveTypedFile(const TypedSaveData& save, const std::filesystem::path& path) {
+    std::vector<std::uint8_t> bytes;
+    const auto encoded = SerializeTypedSave(save, bytes);
+    if (encoded != SaveError::None) return encoded;
+    return core::AtomicWriteFile(path, bytes) == core::AtomicFileError::None
+        ? SaveError::None : SaveError::FileIo;
+}
+
+SaveError LoadTypedFile(const std::filesystem::path& path, TypedSaveData& output) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return SaveError::FileIo;
+    file.seekg(0, std::ios::end);
+    const auto end = file.tellg();
+    if (end < 0) return SaveError::FileIo;
+    const auto size = static_cast<std::uint64_t>(static_cast<std::streamoff>(end));
+    if (size > kMaxSaveSize) return SaveError::ResourceLimit;
+    file.seekg(0, std::ios::beg);
+    if (!file) return SaveError::FileIo;
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+    if (size != 0 && !file.read(reinterpret_cast<char*>(bytes.data()),
+                                static_cast<std::streamsize>(size)))
+        return SaveError::Truncated;
+    char extra{};
+    if (file.read(&extra, 1)) return SaveError::InvalidFile;
+    if (file.bad() || !file.eof()) return SaveError::FileIo;
+    return DeserializeTypedSave(bytes, output);
 }
 
 } // namespace tle::gameplay

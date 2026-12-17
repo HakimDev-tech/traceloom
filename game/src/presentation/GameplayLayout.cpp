@@ -37,8 +37,10 @@ GameplayLayout ComputeGameplayLayout(
 
     // Touch controls reserve a proportional lower zone, with a minimum target
     // area. Desktop keeps nearly the full height for the world.
+    const int proportionalTouchReserve =
+        (viewportHeight / 100) * 41 + ((viewportHeight % 100) * 41 + 99) / 100 + 28;
     result.bottomReserved = touchControls
-        ? std::max(kTouchMinimumReserve, (viewportHeight * 41 + 99) / 100 + 28)
+        ? std::max(kTouchMinimumReserve, proportionalTouchReserve)
         : 20;
 
     const int boardTop = kObjectiveTop + kObjectiveHeight + kBoardGap;

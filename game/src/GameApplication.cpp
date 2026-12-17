@@ -717,7 +717,7 @@ private:
                 if(outcome.command.actor!=player_||!outcome.Accepted())continue;
                 const auto rec=recorder_.Record(outcome);
                 if(rec!=GameplayTapeRecorderError::None){
-                    recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
+                    recording_=false;recordStopRequested_=false;recorder_=GameplayTapeRecorder{};
                     message_="RECORDING ERROR";messageTicks_=36;
                     break;
                 }
@@ -760,8 +760,8 @@ private:
         profile_.Save();Haptic(40);
     }
     void SaveGame() {
-        // A rehearsal is transient frontend state: the recorder/tape is not part
-        // of TLES. Refuse to serialize a partial rehearsal as a resumable game.
+        // A partial take is not a committed Echo. Refuse to serialize it; only
+        // finalized typed tapes and their playback cursors belong in TLES v2.
         if(recording_){message_="FINISH RECORDING BEFORE SAVE";messageTicks_=36;return;}
         if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
         TypedSaveData save{CurrentLevelId(),CurrentLevelFingerprint(),world_.Snapshot(),echoes_.Snapshot()};
@@ -1179,7 +1179,7 @@ private:
             int row=464;
             for(const auto&track:echoes_.Snapshot()){
                 const auto state=track.state==TypedEchoState::Running?"PLAY":"HOLD";
-                Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho,static_cast<float>(panelW-42));
+                Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==TypedEchoState::Completed?kAccent:kEcho,static_cast<float>(panelW-42));
                 row+=20;
             }
             if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),static_cast<float>(row),1,kMuted,static_cast<float>(panelW-42));

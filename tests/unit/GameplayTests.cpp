@@ -296,4 +296,46 @@ TEST(GameplayRecorder, RejectsOutcomeForAnotherActor) {
               recording::RecordingError::InvalidCommand);
 }
 
+TEST(World, CommandOutcomePreservesResolvedInteractionTarget) {
+    World world{4, 4};
+    const auto actor = world.Spawn(Player({0, 0}));
+    EntityDescriptor mechanism{};
+    mechanism.mechanism = MechanismKind::Switch;
+    mechanism.position = {1, 0};
+    const auto nearest = world.Spawn(mechanism);
+    mechanism.position = {0, 1};
+    const auto other = world.Spawn(mechanism);
+    ASSERT_TRUE(actor.id.IsValid());
+    ASSERT_TRUE(nearest.id.IsValid());
+    ASSERT_TRUE(other.id.IsValid());
+
+    const GameplayCommand automatic{1, 7, CommandKind::Interact, actor.id, {}, Direction::North};
+    ASSERT_EQ(world.Queue(automatic), WorldError::None);
+    const auto result = world.Advance();
+    ASSERT_TRUE(result.Succeeded());
+    ASSERT_EQ(result.commandResults.size(), 1U);
+    EXPECT_EQ(result.commandResults.front().command, automatic);
+    EXPECT_EQ(result.commandResults.front().resolvedTarget, nearest.id);
+    EXPECT_TRUE(world.Get(nearest.id)->active);
+    EXPECT_FALSE(world.Get(other.id)->active);
+}
+
+TEST(World, ExplicitInteractionOutcomeRetainsGenerationAwareTarget) {
+    World world{4, 4};
+    const auto actor = world.Spawn(Player({0, 0}));
+    EntityDescriptor mechanism{};
+    mechanism.position = {0, 1};
+    mechanism.mechanism = MechanismKind::Switch;
+    const auto target = world.Spawn(mechanism);
+    ASSERT_TRUE(actor.id.IsValid());
+    ASSERT_TRUE(target.id.IsValid());
+    ASSERT_EQ(world.Queue({1, 3, CommandKind::Interact, actor.id, target.id, Direction::North}),
+              WorldError::None);
+
+    const auto result = world.Advance();
+    ASSERT_TRUE(result.Succeeded());
+    ASSERT_EQ(result.commandResults.size(), 1U);
+    EXPECT_EQ(result.commandResults.front().resolvedTarget, target.id);
+}
+
 }}

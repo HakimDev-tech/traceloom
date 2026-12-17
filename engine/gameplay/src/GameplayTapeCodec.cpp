@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <limits>
+#include <iterator>
 #include <string>
 
 namespace tle::gameplay {
@@ -109,7 +110,7 @@ GameplayTapeCodecError DeserializeGameplayTape(std::span<const std::uint8_t> byt
     if (schema != 1) return GameplayTapeCodecError::InvalidTape;
     if (levelLength == 0 || levelLength > 128) return GameplayTapeCodecError::InvalidFile;
     // Parse the remaining fixed fields without reading beyond the CRC boundary.
-    if (pos > crcPos || 8U + 4U + 4U > crcPos - pos) return GameplayTapeCodecError::Truncated;
+    if (pos > crcPos || 8U + 4U > crcPos - pos) return GameplayTapeCodecError::Truncated;
     GameplayTape candidate{};
     candidate.schemaVersion = static_cast<std::uint16_t>(schema);
     candidate.levelFingerprint = fingerprint;

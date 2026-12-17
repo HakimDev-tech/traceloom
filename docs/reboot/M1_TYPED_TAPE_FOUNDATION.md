@@ -31,3 +31,27 @@ This increment does **not** yet replace `GameplayRecorder`, `EchoSystem`, or TLE
 ## Validation
 
 No local compiler, CTest, or runtime result is claimed in this increment. CI results must be inspected at job-step level before their failures are classified.
+
+## M1 increment 2 — authoritative World command outcomes
+
+Implemented after the initial typed-tape scaffold:
+
+- `AdvanceResult::commandResults` now carries one `CommandExecutionResult` for each due command.
+- Each result retains the original `GameplayCommand` (actor, target, tick, order, kind and direction) and the exact `WorldError`.
+- Outcomes are appended in the same stable order used by World execution.
+- Aggregate executed/rejected counters remain available for existing callers.
+- Added regression tests for mixed accepted/rejected commands, exact command identity, and stable same-tick order.
+- Echo advancement now treats a rejected recorded Echo command as a failed tick: World state is restored and the Echo cursor/replay tick remain unchanged.
+- Added a regression test proving a blocked recorded Echo movement rolls back atomically.
+
+### Remaining limitations
+
+- The live `GameplayRecorder` still records legacy scalar actions before the World has confirmed execution.
+- Legacy `Interact` still has no exact target in its serialized payload and may use automatic target selection.
+- The live Echo controller still wraps `recording::Replay`; it has not yet migrated to `GameplayTape`.
+- TLES v2 serialization and level fingerprint integration are not implemented.
+- The new command outcome API is the prerequisite for moving player recording after successful execution; that call-site migration is still pending.
+
+### Validation status
+
+Unit tests have been authored but not executed locally. GitHub Actions runs on the latest observed head continue to fail with job records exposing zero steps and no runner/step diagnostics. This is insufficient evidence to classify the failure as a source compilation error or infrastructure failure.

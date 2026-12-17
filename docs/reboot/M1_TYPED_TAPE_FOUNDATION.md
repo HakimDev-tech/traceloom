@@ -58,6 +58,7 @@ The take lifecycle is now:
 ## Test coverage added
 
 - Tape validation and codec round-trip, corruption, truncation, unsupported versions and output preservation.
+- End-to-end typed lifecycle: record a confirmed player interaction, finalize the tape, replay it as an Echo in a fresh canonical World, and verify the exact resolved target.
 - Accepted-only typed recording, actor identity, target capture, ordering and finalization.
 - Exact-target Echo playback, rejection rollback, level identity, completed Echo persistence and snapshot tampering.
 - Deterministic newest-first execution for concurrent Echo actions.
@@ -67,6 +68,7 @@ The take lifecycle is now:
 
 - Add a focused end-to-end test that records a player interaction into a typed tape and replays that tape as an Echo in a fresh canonical World.
 - Inspect all latest CI jobs, including Windows Release and packaged-game smoke.
+- SDL gameplay automation now scripts Echo creation, latest-take undo, re-recording, TLES v2 save/load, and the first-room victory path.
 - Owner must run the exact PR head locally and validate the three-room slice, save/load, repeated takes, restart and legacy-save preservation.
 
 No local build, CTest or manual runtime result is claimed by this document. The PR remains Draft until CI is green and owner runtime validation is complete.

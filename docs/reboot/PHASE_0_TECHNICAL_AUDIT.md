@@ -237,3 +237,16 @@ Decision: **selectively port the semantics and regression cases, not the impleme
 ### C27/C28 disposition
 
 Neither PR is merged. Their unique useful changes remain available for targeted review. The reboot branch remains based directly on C26 to avoid inheriting unrelated campaign and frontend churn.
+
+
+## 8. CI recheck on the completed Phase 0/1 head
+
+The final documentation head reviewed for Phase 0/1 is `8168fcee4fa67adf51c0158d7e3a55086e6f6dcd`.
+
+GitHub Actions metadata reports:
+- Build and test, run 731: failed;
+- Quality follow-up, run 659: failed.
+
+All listed jobs have failure conclusions, but the job-step details and downloadable logs were unavailable through the connected GitHub interface. The cause remains **unclassified**; this audit does not attribute it to source code or runner infrastructure.
+
+The PR remains Draft. A successful local Windows build and CTest run are still required before the code-bearing presentation change can be accepted.

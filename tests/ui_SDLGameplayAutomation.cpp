@@ -108,6 +108,8 @@ int main(int argc,char** argv) {
     const int first=RunApplicationWithDriver([](const auto& send,auto& accepted){
         send(SDLK_RETURN); std::this_thread::sleep_for(250ms);
         send(SDLK_R); send(SDLK_D); send(SDLK_D); send(SDLK_D); send(SDLK_S); send(SDLK_R);
+        std::this_thread::sleep_for(350ms); send(SDLK_Z); // Undo the first committed Echo.
+        send(SDLK_R); send(SDLK_D); send(SDLK_D); send(SDLK_D); send(SDLK_S); send(SDLK_R); // Re-record it.
         std::this_thread::sleep_for(350ms); send(SDLK_P); send(SDLK_RETURN);
         for(int i=0;i<5;++i)send(SDLK_D);
         for(int i=0;i<2;++i)send(SDLK_S);

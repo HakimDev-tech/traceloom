@@ -700,6 +700,17 @@ private:
                 message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
             }
         }
+        if(recording_){
+            for(const auto& outcome:simulationResult.commandResults){
+                if(outcome.command.actor!=player_||!outcome.Accepted())continue;
+                const auto rec=recorder_.Record(outcome);
+                if(rec!=tle::recording::RecordingError::None){
+                    recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
+                    message_="RECORDING ERROR";messageTicks_=36;
+                    break;
+                }
+            }
+        }
         const bool hadPlayerAction=!pending_.empty();
         const Pending playerAction=hadPlayerAction?pending_.front():Pending{};
         pending_.clear();

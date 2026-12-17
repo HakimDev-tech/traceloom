@@ -31,7 +31,8 @@ EchoResult TypedEchoSystem::Spawn(
     std::uint64_t levelFingerprint) {
     if (ValidateGameplayTape(tape) != GameplayTapeError::None ||
         tape.levelId != levelId || tape.levelFingerprint != levelFingerprint ||
-        tape.initialTick != world.Tick())
+        tape.initialTick != world.Tick() ||
+        cell != tape.actorSpawn)
         return {EchoError::InvalidRecording, {}};
     if (echoes_.size() >= kMaxEchoes) return {EchoError::Limit, {}};
 
@@ -193,7 +194,6 @@ EchoError TypedEchoSystem::Restore(
 
         const auto* actor = world.Get(snapshot.actor);
         if (!actor || actor->actor != ActorKind::Echo || !actor->enabled ||
-            actor->position != snapshot.spawnCell ||
             !TypedEchoCellAllowed(world, snapshot.spawnCell, snapshot.actor))
             return EchoError::InvalidSnapshot;
 

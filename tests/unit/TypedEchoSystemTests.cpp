@@ -1,6 +1,7 @@
 #include "tle/gameplay/Echo.hpp"
 
 #include <gtest/gtest.h>
+#include <utility>
 
 namespace tle::gameplay {
 namespace {

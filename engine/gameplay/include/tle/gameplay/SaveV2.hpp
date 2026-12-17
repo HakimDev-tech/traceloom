@@ -3,6 +3,7 @@
 #include "tle/gameplay/Save.hpp"
 #include "tle/gameplay/GameplayTapeCodec.hpp"
 
+#include <filesystem>
 #include <span>
 #include <string>
 #include <vector>
@@ -21,5 +22,7 @@ struct TypedSaveData final {
 [[nodiscard]] SaveError SerializeTypedSave(const TypedSaveData&, std::vector<std::uint8_t>&);
 [[nodiscard]] SaveError DeserializeTypedSave(std::span<const std::uint8_t>, TypedSaveData&);
 [[nodiscard]] SaveError RestoreTypedSave(World&, TypedEchoSystem&, const TypedSaveData&);
+[[nodiscard]] SaveError SaveTypedFile(const TypedSaveData&, const std::filesystem::path&);
+[[nodiscard]] SaveError LoadTypedFile(const std::filesystem::path&, TypedSaveData&);
 
 } // namespace tle::gameplay

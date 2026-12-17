@@ -114,3 +114,21 @@ Un premier module de layout gameplay indépendant de SDL a également été ajou
 ## Conclusion
 
 Le noyau « mes anciennes tentatives deviennent mes coéquipiers » mérite un prototype radicalement mieux conçu et présenté. Le prochain livrable utile n'est pas un patch C27/C28 : c'est un vertical slice qui prouve simultanément le concept, le gameplay, l'identité et le HUD.
+
+
+---
+
+## Supplemental source audit — 17 December 2026
+
+The original review was primarily a product/documentation audit. The subsequent source-level Phase 0 review found correctness defects that must be treated as blockers:
+
+- Echo playback can advance its cursor when the World rejects its corresponding gameplay command; the scalar replay count is not proof of World execution.
+- Live actions are recorded after queue acceptance but before the World reports execution success.
+- Interactions are encoded as a generic action and resolved to the nearest mechanism during execution; exact target identity is not persisted.
+- Gameplay Echo tapes are adapted through the scalar `ValueDeltaCommand` model, which is explicitly transitional in the architecture docs.
+- TLES v1 saves do not bind the payload to a level content revision or canonical baseline fingerprint.
+- `GameApplication.cpp` remains a 1,321-line orchestration/presentation unit on the C26 reboot base.
+
+The detailed evidence, severity and required corrections are in [Phase 0 Technical Audit](../reboot/PHASE_0_TECHNICAL_AUDIT.md). The authoritative Phase 1 decisions are in [Phase 1 Gameplay Specification](../reboot/PHASE_1_GAMEPLAY_SPEC.md) and ADR-0010/ADR-0011.
+
+GitHub Actions metadata for the audited PR head reports failed conclusions for Build and test (run 726) and Quality follow-up (run 654). The job logs were unavailable during the audit, so the cause is not attributed. No local build or CTest success is claimed.

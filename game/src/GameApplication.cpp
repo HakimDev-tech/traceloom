@@ -682,6 +682,23 @@ private:
         }
         Haptic(24);message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
     }
+    void UndoLastTrack() {
+        if(recording_){
+            message_="FINISH RECORDING BEFORE UNDO";messageTicks_=28;return;
+        }
+        if(tracks_.empty()){
+            message_="NO ECHO TO UNDO";messageTicks_=24;return;
+        }
+        Track removed=std::move(tracks_.back());
+        tracks_.pop_back();
+        if(!RebuildWithTracks()){
+            tracks_.push_back(std::move(removed));
+            message_="UNDO FAILED - ECHO RESTORED";messageTicks_=36;
+            audio_.Play(Audio::Cue::Failure);return;
+        }
+        message_="LAST ECHO REMOVED - TIMELINE RESET";
+        messageTicks_=42;audio_.Play(Audio::Cue::Click);
+    }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
         if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
         // The fixed-step adapter consumes one player command per tick. Without
@@ -920,6 +937,7 @@ private:
         if(screen_!=Screen::Playing)return;
         if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Play(Audio::Cue::Click);return;}
         if(key==SDLK_R){if(recording_)recordStopRequested_=true;else StartTrack();return;}
+        if(key==SDLK_Z){UndoLastTrack();return;}
         if(key==SDLK_F11){ToggleFullscreen();return;}
         if(key==SDLK_X){AskConfirmation(ConfirmAction::RestartLevel);return;}
         if(key==SDLK_E||key==SDLK_SPACE||key==SDLK_F)Queue(CommandKind::Interact);
@@ -1306,7 +1324,7 @@ private:
         {"RECORD A PATH","Press R to start recording. Move or interact, then press R again to finish. The Echo replays that sequence from its starting tile."},
         {"ECHOES REMAIN","A finished Echo stays where its recording ends. Use it to hold a pressure plate or Echo-only plate while you take another route."},
         {"SWITCHES & DOORS","Stand next to a switch and press E, SPACE, or F. Echoes can interact too. Active mechanisms open their linked doors."},
-        {"PLAN IN LAYERS","Build short recordings first, then add another track and move yourself. Up to four Echo tracks can cooperate. X restarts the level."}
+        {"PLAN IN LAYERS","Build short recordings first, then add another track and move yourself. Up to four Echo tracks can cooperate. Z removes the last Echo. X restarts the level."}
     }};
     std::size_t tutorialPage_{0};
 

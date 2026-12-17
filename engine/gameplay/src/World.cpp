@@ -313,8 +313,11 @@ WorldError World::AdvanceImpl(AdvanceResult& result) {
     std::vector<GameplayCommand> due;
     for (const auto& command : commands_) if (command.targetTick == nextTick) due.push_back(command);
     std::sort(due.begin(), due.end(), [](const auto& a, const auto& b) { return a.order < b.order; });
+    result.commandResults.reserve(due.size());
     for (const auto& command : due) {
-        if (Execute(command) == WorldError::None) ++result.executedCommands;
+        const auto executionError = Execute(command);
+        result.commandResults.push_back({command, executionError});
+        if (executionError == WorldError::None) ++result.executedCommands;
         else ++result.rejectedCommands;
     }
     commands_.erase(std::remove_if(commands_.begin(), commands_.end(), [nextTick](const auto& command) {

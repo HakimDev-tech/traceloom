@@ -161,4 +161,76 @@ std::vector<TypedEchoStatus> TypedEchoSystem::Status() const {
     return status;
 }
 
+
+std::vector<TypedEchoSnapshot> TypedEchoSystem::Snapshot() const {
+    std::vector<TypedEchoSnapshot> snapshots;
+    snapshots.reserve(echoes_.size());
+    for (const auto& echo : echoes_)
+        snapshots.push_back({echo.actor, echo.spawnCell, echo.tape, echo.cursor, echo.state});
+    return snapshots;
+}
+
+EchoError TypedEchoSystem::Restore(
+    World& world,
+    const std::vector<TypedEchoSnapshot>& snapshots,
+    const std::string& levelId,
+    std::uint64_t levelFingerprint) {
+    if (snapshots.size() > kMaxEchoes) return EchoError::Limit;
+
+    std::vector<Controller> candidate;
+    candidate.reserve(snapshots.size());
+    for (const auto& snapshot : snapshots) {
+        if (ValidateGameplayTape(snapshot.tape) != GameplayTapeError::None ||
+            snapshot.tape.levelId != levelId ||
+            snapshot.tape.levelFingerprint != levelFingerprint ||
+            snapshot.tape.initialTick > world.Tick() ||
+            world.Tick() > snapshot.tape.finalTick ||
+            snapshot.spawnCell != snapshot.tape.actorSpawn ||
+            snapshot.cursor > snapshot.tape.actions.size() ||
+            static_cast<std::uint8_t>(snapshot.state) >
+                static_cast<std::uint8_t>(TypedEchoState::Completed))
+            return EchoError::InvalidSnapshot;
+
+        const auto* actor = world.Get(snapshot.actor);
+        if (!actor || actor->actor != ActorKind::Echo || !actor->enabled ||
+            actor->position != snapshot.spawnCell ||
+            !TypedEchoCellAllowed(world, snapshot.spawnCell, snapshot.actor))
+            return EchoError::InvalidSnapshot;
+
+        const auto expectedCursor = static_cast<std::size_t>(std::count_if(
+            snapshot.tape.actions.begin(), snapshot.tape.actions.end(),
+            [&world](const GameplayTapeAction& action) {
+                return action.targetTick <= world.Tick();
+            }));
+        if (expectedCursor != snapshot.cursor)
+            return EchoError::InvalidSnapshot;
+
+        const bool shouldBeCompleted = world.Tick() >= snapshot.tape.finalTick;
+        if ((snapshot.state == TypedEchoState::Completed) != shouldBeCompleted)
+            return EchoError::InvalidSnapshot;
+
+        if (std::any_of(candidate.begin(), candidate.end(),
+            [&snapshot](const Controller& existing) {
+                return existing.actor == snapshot.actor;
+            }))
+            return EchoError::InvalidSnapshot;
+
+        Controller controller{};
+        controller.actor = snapshot.actor;
+        controller.spawnCell = snapshot.spawnCell;
+        controller.tape = snapshot.tape;
+        controller.cursor = snapshot.cursor;
+        controller.state = snapshot.state;
+        candidate.push_back(std::move(controller));
+    }
+
+    std::sort(candidate.begin(), candidate.end(),
+        [](const Controller& lhs, const Controller& rhs) {
+            return lhs.actor < rhs.actor;
+        });
+    echoes_ = std::move(candidate);
+    return EchoError::None;
+}
+
+
 } // namespace tle::gameplay

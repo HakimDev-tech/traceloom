@@ -70,3 +70,12 @@ The take lifecycle is now:
 - Owner must run the exact PR head locally and validate the three-room slice, save/load, repeated takes, restart and legacy-save preservation.
 
 No local build, CTest or manual runtime result is claimed by this document. The PR remains Draft until CI is green and owner runtime validation is complete.
+
+
+## Runtime timeline editing
+
+- `Z` removes the most recently committed Echo.
+- Undo rebuilds the canonical level and re-spawns the remaining tapes, resetting the timeline consistently with the existing take lifecycle.
+- The removed tape is retained and restored to the track list if rebuilding fails.
+- Undo is refused during an unfinished recording or when no committed Echo exists.
+- The tutorial now documents the control.

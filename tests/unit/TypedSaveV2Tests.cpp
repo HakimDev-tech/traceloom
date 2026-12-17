@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <vector>
+#include <filesystem>
 
 namespace tle::gameplay {
 namespace {
@@ -127,6 +128,17 @@ TEST(TypedSaveV2, CompletedEchoRemainsSerializableAfterItsFinalTick) {
     TypedSaveData decoded{};
     ASSERT_EQ(DeserializeTypedSave(bytes, decoded), SaveError::None);
     EXPECT_EQ(decoded, completed);
+}
+
+TEST(TypedSaveV2, AtomicFileRoundTrip) {
+    const auto path = std::filesystem::temp_directory_path() / "traceloom_typed_save_v2.tles";
+    const auto save = MakeTypedSave();
+    ASSERT_EQ(SaveTypedFile(save, path), SaveError::None);
+    TypedSaveData loaded{};
+    EXPECT_EQ(LoadTypedFile(path, loaded), SaveError::None);
+    EXPECT_EQ(loaded, save);
+    std::error_code error;
+    std::filesystem::remove(path, error);
 }
 
 } // namespace

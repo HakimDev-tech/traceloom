@@ -4,17 +4,7 @@ target_compile_features(tle_tests PRIVATE cxx_std_20)
 set_target_properties(tle_tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
 tle_enable_warnings(tle_tests)
-if(WIN32 AND TLE_BUILD_GAME)
-    # GoogleTest discovery launches tle_tests.exe from its own output directory.
-    # Keep the game DLLs beside it for Windows test-process discovery; MinGW runtime DLLs are deployed by tle_enable_warnings().
-    add_custom_command(TARGET tle_tests POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:tle_tests>
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_RUNTIME_DLLS:traceloom_game>
-            $<TARGET_FILE_DIR:tle_tests>
-        COMMAND_EXPAND_LISTS
-        VERBATIM)
-endif()
+)
 
 include(GoogleTest)
 gtest_discover_tests(tle_tests DISCOVERY_MODE PRE_TEST PROPERTIES LABELS "unit;headless")

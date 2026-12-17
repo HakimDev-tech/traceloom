@@ -37,6 +37,7 @@ Implemented after the initial typed-tape scaffold:
 - `AdvanceResult::commandResults` now carries one `CommandExecutionResult` for each due command.
 - Each result retains the original `GameplayCommand` (actor, target, tick, order, kind and direction) and the exact `WorldError`.
 - Outcomes are appended in the same stable order used by World execution.
+- Each outcome also carries the exact resolved interaction target (including the entity generation), while preserving the original queued command separately. Automatic nearest-target selection is resolved once by World; consumers no longer need to retarget during replay.
 - Aggregate executed/rejected counters remain available for existing callers.
 - Added regression tests for mixed accepted/rejected commands, exact command identity, and stable same-tick order.
 - Echo advancement now treats a rejected recorded Echo command as a failed tick: World state is restored and the Echo cursor/replay tick remain unchanged.
@@ -51,7 +52,7 @@ Implemented after the initial typed-tape scaffold:
 
 ### Remaining limitations
 
-- Legacy `Interact` still has no exact target in its serialized payload and may use automatic target selection.
+- The legacy serialized tape still does not store the resolved interaction target; the new World outcome exposes it, but the typed tape integration remains pending.
 - The live Echo controller still wraps `recording::Replay`; it has not yet migrated to `GameplayTape`.
 - TLES v2 serialization and level fingerprint integration are not implemented.
 - Player recording now consumes confirmed outcomes, but it still serializes into the legacy scalar recording format.

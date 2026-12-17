@@ -109,5 +109,25 @@ TEST(TypedSaveV2, LegacyV1DeserializerDoesNotAcceptV2AsV1) {
     EXPECT_EQ(DeserializeSave(bytes, legacy), SaveError::UnsupportedVersion);
 }
 
+TEST(TypedSaveV2, CompletedEchoRemainsSerializableAfterItsFinalTick) {
+    auto save = MakeTypedSave();
+    World world;
+    TypedEchoSystem echoes;
+    ASSERT_EQ(RestoreTypedSave(world, echoes, save), SaveError::None);
+    ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    ASSERT_EQ(echoes.Status().size(), 1U);
+    EXPECT_EQ(echoes.Status()[0].state, TypedEchoState::Completed);
+
+    TypedSaveData completed{kLevelId, kFingerprint, world.Snapshot(), echoes.Snapshot()};
+    EXPECT_EQ(ValidateTypedSave(completed), SaveError::None);
+    std::vector<std::uint8_t> bytes;
+    ASSERT_EQ(SerializeTypedSave(completed, bytes), SaveError::None);
+    TypedSaveData decoded{};
+    ASSERT_EQ(DeserializeTypedSave(bytes, decoded), SaveError::None);
+    EXPECT_EQ(decoded, completed);
+}
+
 } // namespace
 } // namespace tle::gameplay

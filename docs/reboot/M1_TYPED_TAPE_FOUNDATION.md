@@ -82,3 +82,28 @@ game and TLES v1 save path still use `recording::RecordingData`; switching them
 before typed Echo replay and TLES v2 migration would break existing saves and
 leave the runtime with two incompatible tape representations.
 
+
+
+## Typed Echo playback adapter
+
+A separate `TypedEchoSystem` now consumes `GameplayTape` directly while the
+legacy `EchoSystem` remains intact for TLES v1 saves. The typed path:
+
+- rejects tapes whose level ID, canonical fingerprint, or initial tick do not
+  match the active world;
+- queues recorded movement and interactions at their original ticks;
+- sends the exact recorded `EntityId` for every interaction;
+- verifies the world reports the same resolved interaction target;
+- stages all Echo cursors and a candidate World, committing both only after
+  every Echo action for the tick is accepted;
+- leaves the original World and every cursor unchanged when an action is
+  rejected or diverges;
+- retains completed Echo actors in the world so they continue to contribute
+  to occupancy and mechanisms.
+
+Dedicated tests cover exact-target selection (including a competing nearby
+switch), rejected-action rollback, level identity mismatch, and completed Echo
+persistence. This typed adapter is not yet connected to `GameApplication` or
+the TLES save codec. That integration is intentionally deferred until typed
+Echo snapshot serialization and explicit v1/v2 save dispatch exist.
+

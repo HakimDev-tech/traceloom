@@ -245,4 +245,24 @@ TEST(World, AdvanceOutcomesFollowDeterministicExecutionOrder) {
     EXPECT_EQ(world.Get(player.id)->position, (Cell{2, 0}));
 }
 
+
+TEST(Echo, RejectedRecordedActionRollsBackWorldAndDoesNotAdvanceCursor) {
+    World world{3, 2};
+    ASSERT_TRUE(world.Spawn(Solid({1, 0})).id.IsValid());
+    EchoSystem echoes;
+    const auto spawned = echoes.Spawn(world, EchoTape(), {0, 0});
+    ASSERT_TRUE(spawned.Succeeded());
+
+    const auto before = world.Snapshot();
+    const auto result = echoes.Advance(world);
+    EXPECT_EQ(result, WorldError::Collision);
+    EXPECT_EQ(world.Snapshot(), before);
+
+    const auto snapshots = echoes.Snapshot();
+    ASSERT_EQ(snapshots.size(), 1U);
+    EXPECT_EQ(snapshots.front().replayTick, 0U);
+    EXPECT_EQ(snapshots.front().commandCursor, 0U);
+    EXPECT_EQ(snapshots.front().state, EchoState::Running);
+}
+
 }}

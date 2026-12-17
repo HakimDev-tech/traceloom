@@ -24,7 +24,7 @@ if(WIN32 AND TLE_BUILD_GAME)
 endif()
 
 include(GoogleTest)
-gtest_discover_tests(tle_tests DISCOVERY_MODE PRE_TEST PROPERTIES LABELS "unit;headless")
+gtest_discover_tests(tle_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60 PROPERTIES LABELS "unit;headless")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_executable(tle_canonical_recording determinism/canonical_recording.cpp)

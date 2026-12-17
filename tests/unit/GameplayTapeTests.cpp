@@ -69,6 +69,18 @@ TEST(GameplayTape, RejectsUnknownSchemaAndActionKinds) {
     EXPECT_EQ(ValidateGameplayTape(tape), GameplayTapeError::InvalidAction);
 }
 
+TEST(GameplayTape, RejectsMalformedEntityHandlesAndDirectionValues) {
+    auto tape = ValidTape();
+    tape.actions[0].target = {4, 0};
+    EXPECT_EQ(ValidateGameplayTape(tape), GameplayTapeError::UnexpectedTarget);
+    tape = ValidTape();
+    tape.actions[1].target = {7, 0};
+    EXPECT_EQ(ValidateGameplayTape(tape), GameplayTapeError::MissingTarget);
+    tape = ValidTape();
+    tape.actions[0].direction = static_cast<Direction>(255);
+    EXPECT_EQ(ValidateGameplayTape(tape), GameplayTapeError::InvalidAction);
+}
+
 TEST(GameplayTape, EnforcesResourceLimit) {
     auto tape = ValidTape();
     tape.actions.resize(kMaxGameplayTapeCommands + 1);

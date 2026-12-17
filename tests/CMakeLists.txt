@@ -8,6 +8,7 @@ if(WIN32 AND TLE_BUILD_GAME)
     # GoogleTest discovery launches tle_tests.exe from its own output directory.
     # Keep the game DLLs beside it for Windows test-process discovery; MinGW runtime DLLs are deployed by tle_enable_warnings().
     add_custom_command(TARGET tle_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:tle_tests>
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_RUNTIME_DLLS:traceloom_game>
             $<TARGET_FILE_DIR:tle_tests>

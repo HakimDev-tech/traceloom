@@ -45,7 +45,7 @@ C26 demande d'éviter les dégradés génériques, mais le logo SVG utilise troi
 ## 3. UI, HUD et architecture
 
 ### P0 — Couplage excessif
-`game/src/GameApplication.cpp` contient environ 1 576 lignes et concentre profil, audio, cache de texte, rendu, géométrie des menus, navigation, hit testing, gameplay et rendu du plateau. Les écrans sont dessinés directement avec des coordonnées locales. `DrawBoard` calcule géométrie du plateau, acteurs, mécanismes et HUD.
+Sur le snapshot C28 audité, `game/src/GameApplication.cpp` contenait environ 1 576 lignes ; le socle C26 utilisé comme base de reboot en contient 1 321. Dans les deux cas, le fichier concentre profil, audio, cache de texte, rendu, géométrie des menus, navigation, hit testing, gameplay et rendu du plateau. Les écrans sont dessinés directement avec des coordonnées locales. `DrawBoard` calcule géométrie du plateau, acteurs, mécanismes et HUD.
 
 Ce couplage rend chaque changement visuel risqué pour le hit testing, le responsive et la navigation. Il faut créer une couche SDL légère : modèle d'écran, layout responsive, widgets avec géométrie commune au rendu et au hit testing, thème, texte/localisation et vues dédiées.
 
@@ -99,6 +99,17 @@ B. Construire trois salles grises et les tester auprès de nouveaux joueurs.
 C. Créer une scène de référence, joueur, Echo, mécanismes, menu, HUD et tokens visuels.  
 D. Refaire la campagne autour d'idées nouvelles et retirer les niveaux redondants.  
 E. Stabiliser Debug/Release, CTest, Windows, résolutions, input, sauvegarde et RTL.
+
+## Livrables de reconstruction
+
+Les décisions sont maintenant détaillées dans :
+- `docs/reboot/PRODUCT_VISION.md` — promesse, piliers et public cible ;
+- `docs/reboot/ECHO_GAMEPLAY_CONTRACT.md` — règles temporelles et invariants ;
+- `docs/reboot/PRESENTATION_ARCHITECTURE.md` — direction artistique, HUD, UI et architecture SDL ;
+- `docs/reboot/VERTICAL_SLICE_SPEC.md` — trois salles et critères de playtest ;
+- `docs/reboot/IMPLEMENTATION_ROADMAP.md` — phases, portes de validation et politique de branches.
+
+Un premier module de layout gameplay indépendant de SDL a également été ajouté, intégré au rendu et couvert par des tests unitaires. Ces tests sont écrits mais n'ont pas encore été exécutés.
 
 ## Conclusion
 

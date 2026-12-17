@@ -113,7 +113,7 @@ int main(int argc,char** argv) {
         std::this_thread::sleep_for(350ms);
         send(SDLK_P); send(SDLK_DOWN); send(SDLK_DOWN); send(SDLK_RETURN); // Save typed TLES v2.
         send(SDLK_ESCAPE);
-        send(SDLK_D); // Mutate the live timeline after the save so Load must restore it.
+        send(SDLK_S); // Mutate a different cell while the Echo advances, so Load must restore it.
         send(SDLK_P); send(SDLK_DOWN); send(SDLK_DOWN); send(SDLK_DOWN); send(SDLK_RETURN); // Open Load confirmation.
         send(SDLK_DOWN); send(SDLK_RETURN); // Restore the typed save.
         for(int i=0;i<5;++i)send(SDLK_D);

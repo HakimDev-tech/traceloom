@@ -58,7 +58,7 @@ EchoResult TypedEchoSystem::Spawn(
     auto candidateEchoes = echoes_;
     candidateEchoes.push_back(std::move(controller));
     std::sort(candidateEchoes.begin(), candidateEchoes.end(),
-        [](const auto& lhs, const auto& rhs) { return lhs.actor < rhs.actor; });
+        [](const auto& lhs, const auto& rhs) { return lhs.actor > rhs.actor; });
 
     world = std::move(candidateWorld);
     echoes_ = std::move(candidateEchoes);
@@ -228,7 +228,7 @@ EchoError TypedEchoSystem::Restore(
 
     std::sort(candidate.begin(), candidate.end(),
         [](const Controller& lhs, const Controller& rhs) {
-            return lhs.actor < rhs.actor;
+            return lhs.actor > rhs.actor;
         });
     echoes_ = std::move(candidate);
     return EchoError::None;

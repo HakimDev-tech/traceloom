@@ -59,7 +59,7 @@ A rejected Echo command indicates divergence. The entire World tick and all Echo
 
 ### 6. Save compatibility
 
-The new save schema must bind the saved state and tapes to level ID and baseline fingerprint. TLES v1 cannot be treated as equivalent to typed gameplay tapes. Implement explicit migration or explicit incompatibility handling; never silently reinterpret a legacy interaction without its target identity.
+The new save schema is TLES v2 and binds the saved state and typed tapes to level ID and canonical baseline fingerprint. The fingerprint is 64-bit FNV-1a over a fixed canonical little-endian serialization of level ID, dimensions, player spawn, goal, sorted walls and ordered static placements; it is a compatibility check, not a security primitive. Localized objective/hint strings are excluded.\n\nTLES v1 is not migrated. It lacks a trustworthy baseline identity, and C26 tapes do not preserve exact interaction targets. Keep v1 files untouched, report a legacy-save notice, and write new saves to a distinct v2 path. Never overwrite the legacy file or silently reinterpret an interaction.
 
 ## Alternatives rejected
 

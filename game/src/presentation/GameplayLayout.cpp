@@ -43,7 +43,7 @@ GameplayLayout ComputeGameplayLayout(
         ? std::max(kTouchMinimumReserve, proportionalTouchReserve)
         : 20;
 
-    const int boardTop = kObjectiveTop + kObjectiveHeight + kBoardGap;
+    // Keep the complete board frame below the objective HUD; the frame itself\n    // extends by kBoardFramePadding above and below the tile area.\n    const int boardTop = kObjectiveTop + kObjectiveHeight + kBoardGap + kBoardFramePadding;
     const int availableWidth = viewportWidth - 2 * kHorizontalMargin;
     const int availableHeight = viewportHeight - boardTop - result.bottomReserved - kBottomMargin;
     if (availableWidth <= 0 || availableHeight <= 0) {

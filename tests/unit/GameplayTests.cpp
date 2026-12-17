@@ -89,6 +89,37 @@ TEST(World, TickOverflowDoesNotMutateSnapshot){World w{2,2};auto snap=w.Snapshot
 TEST(World, SystemFailureRollsBackWorldMutations){World w{2,2};auto p=w.Spawn(Player({0,0}));ASSERT_TRUE(p.id.IsValid());ASSERT_EQ(w.RegisterSystem({SystemPhase::AfterCommands,"fail",[](World& world){auto* actor=world.Get({0,1});if(actor)actor->position={1,1};return WorldError::SystemFailure;}}),WorldError::None);const auto before=w.Snapshot();EXPECT_EQ(w.Advance().error,WorldError::SystemFailure);EXPECT_EQ(w.Snapshot(),before);}
 TEST(World, SnapshotRestorePreservesTickHandlesAndQueue){World w{4,4};auto actor=w.Spawn(Player({0,0}));ASSERT_EQ(w.Queue({2,7,CommandKind::Move,actor.id,{},Direction::East}),WorldError::None);ASSERT_TRUE(w.Advance().Succeeded());const auto snap=w.Snapshot();World restored{1,1};ASSERT_EQ(restored.Restore(snap),WorldError::None);EXPECT_EQ(restored.Snapshot(),snap);ASSERT_TRUE(restored.Advance().Succeeded());EXPECT_EQ(restored.Get(actor.id)->position,(Cell{1,0}));}
 TEST(Level, ValidatesAndInitializesPlacementAndLinks){LevelData l{};l.id=1;l.name="unit";l.width=4;l.height=2;l.walls={{3,1}};l.placements.push_back({Player({0,0}),std::nullopt});EntityDescriptor door=Solid({2,0});door.mechanism=MechanismKind::Door;l.placements.push_back({door,std::nullopt});EntityDescriptor sw{};sw.position={1,0};sw.mechanism=MechanismKind::Switch;l.placements.push_back({sw,1});auto result=InitializeLevel(l);ASSERT_TRUE(result.Succeeded());EXPECT_EQ(result.world.Entities().size(),3U);auto ids=result.world.Entities();EXPECT_EQ(result.world.Get(ids[2])->linkedEntity,ids[1]);EXPECT_TRUE(result.world.IsBlocked({3,1}));}
+TEST(Level, FingerprintIsCanonicalAndTracksGameplayStructure) {
+    LevelData level{};
+    level.id = 17;
+    level.name = "Residue";
+    level.width = 4;
+    level.height = 3;
+    level.walls = {{3, 2}};
+    level.placements.push_back({Player({0, 0}), std::nullopt});
+    EntityDescriptor door = Solid({2, 0});
+    door.mechanism = MechanismKind::Door;
+    level.placements.push_back({door, std::nullopt});
+    EntityDescriptor sw{};
+    sw.position = {1, 0};
+    sw.mechanism = MechanismKind::Switch;
+    level.placements.push_back({sw, 1});
+
+    const auto fingerprint = ComputeLevelFingerprint(level);
+    ASSERT_NE(fingerprint, 0U);
+    auto presentationOnlyChange = level;
+    presentationOnlyChange.name = "Résidu";
+    EXPECT_EQ(ComputeLevelFingerprint(presentationOnlyChange), fingerprint);
+
+    auto changedGeometry = level;
+    changedGeometry.walls[0] = {3, 1};
+    EXPECT_NE(ComputeLevelFingerprint(changedGeometry), fingerprint);
+    auto changedPlacement = level;
+    changedPlacement.placements[2].entity.position = {1, 1};
+    EXPECT_NE(ComputeLevelFingerprint(changedPlacement), fingerprint);
+    EXPECT_EQ(ComputeLevelFingerprint(LevelData{}), 0U);
+}
+
 TEST(Level, RejectsIncompatibleMechanismLinks){LevelData l{};l.id=1;l.name="links";l.width=3;l.height=1;EntityDescriptor sw{};sw.position={0,0};sw.mechanism=MechanismKind::Switch;l.placements.push_back({sw,1});l.placements.push_back({Player({1,0}),std::nullopt});EXPECT_EQ(ValidateLevel(l),LevelError::InvalidLink);}
 TEST(Level, RejectsDuplicateWallsAndInvalidLink){LevelData l{};l.id=1;l.name="bad";l.width=2;l.height=2;l.walls={{0,0},{0,0}};EXPECT_EQ(ValidateLevel(l),LevelError::InvalidWall);l.walls.clear();l.placements.push_back({Player({0,0}),99});EXPECT_EQ(ValidateLevel(l),LevelError::InvalidLink);}
 recording::RecordingData EchoTape(){recording::RecordingData r{};r.initialState=simulation::SimulationState{0,0};r.finalTick=2;r.commands.push_back({simulation::ValueDeltaCommand{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}});r.commands.push_back({simulation::ValueDeltaCommand{2,2,static_cast<std::int64_t>(EchoAction::Interact)}});return r;}

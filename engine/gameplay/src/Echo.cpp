@@ -70,6 +70,17 @@ WorldError EchoSystem::Advance(World& world,AdvanceResult* result) {
         (void)world.Restore(before);
         return worldStep.error;
     }
+    // Echo commands are part of the recorded solution, not best-effort input.
+    // A rejected Echo action invalidates this tick and must not consume its tape cursor.
+    for (const auto& execution : worldStep.commandResults) {
+        const auto isEcho = std::any_of(echoes_.begin(), echoes_.end(), [&execution](const auto& echo) {
+            return echo.actor == execution.command.actor && echo.state == EchoState::Running;
+        });
+        if (isEcho && !execution.Accepted()) {
+            (void)world.Restore(before);
+            return execution.error;
+        }
+    }
     for (const auto& echo : echoes_) {
         if (echo.state != EchoState::Running) continue;
         const auto* actor = world.Get(echo.actor);

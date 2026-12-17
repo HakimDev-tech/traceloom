@@ -1,0 +1,110 @@
+#include "tle/gameplay/Echo.hpp"
+
+#include <gtest/gtest.h>
+
+namespace tle::gameplay {
+namespace {
+
+EntityDescriptor MakePlayer(Cell cell) {
+    EntityDescriptor descriptor{};
+    descriptor.position = cell;
+    descriptor.actor = ActorKind::Player;
+    descriptor.canInteract = true;
+    descriptor.collider = {true, true, false, 1, 0xffffffffU};
+    return descriptor;
+}
+
+EntityDescriptor MakeSwitch(Cell cell) {
+    EntityDescriptor descriptor{};
+    descriptor.position = cell;
+    descriptor.mechanism = MechanismKind::Switch;
+    return descriptor;
+}
+
+GameplayTape MakeTape(std::uint64_t finalTick, std::vector<GameplayTapeAction> actions = {}) {
+    GameplayTape tape{};
+    tape.levelId = "archive/residue";
+    tape.levelFingerprint = 0x8f31a2ULL;
+    tape.initialTick = 0;
+    tape.finalTick = finalTick;
+    tape.actorSpawn = {3, 2};
+    tape.actions = std::move(actions);
+    return tape;
+}
+
+TEST(TypedEchoSystem, ReplaysTheExactRecordedInteractionTarget) {
+    World world{4, 4};
+    ASSERT_TRUE(world.Spawn(MakePlayer({3, 2})).id.IsValid());
+    const auto first = world.Spawn(MakeSwitch({1, 0}));
+    const auto recordedTarget = world.Spawn(MakeSwitch({0, 1}));
+    ASSERT_TRUE(first.id.IsValid());
+    ASSERT_TRUE(recordedTarget.id.IsValid());
+
+    GameplayTape tape = MakeTape(1, {
+        {1, 1, GameplayActionKind::Interact, Direction::North, recordedTarget.id}
+    });
+    TypedEchoSystem echoes;
+    const auto spawned = echoes.Spawn(world, tape, {0, 0}, tape.levelId, tape.levelFingerprint);
+    ASSERT_TRUE(spawned.Succeeded());
+
+    AdvanceResult result{};
+    ASSERT_EQ(echoes.Advance(world, &result), WorldError::None);
+    ASSERT_EQ(world.Tick(), 1U);
+    EXPECT_FALSE(world.Get(first.id)->active);
+    EXPECT_TRUE(world.Get(recordedTarget.id)->active);
+    ASSERT_EQ(echoes.Status().size(), 1U);
+    EXPECT_EQ(echoes.Status()[0].cursor, 1U);
+    EXPECT_EQ(echoes.Status()[0].state, TypedEchoState::Completed);
+}
+
+TEST(TypedEchoSystem, RejectedActionRollsBackWorldAndEveryCursor) {
+    World world{5, 5};
+    ASSERT_TRUE(world.Spawn(MakePlayer({4, 4})).id.IsValid());
+    const auto distantTarget = world.Spawn(MakeSwitch({4, 3}));
+    ASSERT_TRUE(distantTarget.id.IsValid());
+
+    GameplayTape tape = MakeTape(1, {
+        {1, 1, GameplayActionKind::Interact, Direction::North, distantTarget.id}
+    });
+    TypedEchoSystem echoes;
+    ASSERT_TRUE(echoes.Spawn(world, tape, {0, 0}, tape.levelId, tape.levelFingerprint).Succeeded());
+    const auto before = world.Snapshot();
+
+    EXPECT_EQ(echoes.Advance(world), WorldError::InteractionRejected);
+    EXPECT_EQ(world.Snapshot(), before);
+    ASSERT_EQ(echoes.Status().size(), 1U);
+    EXPECT_EQ(echoes.Status()[0].cursor, 0U);
+    EXPECT_EQ(echoes.Status()[0].state, TypedEchoState::Running);
+}
+
+TEST(TypedEchoSystem, RejectsTapeFromAnotherLevelBeforeMutatingWorld) {
+    World world{3, 3};
+    ASSERT_TRUE(world.Spawn(MakePlayer({2, 2})).id.IsValid());
+    const auto before = world.Snapshot();
+    auto tape = MakeTape(0);
+    TypedEchoSystem echoes;
+
+    EXPECT_EQ(echoes.Spawn(world, tape, {0, 0}, "archive/handoff", tape.levelFingerprint).error,
+              EchoError::InvalidRecording);
+    EXPECT_EQ(world.Snapshot(), before);
+    EXPECT_EQ(echoes.Count(), 0U);
+}
+
+TEST(TypedEchoSystem, AdvancesEmptyTapeUntilItsFinalTickWithoutDroppingTheEcho) {
+    World world{3, 3};
+    ASSERT_TRUE(world.Spawn(MakePlayer({2, 2})).id.IsValid());
+    auto tape = MakeTape(2);
+    TypedEchoSystem echoes;
+    const auto spawned = echoes.Spawn(world, tape, {0, 0}, tape.levelId, tape.levelFingerprint);
+    ASSERT_TRUE(spawned.Succeeded());
+
+    ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    ASSERT_EQ(echoes.Status()[0].state, TypedEchoState::Running);
+    ASSERT_EQ(echoes.Advance(world), WorldError::None);
+    EXPECT_EQ(echoes.Status()[0].state, TypedEchoState::Completed);
+    ASSERT_NE(world.Get(spawned.actor), nullptr);
+    EXPECT_TRUE(world.Get(spawned.actor)->enabled);
+}
+
+} // namespace
+} // namespace tle::gameplay

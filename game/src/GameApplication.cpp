@@ -601,7 +601,7 @@ private:
         if(restart)++levelRestarts_;else levelRestarts_=0;
         playerActions_=0;
         currentLevel_=index;profile_.Mutable().lastLevel=static_cast<std::uint8_t>(index);profile_.Save();
-        tracks_.clear();motions_.clear();doorMotions_.clear();recording_=false;pending_.clear();selected_=0;
+        tracks_.clear();motions_.clear();doorMotions_.clear();recording_=false;recordStopRequested_=false;recorder_=GameplayTapeRecorder{};pending_.clear();selected_=0;
         const auto result=InitializeLevel(campaign[index].data);
         if(!result.Succeeded()){screen_=Screen::Main;return;}
         world_=result.world;echoes_=TypedEchoSystem{};player_={};motions_.clear();doorMotions_.clear();

@@ -5,6 +5,24 @@ set_target_properties(tle_tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED
 include(${PROJECT_SOURCE_DIR}/cmake/CompilerWarnings.cmake)
 tle_enable_warnings(tle_tests)
 
+if(WIN32 AND TLE_BUILD_GAME)
+    # Keep the test executable runnable during GoogleTest discovery on Windows.
+    # The game dependency graph builds SDL as shared libraries; copy the runtime
+    # set beside the test binary so CTest can launch it from its own working dir.
+    add_custom_command(TARGET tle_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:SDL3::SDL3>
+            $<TARGET_FILE:SDL3_ttf::SDL3_ttf>
+            $<TARGET_FILE:SDL3_mixer::SDL3_mixer>
+            $<TARGET_FILE_DIR:tle_tests>
+        COMMAND_EXPAND_LISTS VERBATIM)
+    add_custom_command(TARGET tle_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_RUNTIME_DLLS:tle_tests>
+            $<TARGET_FILE_DIR:tle_tests>
+        COMMAND_EXPAND_LISTS VERBATIM)
+endif()
+
 include(GoogleTest)
 gtest_discover_tests(tle_tests DISCOVERY_MODE PRE_TEST PROPERTIES LABELS "unit;headless")
 

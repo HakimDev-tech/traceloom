@@ -1,6 +1,7 @@
 #include "traceloom/LevelCatalog.hpp"
 #include "tle/gameplay/Echo.hpp"
 #include "tle/gameplay/Save.hpp"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -181,13 +182,19 @@ TEST(Campaign, FirstThreadCompletedEchoKeepsPressureDoorOpen) {
 }
 
 TEST(Campaign, DualSignalSolutionUsesEchoAndLiveSwitch) {
+    const auto& level=traceloom::content::Campaign()[1];
+    const auto switchPlacement=std::find_if(level.data.placements.begin(),level.data.placements.end(),
+        [](const LevelPlacement& placement){return placement.entity.mechanism==MechanismKind::Switch;});
+    ASSERT_NE(switchPlacement,level.data.placements.end());
+    EXPECT_EQ(switchPlacement->entity.position,(Cell{12,7}));
+
     std::vector<LiveAction> actions;
     for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::East});
-    actions.push_back({CommandKind::Interact,Direction::North});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::East});
     for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::South});
     actions.push_back({CommandKind::Move,Direction::South});
     for(int i=0;i<4;++i)actions.push_back({CommandKind::Move,Direction::East});
+    actions.push_back({CommandKind::Interact,Direction::North});
     for(int i=0;i<2;++i)actions.push_back({CommandKind::Move,Direction::South});
     for(int i=0;i<3;++i)actions.push_back({CommandKind::Move,Direction::East});
     VerifyMultiMechanismSolution(1,actions);

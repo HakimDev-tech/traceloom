@@ -3,11 +3,13 @@
 #include "traceloom/ProfileCodec.hpp"
 #include "traceloom/Localization.hpp"
 #include "traceloom/TouchControlLayout.hpp"
+#include "traceloom/presentation/GameplayLayout.hpp"
 
 #include "tle/core/AtomicFile.hpp"
 #include "tle/gameplay/Echo.hpp"
-#include "tle/gameplay/Save.hpp"
-#include "tle/simulation/SimulationState.hpp"
+#include "tle/gameplay/GameplayTapeRecorder.hpp"
+#include "tle/gameplay/Level.hpp"
+#include "tle/gameplay/SaveV2.hpp"
 
 #include <SDL3/SDL.h>
 #if defined(__ANDROID__)
@@ -533,7 +535,7 @@ private:
 };
 enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Tutorial, Options, Credits, Win, Confirm };
 enum class ConfirmAction : std::uint8_t { None, RestartLevel, LoadSave, MainMenu };
-struct Track final { tle::recording::RecordingData tape{}; Cell spawn{}; };
+struct Track final { GameplayTape tape{}; Cell spawn{}; };
 struct Pending final { CommandKind kind{CommandKind::Move}; Direction direction{Direction::North}; };
 struct RectHit final { SDL_FRect rect{}; int action{0}; };
 
@@ -583,23 +585,42 @@ public:
         return 0;
     }
 private:
+    [[nodiscard]] std::string CurrentLevelId() const {
+        return "campaign/" + std::to_string(content::Campaign()[currentLevel_].data.id);
+    }
+    [[nodiscard]] std::uint64_t CurrentLevelFingerprint() const {
+        return ComputeLevelFingerprint(content::Campaign()[currentLevel_].data);
+    }
+    [[nodiscard]] std::filesystem::path TypedSavePath() const {
+        auto path=profile_.SavePath(currentLevel_);
+        path.replace_extension(".v2.tles");
+        return path;
+    }
     void LoadLevel(std::size_t index,bool trySave,bool restart=false) {
         const auto campaign=content::Campaign();if(index>=campaign.size()||index>=profile_.Data().unlocked)index=0;
         if(restart)++levelRestarts_;else levelRestarts_=0;
         playerActions_=0;
         currentLevel_=index;profile_.Mutable().lastLevel=static_cast<std::uint8_t>(index);profile_.Save();
-        tracks_.clear();motions_.clear();doorMotions_.clear();recording_=false;pending_.clear();selected_=0;
+        tracks_.clear();motions_.clear();doorMotions_.clear();recording_=false;recordStopRequested_=false;recorder_=GameplayTapeRecorder{};pending_.clear();selected_=0;
         const auto result=InitializeLevel(campaign[index].data);
         if(!result.Succeeded()){screen_=Screen::Main;return;}
-        world_=result.world;echoes_=EchoSystem{};player_={};motions_.clear();doorMotions_.clear();
+        world_=result.world;echoes_=TypedEchoSystem{};player_={};motions_.clear();doorMotions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         initialSnapshot_=world_.Snapshot();
-        if(trySave&&profile_.Ready()&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
-            SaveData saved{};
-            if(LoadFile(profile_.SavePath(currentLevel_),saved)==SaveError::None&&RestoreSave(world_,echoes_,saved)==SaveError::None){
+        if(trySave&&profile_.Ready()&&std::filesystem::exists(TypedSavePath())){
+            TypedSaveData saved{};
+            if(LoadTypedFile(TypedSavePath(),saved)==SaveError::None&&
+               saved.levelId==CurrentLevelId()&&
+               saved.levelFingerprint==CurrentLevelFingerprint()&&
+               RestoreTypedSave(world_,echoes_,saved)==SaveError::None){
                 for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
                 for(const auto&echo:echoes_.Snapshot())tracks_.push_back({echo.tape,echo.spawnCell});
+            }else{
+                message_="SAVE DOES NOT MATCH THIS LEVEL";messageTicks_=48;
             }
+        }else if(trySave&&profile_.Ready()&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
+            // Keep legacy v1 files intact; the v2 path is intentionally separate.
+            message_="LEGACY SAVE PRESERVED";messageTicks_=48;
         }
         screen_=Screen::Playing;
     }
@@ -609,7 +630,7 @@ private:
         const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
         if(!result.Succeeded()){screen_=Screen::Main;return false;}
         World rebuiltWorld=result.world;
-        EchoSystem rebuiltEchoes;
+        TypedEchoSystem rebuiltEchoes;
         EntityId rebuiltPlayer{};
         for(const auto id:rebuiltWorld.Entities()){
             const auto*entity=rebuiltWorld.Get(id);
@@ -617,7 +638,7 @@ private:
         }
         if(!rebuiltPlayer.IsValid()){screen_=Screen::Main;return false;}
         for(const auto&track:tracks_){
-            const auto spawned=rebuiltEchoes.Spawn(rebuiltWorld,track.tape,track.spawn);
+            const auto spawned=rebuiltEchoes.Spawn(rebuiltWorld,track.tape,track.spawn,CurrentLevelId(),CurrentLevelFingerprint());
             if(!spawned.Succeeded()){
                 std::cerr<<"Echo creation failed while rebuilding the rehearsal.\\n";
                 return false;
@@ -628,7 +649,7 @@ private:
         player_=rebuiltPlayer;
         pending_.clear();motions_.clear();doorMotions_.clear();
         screen_=Screen::Playing;recording_=false;recordStopRequested_=false;
-        recorder_=GameplayRecorder{};
+        recorder_=GameplayTapeRecorder{};
         return true;
     }
     void StartTrack() {
@@ -641,25 +662,42 @@ private:
         }
         const auto*player=world_.Get(player_);if(!player)return;
         trackStart_=player->position;
-        const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
-        if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
+        const auto error=recorder_.Start(CurrentLevelId(),CurrentLevelFingerprint(),world_.Tick(),player_,trackStart_);
+        if(error!=GameplayTapeRecorderError::None){message_="RECORDER FAILED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
         recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Play(Audio::Cue::Record);
     }
     void FinishTrack() {
         const auto error=recorder_.Finalize(world_.Tick());
-        const auto*tape=recorder_.GetRecording();
-        if(error!=tle::recording::RecordingError::None||!tape||tape->commands.empty()){
-            recording_=false;recorder_=GameplayRecorder{};
+        const auto*tape=recorder_.GetTape();
+        if(error!=GameplayTapeRecorderError::None||!tape||tape->actions.empty()){
+            recording_=false;recorder_=GameplayTapeRecorder{};
             if(!RebuildWithTracks()){screen_=Screen::Pause;message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;}
             message_="EMPTY OR INVALID TRACK";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
         }
         tracks_.push_back({*tape,trackStart_});
-        recording_=false;recorder_=GameplayRecorder{};
+        recording_=false;recorder_=GameplayTapeRecorder{};
         if(!RebuildWithTracks()){
             tracks_.pop_back();screen_=Screen::Pause;
             message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
         }
         Haptic(24);message_="ECHO ADDED - PLAYBACK RESET";messageTicks_=48;audio_.Play(Audio::Cue::Echo);
+    }
+    void UndoLastTrack() {
+        if(recording_){
+            message_="FINISH RECORDING BEFORE UNDO";messageTicks_=28;return;
+        }
+        if(tracks_.empty()){
+            message_="NO ECHO TO UNDO";messageTicks_=24;return;
+        }
+        Track removed=std::move(tracks_.back());
+        tracks_.pop_back();
+        if(!RebuildWithTracks()){
+            tracks_.push_back(std::move(removed));
+            message_="UNDO FAILED - ECHO RESTORED";messageTicks_=36;
+            audio_.Play(Audio::Cue::Failure);return;
+        }
+        message_="LAST ECHO REMOVED - TIMELINE RESET";
+        messageTicks_=42;audio_.Play(Audio::Cue::Click);
     }
     void Queue(CommandKind kind,Direction direction=Direction::North) {
         if(screen_!=Screen::Playing||!player_.IsValid()||!world_.Get(player_))return;
@@ -682,30 +720,24 @@ private:
             GameplayCommand command{world_.Tick()+1,order_++,pending.kind,player_,{},pending.direction};
             const auto queued=world_.Queue(command);
             if(queued!=WorldError::None){message_="COMMAND REJECTED";messageTicks_=16;continue;}
-            if(recording_){
-                const auto rec=recorder_.Record(command,world_.Tick());
-                if(rec!=tle::recording::RecordingError::None){
-                    // Never keep recording after the tape has diverged from the
-                    // commands already accepted by the live world.
-                    recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                    message_="RECORDING ERROR";messageTicks_=36;
-                }
-            }
         }
         AdvanceResult simulationResult{};
         // Echo playback and the live player's queued command share the same
         // deterministic world tick, including while a new tape is recording.
-        if(echoes_.Count()!=0){
-            const auto step=echoes_.Advance(world_,&simulationResult);
-            if(step!=WorldError::None){
-                recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                message_="ECHO ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
-            }
-        }else{
-            simulationResult=world_.Advance();
-            if(!simulationResult.Succeeded()){
-                recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
+        const auto step=echoes_.Advance(world_,&simulationResult);
+        if(step!=WorldError::None){
+            recording_=false;recordStopRequested_=false;recorder_=GameplayTapeRecorder{};
+            message_="ECHO / SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
+        }
+        if(recording_){
+            for(const auto& outcome:simulationResult.commandResults){
+                if(outcome.command.actor!=player_||!outcome.Accepted())continue;
+                const auto rec=recorder_.Record(outcome);
+                if(rec!=GameplayTapeRecorderError::None){
+                    recording_=false;recordStopRequested_=false;recorder_=GameplayTapeRecorder{};
+                    message_="RECORDING ERROR";messageTicks_=36;
+                    break;
+                }
             }
         }
         const bool hadPlayerAction=!pending_.empty();
@@ -745,19 +777,26 @@ private:
         profile_.Save();Haptic(40);
     }
     void SaveGame() {
-        // A rehearsal is transient frontend state: the recorder/tape is not part
-        // of TLES. Refuse to serialize a partial rehearsal as a resumable game.
+        // A partial take is not a committed Echo. Refuse to serialize it; only
+        // finalized typed tapes and their playback cursors belong in TLES v2.
         if(recording_){message_="FINISH RECORDING BEFORE SAVE";messageTicks_=36;return;}
         if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
-        SaveData save{world_.Snapshot(),echoes_.Snapshot()};
-        if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Play(Audio::Cue::Click);}
+        TypedSaveData save{CurrentLevelId(),CurrentLevelFingerprint(),world_.Snapshot(),echoes_.Snapshot()};
+        if(SaveTypedFile(save,TypedSavePath())==SaveError::None){message_="SAVE COMPLETE";audio_.Play(Audio::Cue::Click);}
         else {message_="SAVE FAILED";audio_.Play(Audio::Cue::Failure);}
         messageTicks_=36;
     }
     void LoadGame() {
         if(!profile_.Ready()){message_="LOAD UNAVAILABLE";messageTicks_=36;return;}
-        SaveData save{};
-        if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
+        TypedSaveData save{};
+        if(LoadTypedFile(TypedSavePath(),save)!=SaveError::None||
+           save.levelId!=CurrentLevelId()||save.levelFingerprint!=CurrentLevelFingerprint()||
+           RestoreTypedSave(world_,echoes_,save)!=SaveError::None){
+            message_=std::filesystem::exists(profile_.SavePath(currentLevel_))?
+                "LEGACY SAVE PRESERVED":"NO VALID V2 SAVE";
+            messageTicks_=48;audio_.Play(Audio::Cue::Failure);return;
+        }
+        recording_=false;recorder_=GameplayTapeRecorder{};recordStopRequested_=false;
         player_={};tracks_.clear();motions_.clear();doorMotions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});
@@ -898,6 +937,7 @@ private:
         if(screen_!=Screen::Playing)return;
         if(key==SDLK_ESCAPE||key==SDLK_P){screen_=Screen::Pause;selected_=0;pending_.clear();audio_.Play(Audio::Cue::Click);return;}
         if(key==SDLK_R){if(recording_)recordStopRequested_=true;else StartTrack();return;}
+        if(key==SDLK_Z){UndoLastTrack();return;}
         if(key==SDLK_F11){ToggleFullscreen();return;}
         if(key==SDLK_X){AskConfirmation(ConfirmAction::RestartLevel);return;}
         if(key==SDLK_E||key==SDLK_SPACE||key==SDLK_F)Queue(CommandKind::Interact);
@@ -1071,19 +1111,18 @@ private:
         const auto&level=content::Campaign()[currentLevel_];
         const bool integratedHud=true;
         const bool android=std::string_view(SDL_GetPlatform())=="Android";
-        const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
-        const int boardTop=integratedHud?146:96;
-        const int touchZonePercent=integratedHud?41:45;
-        const int bottomReserve=android?(height*touchZonePercent+99)/100+28:16;
-        const int availableW=integratedHud?width-24:width-440;
-        const int availableH=height-boardTop-bottomReserve-24;
-        const int fitCell=std::min(availableW/gridW,availableH/gridH);
-        const int cell=std::clamp(fitCell,integratedHud?5:6,42);
+        const auto layout=presentation::ComputeGameplayLayout(
+            width,height,static_cast<int>(level.data.width),
+            static_cast<int>(level.data.height),android);
+        if(!layout.valid){
+            Text(renderer_,"WINDOW TOO SMALL",20,80,2,kDanger);
+            return;
+        }
+        const int cell=layout.cellSize;
         const float cellF=static_cast<float>(cell);
-        const int boardW=cell*gridW,boardH=cell*gridH;
-        const int ox=integratedHud?std::max(12,(width-boardW)/2):36;
-        const int oy=integratedHud?boardTop+std::max(0,(availableH-boardH)/2):96;
-        Fill(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(boardW+24),static_cast<float>(boardH+24)},Color{19,28,41});
+        const int boardW=layout.board.width;
+        const int ox=layout.board.x,oy=layout.board.y;
+        Fill(renderer_,{static_cast<float>(layout.boardFrame.x),static_cast<float>(layout.boardFrame.y),static_cast<float>(layout.boardFrame.width),static_cast<float>(layout.boardFrame.height)},Color{19,28,41});
         for(int y=0;y<static_cast<int>(level.data.height);++y)for(int x=0;x<static_cast<int>(level.data.width);++x){
             const SDL_FRect tile{static_cast<float>(ox+x*cell),static_cast<float>(oy+y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
             Fill(renderer_,tile,((x+y)%2)==0?Color{33,45,60}:Color{29,40,54});
@@ -1119,7 +1158,7 @@ private:
             else if(e->actor==ActorKind::Echo){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.008F);const auto alpha=static_cast<std::uint8_t>(100.0F+130.0F*pulse);Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.2F,tile.w*0.6F,tile.h*0.6F},Color{38,126,160});Outline(renderer_,{tile.x+cellF*0.1F,tile.y+cellF*0.1F,tile.w*0.8F,tile.h*0.8F},Color{kEcho.r,kEcho.g,kEcho.b,alpha});Fill(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},Color{130,231,255});}
         }
         }
-        Outline(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{54,81,102});
+        Outline(renderer_,{static_cast<float>(layout.boardFrame.x),static_cast<float>(layout.boardFrame.y),static_cast<float>(layout.boardFrame.width),static_cast<float>(layout.boardFrame.height)},Color{54,81,102});
         const int panelX=integratedHud?width+20:ox+boardW+36;
         const int panelTop=80,panelH=height-panelTop-112,panelW=integratedHud?0:width-panelX-28;
         if(!integratedHud)Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);
@@ -1134,8 +1173,8 @@ private:
         const auto language=static_cast<content::Language>(gLanguage);
         const std::string mechanismStatus=std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  |  "+std::string(content::Translate("ECHO PLATES",language))+" "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  |  "+std::string(content::Translate("SWITCHES",language))+" "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(integratedHud){
-            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{21,31,47,245});
-            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{49,68,87});
+            Fill(renderer_,{static_cast<float>(layout.objectivePanel.x),static_cast<float>(layout.objectivePanel.y),static_cast<float>(layout.objectivePanel.width),static_cast<float>(layout.objectivePanel.height)},Color{21,31,47,245});
+            Outline(renderer_,{static_cast<float>(layout.objectivePanel.x),static_cast<float>(layout.objectivePanel.y),static_cast<float>(layout.objectivePanel.width),static_cast<float>(layout.objectivePanel.height)},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
             const std::string statusLine="ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+mechanismStatus;
@@ -1157,15 +1196,15 @@ private:
             Text(renderer_,"ECHOES",static_cast<float>(panelX+18),438,2,kEcho,static_cast<float>(panelW-42));
             int row=464;
             for(const auto&track:echoes_.Snapshot()){
-                const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
-                Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho,static_cast<float>(panelW-42));
+                const auto state=track.state==TypedEchoState::Running?"PLAY":"HOLD";
+                Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==TypedEchoState::Completed?kAccent:kEcho,static_cast<float>(panelW-42));
                 row+=20;
             }
             if(tracks_.empty())Text(renderer_,"NO TRACK RECORDED",static_cast<float>(panelX+18),static_cast<float>(row),1,kMuted,static_cast<float>(panelW-42));
             if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(panelW-40));
         }
         if(android)DrawTouchControls(width,height);
-        Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
+        Fill(renderer_,{static_cast<float>(layout.topBar.x),static_cast<float>(layout.topBar.y),static_cast<float>(layout.topBar.width),static_cast<float>(layout.topBar.height)},Color{13,20,31});
         Logo(renderer_,22,17,1,!profile_.Data().reducedMotion);Text(renderer_,"TRACELOOM",52,18,2,kText);
         if(width>=850){
             Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-390),20,1,kMuted);
@@ -1267,8 +1306,8 @@ private:
             PresentScreen();return;
         }
         if(screen_==Screen::Credits){const bool compact=height<700;CenterText(renderer_,"TRACELOOM",static_cast<float>(width)/2,compact?40:160,compact?3:4,kText);CenterText(renderer_,"A GAME ABOUT COOPERATING WITH YOUR PAST",static_cast<float>(width)/2,compact?90:235,compact?1:2,kAccent);CenterText(renderer_,"DESIGNED AND BUILT BY HK LABS",static_cast<float>(width)/2,compact?130:330,compact?1:2,kText);CenterText(renderer_,"TLE DETERMINISTIC SIMULATION",static_cast<float>(width)/2,compact?170:380,compact?1:2,kMuted);CenterText(renderer_,"SDL3  |  C++20  |  ORIGINAL PROCEDURAL VISUALS",static_cast<float>(width)/2,compact?200:430,1,kMuted);Button(renderer_,ButtonRect(width/2-100,height-80,200,48),"BACK",selected_==0,false,hoverWeights_[0]);CenterText(renderer_,"PRESS ESC TO RETURN",static_cast<float>(width)/2,static_cast<float>(height-24),compact?1:2,kMuted);PresentScreen();return;}
-        if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?48:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?94:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?124:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?150:300,compact?1:2,kMuted);
-            CenterText(renderer_,"ACTIONS "+std::to_string(playerActions_)+"  |  ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width)/2,compact?164:324,1,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F,6.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?190:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked),hoverWeights_[static_cast<std::size_t>(i)]);PresentScreen();return;}
+        if(screen_==Screen::Win){const bool compact=height<700;const int top=WinButtonTop(height),step=WinButtonStep(height),buttonH=WinButtonHeight(height),buttonW=std::min(400,width-40);const auto campaign=content::Campaign();const auto completed=static_cast<unsigned>(std::popcount(static_cast<unsigned>(profile_.Data().completedMask)));CenterText(renderer_,"THREAD COMPLETE",static_cast<float>(width)/2,compact?30:150,compact?3:4,kAccent);CenterText(renderer_,campaign[currentLevel_].data.name,static_cast<float>(width)/2,compact?76:218,compact?2:3,kText);CenterText(renderer_,"CHAPTER "+std::to_string(currentLevel_+1)+" / "+std::to_string(campaign.size()),static_cast<float>(width)/2,compact?108:262,1,kGold);CenterText(renderer_,"ECHOES SYNCHRONIZED",static_cast<float>(width)/2,compact?136:300,compact?1:2,kMuted);
+            CenterText(renderer_,"ACTIONS "+std::to_string(playerActions_)+"  |  ATTEMPT "+std::to_string(levelRestarts_+1),static_cast<float>(width)/2,compact?160:324,1,kMuted);Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?184:340),180.0F,4.0F},Color{36,55,70});Fill(renderer_,{static_cast<float>(width/2-90),static_cast<float>(compact?174:340),180.0F*static_cast<float>(completed)/static_cast<float>(campaign.size()),6.0F},kAccent);if(currentLevel_+1<campaign.size()&&currentLevel_+1<profile_.Data().unlocked)CenterText(renderer_,"NEXT: "+std::string(campaign[currentLevel_+1].data.name),static_cast<float>(width)/2,compact?204:366,1,kText);else if(currentLevel_+1>=campaign.size())CenterText(renderer_,"CAMPAIGN COMPLETE",static_cast<float>(width)/2,compact?190:366,1,kGold);const char*labels[]{"NEXT LEVEL","REPLAY","LEVEL SELECT"};for(int i=0;i<3;++i)Button(renderer_,ButtonRect(width/2-buttonW/2,top+i*step,buttonW,buttonH),labels[i],selected_==i,i==0&&(currentLevel_+1>=campaign.size()||currentLevel_+1>=profile_.Data().unlocked),hoverWeights_[static_cast<std::size_t>(i)]);PresentScreen();return;}
     }
     SDL_Renderer*renderer_{};SDL_Window*window_{};SDL_Cursor*pointerCursor_{};Screen screen_{Screen::Main},previousScreen_{Screen::Main};bool running_{true};
     float mouseX_{-1.0F},mouseY_{-1.0F};int hovered_{-1};
@@ -1285,12 +1324,12 @@ private:
         {"RECORD A PATH","Press R to start recording. Move or interact, then press R again to finish. The Echo replays that sequence from its starting tile."},
         {"ECHOES REMAIN","A finished Echo stays where its recording ends. Use it to hold a pressure plate or Echo-only plate while you take another route."},
         {"SWITCHES & DOORS","Stand next to a switch and press E, SPACE, or F. Echoes can interact too. Active mechanisms open their linked doors."},
-        {"PLAN IN LAYERS","Build short recordings first, then add another track and move yourself. Up to four Echo tracks can cooperate. X restarts the level."}
+        {"PLAN IN LAYERS","Build short recordings first, then add another track and move yourself. Up to four Echo tracks can cooperate. Z removes the last Echo. X restarts the level."}
     }};
     std::size_t tutorialPage_{0};
 
-    ProfileStore profile_{};Audio audio_{};World world_{};EchoSystem echoes_{};EntityId player_{};WorldSnapshot initialSnapshot_{};
-    std::vector<Track>tracks_{};GameplayRecorder recorder_{};Cell trackStart_{};bool recording_{false},recordStopRequested_{false};
+    ProfileStore profile_{};Audio audio_{};World world_{};TypedEchoSystem echoes_{};EntityId player_{};WorldSnapshot initialSnapshot_{};
+    std::vector<Track>tracks_{};GameplayTapeRecorder recorder_{};Cell trackStart_{};bool recording_{false},recordStopRequested_{false};
     std::vector<Pending>pending_{};std::size_t currentLevel_{0};int selected_{0};ConfirmAction confirmAction_{ConfirmAction::None};std::uint64_t order_{1};std::string message_{};int messageTicks_{0};
 };
 

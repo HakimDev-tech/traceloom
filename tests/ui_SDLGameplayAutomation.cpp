@@ -108,7 +108,14 @@ int main(int argc,char** argv) {
     const int first=RunApplicationWithDriver([](const auto& send,auto& accepted){
         send(SDLK_RETURN); std::this_thread::sleep_for(250ms);
         send(SDLK_R); send(SDLK_D); send(SDLK_D); send(SDLK_D); send(SDLK_S); send(SDLK_R);
-        std::this_thread::sleep_for(350ms); send(SDLK_P); send(SDLK_RETURN);
+        std::this_thread::sleep_for(350ms); send(SDLK_Z); // Undo the first committed Echo.
+        send(SDLK_R); send(SDLK_D); send(SDLK_D); send(SDLK_D); send(SDLK_S); send(SDLK_R); // Re-record it.
+        std::this_thread::sleep_for(350ms);
+        send(SDLK_P); send(SDLK_DOWN); send(SDLK_DOWN); send(SDLK_RETURN); // Save typed TLES v2.
+        send(SDLK_ESCAPE);
+        send(SDLK_S); // Mutate a different cell while the Echo advances, so Load must restore it.
+        send(SDLK_P); send(SDLK_DOWN); send(SDLK_DOWN); send(SDLK_DOWN); send(SDLK_RETURN); // Open Load confirmation.
+        send(SDLK_DOWN); send(SDLK_RETURN); // Restore the typed save.
         for(int i=0;i<5;++i)send(SDLK_D);
         for(int i=0;i<2;++i)send(SDLK_S);
         send(SDLK_D); // Cross the divider at the open door's column.
@@ -120,10 +127,11 @@ int main(int argc,char** argv) {
     const auto profilePath=profileDirectory/"profile.bin";
     std::array<std::uint8_t,23> bytes{};
     if(!ReadProfile(profilePath,bytes)){std::cerr<<"Expected valid TLP profile was not written\n";return 12;}
+    if(!std::filesystem::exists(profileDirectory/"gameplay-level-1.v2.tles")){std::cerr<<"Typed TLES v2 runtime save was not created\\n";return 15;}
     if((bytes[7]&1U)==0U||bytes[5]<2U){std::cerr<<"First Thread completion/unlock was not persisted\n";return 13;}
     const std::string command="\""+std::filesystem::absolute(argv[0]).string()+"\" --phase=progression";
     const int child=std::system(command.c_str());
     if(child!=0){std::cerr<<"Separate application process failed progression verification; status="<<child<<'\n';return 14;}
-    std::cout<<"UI automation passed: First Thread Echo puzzle -> pause/resume -> victory -> persisted unlock -> OS process restart -> Level Selection -> level 2\n";
+    std::cout<<"UI automation passed: typed Echo record -> undo -> re-record -> TLES v2 save/load -> First Thread victory -> persisted unlock -> OS process restart -> Level Selection -> level 2\n";
     return 0;
 }

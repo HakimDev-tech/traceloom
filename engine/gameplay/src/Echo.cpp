@@ -16,7 +16,7 @@ bool EchoCellAllowed(const World& world, Cell cell, EntityId ignore) {
 }
 }
 recording::RecordingError GameplayRecorder::Start(simulation::SimulationState initial,EntityId actor){if(!actor.IsValid())return recording::RecordingError::InvalidCommand;const auto error=session_.Start(initial);if(error==recording::RecordingError::None)actor_=actor;return error;}
-recording::RecordingError GameplayRecorder::Record(const GameplayCommand&command,simulation::Tick current){if(!actor_.IsValid()||command.actor!=actor_)return recording::RecordingError::InvalidCommand;if(command.kind==CommandKind::Interact&&command.target.IsValid())return recording::RecordingError::UnsupportedCommand;std::int64_t action=0;switch(command.kind){case CommandKind::Move:switch(command.direction){case Direction::North:action=1;break;case Direction::East:action=2;break;case Direction::South:action=3;break;case Direction::West:action=4;break;}break;case CommandKind::Interact:action=5;break;default:return recording::RecordingError::InvalidCommand;}return session_.Record({command.targetTick,command.order,action},current);}
+recording::RecordingError GameplayRecorder::Record(const CommandExecutionResult& outcome){const auto&command=outcome.command;if(!actor_.IsValid()||command.actor!=actor_)return recording::RecordingError::InvalidCommand;if(!outcome.Accepted())return recording::RecordingError::None;if(command.targetTick==0)return recording::RecordingError::InvalidCommand;std::int64_t action=0;switch(command.kind){case CommandKind::Move:switch(command.direction){case Direction::North:action=1;break;case Direction::East:action=2;break;case Direction::South:action=3;break;case Direction::West:action=4;break;default:return recording::RecordingError::InvalidCommand;}break;case CommandKind::Interact:action=5;break;default:return recording::RecordingError::InvalidCommand;}return session_.Record({command.targetTick,command.order,action},command.targetTick-1);}
 recording::RecordingError GameplayRecorder::Finalize(simulation::Tick finalTick){if(!actor_.IsValid())return recording::RecordingError::InvalidState;return session_.Finalize(finalTick);}
 bool EchoSystem::ValidTape(const recording::RecordingData&t)noexcept{if(recording::Validate(t)!=recording::RecordingError::None)return false;for(const auto&c:t.commands)if(c.command.delta<1||c.command.delta>5)return false;return true;}
 EchoResult EchoSystem::Spawn(World&w,const recording::RecordingData&t,Cell cell){if(!ValidTape(t))return{EchoError::InvalidRecording,{}};if(echoes_.size()>=kMaxEchoes)return{EchoError::Limit,{}};if(t.initialState.GetTick()!=w.Tick())return{EchoError::InvalidRecording,{}};World candidateWorld=w;EchoSystem candidate=*this;EntityDescriptor d{};d.position=cell;d.actor=ActorKind::Echo;d.canInteract=true;d.interactionRange=1;d.collider={true,false,true,2,0xffffffffU};const auto spawn=candidateWorld.Spawn(d);if(spawn.error!=WorldError::None)return{EchoError::WorldFailure,{}};if(!EchoCellAllowed(candidateWorld,cell,spawn.id))return{EchoError::WorldFailure,{}};Controller c{};c.actor=spawn.id;c.spawnCell=cell;c.tape=t;if(c.replay.Start(c.tape)!=recording::ReplayError::None){(void)candidateWorld.Destroy(c.actor);return{EchoError::ReplayFailure,{}};}if(c.replay.GetStatus().state==recording::ReplayState::Completed)c.state=EchoState::Completed;candidate.echoes_.push_back(std::move(c));std::sort(candidate.echoes_.begin(),candidate.echoes_.end(),[](const auto&a,const auto&b){return a.actor<b.actor;});w=std::move(candidateWorld);*this=std::move(candidate);return{EchoError::None,spawn.id};}
@@ -69,6 +69,17 @@ WorldError EchoSystem::Advance(World& world,AdvanceResult* result) {
     if (!worldStep.Succeeded()) {
         (void)world.Restore(before);
         return worldStep.error;
+    }
+    // Echo commands are part of the recorded solution, not best-effort input.
+    // A rejected Echo action invalidates this tick and must not consume its tape cursor.
+    for (const auto& execution : worldStep.commandResults) {
+        const auto isEcho = std::any_of(echoes_.begin(), echoes_.end(), [&execution](const auto& echo) {
+            return echo.actor == execution.command.actor && echo.state == EchoState::Running;
+        });
+        if (isEcho && !execution.Accepted()) {
+            (void)world.Restore(before);
+            return execution.error;
+        }
     }
     for (const auto& echo : echoes_) {
         if (echo.state != EchoState::Running) continue;

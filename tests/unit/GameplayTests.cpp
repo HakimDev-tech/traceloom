@@ -89,6 +89,37 @@ TEST(World, TickOverflowDoesNotMutateSnapshot){World w{2,2};auto snap=w.Snapshot
 TEST(World, SystemFailureRollsBackWorldMutations){World w{2,2};auto p=w.Spawn(Player({0,0}));ASSERT_TRUE(p.id.IsValid());ASSERT_EQ(w.RegisterSystem({SystemPhase::AfterCommands,"fail",[](World& world){auto* actor=world.Get({0,1});if(actor)actor->position={1,1};return WorldError::SystemFailure;}}),WorldError::None);const auto before=w.Snapshot();EXPECT_EQ(w.Advance().error,WorldError::SystemFailure);EXPECT_EQ(w.Snapshot(),before);}
 TEST(World, SnapshotRestorePreservesTickHandlesAndQueue){World w{4,4};auto actor=w.Spawn(Player({0,0}));ASSERT_EQ(w.Queue({2,7,CommandKind::Move,actor.id,{},Direction::East}),WorldError::None);ASSERT_TRUE(w.Advance().Succeeded());const auto snap=w.Snapshot();World restored{1,1};ASSERT_EQ(restored.Restore(snap),WorldError::None);EXPECT_EQ(restored.Snapshot(),snap);ASSERT_TRUE(restored.Advance().Succeeded());EXPECT_EQ(restored.Get(actor.id)->position,(Cell{1,0}));}
 TEST(Level, ValidatesAndInitializesPlacementAndLinks){LevelData l{};l.id=1;l.name="unit";l.width=4;l.height=2;l.walls={{3,1}};l.placements.push_back({Player({0,0}),std::nullopt});EntityDescriptor door=Solid({2,0});door.mechanism=MechanismKind::Door;l.placements.push_back({door,std::nullopt});EntityDescriptor sw{};sw.position={1,0};sw.mechanism=MechanismKind::Switch;l.placements.push_back({sw,1});auto result=InitializeLevel(l);ASSERT_TRUE(result.Succeeded());EXPECT_EQ(result.world.Entities().size(),3U);auto ids=result.world.Entities();EXPECT_EQ(result.world.Get(ids[2])->linkedEntity,ids[1]);EXPECT_TRUE(result.world.IsBlocked({3,1}));}
+TEST(Level, FingerprintIsCanonicalAndTracksGameplayStructure) {
+    LevelData level{};
+    level.id = 17;
+    level.name = "Residue";
+    level.width = 4;
+    level.height = 3;
+    level.walls = {{3, 2}};
+    level.placements.push_back({Player({0, 0}), std::nullopt});
+    EntityDescriptor door = Solid({2, 0});
+    door.mechanism = MechanismKind::Door;
+    level.placements.push_back({door, std::nullopt});
+    EntityDescriptor sw{};
+    sw.position = {1, 0};
+    sw.mechanism = MechanismKind::Switch;
+    level.placements.push_back({sw, 1});
+
+    const auto fingerprint = ComputeLevelFingerprint(level);
+    ASSERT_NE(fingerprint, 0U);
+    auto presentationOnlyChange = level;
+    presentationOnlyChange.name = "Résidu";
+    EXPECT_EQ(ComputeLevelFingerprint(presentationOnlyChange), fingerprint);
+
+    auto changedGeometry = level;
+    changedGeometry.walls[0] = {3, 1};
+    EXPECT_NE(ComputeLevelFingerprint(changedGeometry), fingerprint);
+    auto changedPlacement = level;
+    changedPlacement.placements[2].entity.position = {1, 1};
+    EXPECT_NE(ComputeLevelFingerprint(changedPlacement), fingerprint);
+    EXPECT_EQ(ComputeLevelFingerprint(LevelData{}), 0U);
+}
+
 TEST(Level, RejectsIncompatibleMechanismLinks){LevelData l{};l.id=1;l.name="links";l.width=3;l.height=1;EntityDescriptor sw{};sw.position={0,0};sw.mechanism=MechanismKind::Switch;l.placements.push_back({sw,1});l.placements.push_back({Player({1,0}),std::nullopt});EXPECT_EQ(ValidateLevel(l),LevelError::InvalidLink);}
 TEST(Level, RejectsDuplicateWallsAndInvalidLink){LevelData l{};l.id=1;l.name="bad";l.width=2;l.height=2;l.walls={{0,0},{0,0}};EXPECT_EQ(ValidateLevel(l),LevelError::InvalidWall);l.walls.clear();l.placements.push_back({Player({0,0}),99});EXPECT_EQ(ValidateLevel(l),LevelError::InvalidLink);}
 recording::RecordingData EchoTape(){recording::RecordingData r{};r.initialState=simulation::SimulationState{0,0};r.finalTick=2;r.commands.push_back({simulation::ValueDeltaCommand{1,1,static_cast<std::int64_t>(EchoAction::MoveEast)}});r.commands.push_back({simulation::ValueDeltaCommand{2,2,static_cast<std::int64_t>(EchoAction::Interact)}});return r;}
@@ -181,7 +212,7 @@ TEST(Echo, CompletedEchoRemainsOnPressurePlateAndHoldsDoor) {
     EXPECT_TRUE(w.Get(plateId.id)->active);
     EXPECT_TRUE(w.Get(doorId.id)->open);
 }
-TEST(GameplayRecording, InputActionsRecordIntoEchoCompatibleTape){input::InputMapper mapper;constexpr input::Mapping mapping[]{{input::PhysicalKey::D,input::Action::MoveEast},{input::PhysicalKey::E,input::Action::Interact}};ASSERT_EQ(mapper.SetMappings(mapping),input::InputError::None);constexpr input::PhysicalKey keys[]{input::PhysicalKey::D,input::PhysicalKey::E};const auto frame=mapper.Update(keys);const EntityId actor{5,1};const auto generated=mapper.Commands(frame,actor,1,10);ASSERT_TRUE(generated.Succeeded());const auto&commands=generated.commands;ASSERT_EQ(commands.size(),2U);GameplayRecorder recorder;ASSERT_EQ(recorder.Start(simulation::SimulationState{0,0},actor),recording::RecordingError::None);for(const auto&cmd:commands)ASSERT_EQ(recorder.Record(cmd,0),recording::RecordingError::None);ASSERT_EQ(recorder.Finalize(1),recording::RecordingError::None);const auto*tape=recorder.GetRecording();ASSERT_NE(tape,nullptr);ASSERT_EQ(tape->commands.size(),2U);EXPECT_EQ(tape->commands[0].command.delta,2);EXPECT_EQ(tape->commands[1].command.delta,5);World world{3,2};EntityDescriptor sw{};sw.position={1,0};sw.mechanism=MechanismKind::Switch;auto switchId=world.Spawn(sw);EchoSystem echoes;auto echo=echoes.Spawn(world,*tape,{0,0});ASSERT_TRUE(echo.Succeeded());ASSERT_EQ(echoes.Advance(world),WorldError::None);EXPECT_EQ(world.Get(echo.actor)->position,(Cell{1,0}));EXPECT_TRUE(world.Get(switchId.id)->active);}
+TEST(GameplayRecording, InputActionsRecordIntoEchoCompatibleTape){input::InputMapper mapper;constexpr input::Mapping mapping[]{{input::PhysicalKey::D,input::Action::MoveEast},{input::PhysicalKey::E,input::Action::Interact}};ASSERT_EQ(mapper.SetMappings(mapping),input::InputError::None);constexpr input::PhysicalKey keys[]{input::PhysicalKey::D,input::PhysicalKey::E};const auto frame=mapper.Update(keys);const EntityId actor{5,1};const auto generated=mapper.Commands(frame,actor,1,10);ASSERT_TRUE(generated.Succeeded());const auto&commands=generated.commands;ASSERT_EQ(commands.size(),2U);GameplayRecorder recorder;ASSERT_EQ(recorder.Start(simulation::SimulationState{0,0},actor),recording::RecordingError::None);for(const auto&cmd:commands)ASSERT_EQ(recorder.Record({cmd,WorldError::None}),recording::RecordingError::None);ASSERT_EQ(recorder.Finalize(1),recording::RecordingError::None);const auto*tape=recorder.GetRecording();ASSERT_NE(tape,nullptr);ASSERT_EQ(tape->commands.size(),2U);EXPECT_EQ(tape->commands[0].command.delta,2);EXPECT_EQ(tape->commands[1].command.delta,5);World world{3,2};EntityDescriptor sw{};sw.position={1,0};sw.mechanism=MechanismKind::Switch;auto switchId=world.Spawn(sw);EchoSystem echoes;auto echo=echoes.Spawn(world,*tape,{0,0});ASSERT_TRUE(echo.Succeeded());ASSERT_EQ(echoes.Advance(world),WorldError::None);EXPECT_EQ(world.Get(echo.actor)->position,(Cell{1,0}));EXPECT_TRUE(world.Get(switchId.id)->active);}
 TEST(Echo, ReplayFailureRollsBackWorldAndCursor){recording::RecordingData tape{};tape.initialState=simulation::SimulationState{0,std::numeric_limits<std::int64_t>::max()};tape.finalTick=1;tape.commands.push_back({simulation::ValueDeltaCommand{1,1,static_cast<std::int64_t>(EchoAction::MoveNorth)}});World w{3,3};EchoSystem echoes;auto id=echoes.Spawn(w,tape,{1,1});ASSERT_TRUE(id.Succeeded());const auto before=w.Snapshot();const auto result=echoes.Advance(w);EXPECT_EQ(result,WorldError::SystemFailure);EXPECT_EQ(w.Snapshot(),before);const auto state=echoes.Snapshot();ASSERT_EQ(state.size(),1U);EXPECT_EQ(state[0].replayTick,0U);EXPECT_EQ(state[0].commandCursor,0U);EXPECT_EQ(state[0].state,EchoState::Running);}
 TEST(Echo, RejectsBadActionAndCapsControllers){World w{5,5};EchoSystem e;auto bad=EchoTape();bad.commands[0].command.delta=42;EXPECT_EQ(e.Spawn(w,bad,{0,0}).error,EchoError::InvalidRecording);auto good=EchoTape();for(std::size_t i=0;i<kMaxEchoes;++i)ASSERT_TRUE(e.Spawn(w,good,{static_cast<std::int32_t>(i),1}).Succeeded());EXPECT_EQ(e.Spawn(w,good,{0,2}).error,EchoError::Limit);}
 TEST(Echo, StopAndResetAreExplicit){World w{4,2};EchoSystem e;auto r=EchoTape();auto id=e.Spawn(w,r,{0,0});ASSERT_TRUE(id.Succeeded());ASSERT_EQ(e.Advance(w),WorldError::None);ASSERT_EQ(e.Stop(w,id.actor),EchoError::None);EXPECT_FALSE(w.Get(id.actor)->enabled);World resetWorld{4,2};EchoSystem resetEchoes;auto id2=resetEchoes.Spawn(resetWorld,r,{0,0});ASSERT_TRUE(id2.Succeeded());ASSERT_EQ(resetEchoes.Reset(resetWorld,id2.actor),EchoError::None);EXPECT_EQ(resetWorld.Get(id2.actor)->position,(Cell{0,0}));}
@@ -200,6 +231,142 @@ TEST(Mechanism, EchoPlateOnlyActivatesForEchoAndKeepsLinkedDoorOpen) {
     w.Get(echoId.id)->position={1,0};ASSERT_TRUE(w.Advance().Succeeded());EXPECT_TRUE(w.Get(plateId.id)->active);EXPECT_TRUE(w.Get(doorId.id)->open);
     w.Get(echoId.id)->enabled=false;ASSERT_TRUE(w.Advance().Succeeded());EXPECT_FALSE(w.Get(plateId.id)->active);EXPECT_FALSE(w.Get(doorId.id)->open);
     SaveData save{w.Snapshot(),{}};std::vector<std::uint8_t> bytes;ASSERT_EQ(SerializeSave(save,bytes),SaveError::None);SaveData decoded{};ASSERT_EQ(DeserializeSave(bytes,decoded),SaveError::None);EXPECT_EQ(decoded.world,w.Snapshot());
+}
+
+
+TEST(World, AdvanceReturnsPerCommandAcceptanceAndExactCommandIdentity) {
+    World world{3, 2};
+    const auto player = world.Spawn(Player({0, 0}));
+    ASSERT_TRUE(player.id.IsValid());
+    ASSERT_TRUE(world.Spawn(Solid({1, 0})).id.IsValid());
+
+    const GameplayCommand rejected{1, 10, CommandKind::Move, player.id, {}, Direction::East};
+    const GameplayCommand accepted{1, 20, CommandKind::Move, player.id, {}, Direction::South};
+    ASSERT_EQ(world.Queue(rejected), WorldError::None);
+    ASSERT_EQ(world.Queue(accepted), WorldError::None);
+
+    const auto result = world.Advance();
+    ASSERT_TRUE(result.Succeeded());
+    ASSERT_EQ(result.commandResults.size(), 2U);
+    EXPECT_EQ(result.commandResults[0].command, rejected);
+    EXPECT_EQ(result.commandResults[0].error, WorldError::Collision);
+    EXPECT_FALSE(result.commandResults[0].Accepted());
+    EXPECT_EQ(result.commandResults[1].command, accepted);
+    EXPECT_EQ(result.commandResults[1].error, WorldError::None);
+    EXPECT_TRUE(result.commandResults[1].Accepted());
+    EXPECT_EQ(result.executedCommands, 1U);
+    EXPECT_EQ(result.rejectedCommands, 1U);
+    EXPECT_EQ(world.Get(player.id)->position, (Cell{0, 1}));
+}
+
+TEST(World, AdvanceOutcomesFollowDeterministicExecutionOrder) {
+    World world{3, 3};
+    const auto player = world.Spawn(Player({1, 1}));
+    ASSERT_TRUE(player.id.IsValid());
+    const GameplayCommand laterOrder{1, 9, CommandKind::Move, player.id, {}, Direction::East};
+    const GameplayCommand earlierOrder{1, 2, CommandKind::Move, player.id, {}, Direction::North};
+    ASSERT_EQ(world.Queue(laterOrder), WorldError::None);
+    ASSERT_EQ(world.Queue(earlierOrder), WorldError::None);
+
+    const auto result = world.Advance();
+    ASSERT_TRUE(result.Succeeded());
+    ASSERT_EQ(result.commandResults.size(), 2U);
+    EXPECT_EQ(result.commandResults[0].command, earlierOrder);
+    EXPECT_EQ(result.commandResults[1].command, laterOrder);
+    EXPECT_EQ(world.Get(player.id)->position, (Cell{2, 0}));
+}
+
+
+TEST(Echo, RejectedRecordedActionRollsBackWorldAndDoesNotAdvanceCursor) {
+    World world{3, 2};
+    ASSERT_TRUE(world.Spawn(Solid({1, 0})).id.IsValid());
+    EchoSystem echoes;
+    const auto spawned = echoes.Spawn(world, EchoTape(), {0, 0});
+    ASSERT_TRUE(spawned.Succeeded());
+
+    const auto before = world.Snapshot();
+    const auto result = echoes.Advance(world);
+    EXPECT_EQ(result, WorldError::Collision);
+    EXPECT_EQ(world.Snapshot(), before);
+
+    const auto snapshots = echoes.Snapshot();
+    ASSERT_EQ(snapshots.size(), 1U);
+    EXPECT_EQ(snapshots.front().replayTick, 0U);
+    EXPECT_EQ(snapshots.front().commandCursor, 0U);
+    EXPECT_EQ(snapshots.front().state, EchoState::Running);
+}
+
+TEST(GameplayRecorder, StoresOnlyCommandsConfirmedByWorld) {
+    GameplayRecorder recorder;
+    const EntityId player{4, 2};
+    ASSERT_EQ(recorder.Start(simulation::SimulationState{0, 0}, player),
+              recording::RecordingError::None);
+
+    const GameplayCommand blocked{1, 1, CommandKind::Move, player, {}, Direction::East};
+    const GameplayCommand moved{1, 2, CommandKind::Move, player, {}, Direction::South};
+    ASSERT_EQ(recorder.Record({blocked, WorldError::Collision}),
+              recording::RecordingError::None);
+    ASSERT_EQ(recorder.Record({moved, WorldError::None}),
+              recording::RecordingError::None);
+    ASSERT_EQ(recorder.Finalize(1), recording::RecordingError::None);
+
+    const auto* tape = recorder.GetRecording();
+    ASSERT_NE(tape, nullptr);
+    ASSERT_EQ(tape->commands.size(), 1U);
+    EXPECT_EQ(tape->commands.front().command.delta, 3);
+    EXPECT_EQ(tape->commands.front().command.targetTick, 1U);
+}
+
+TEST(GameplayRecorder, RejectsOutcomeForAnotherActor) {
+    GameplayRecorder recorder;
+    const EntityId player{4, 2};
+    ASSERT_EQ(recorder.Start(simulation::SimulationState{0, 0}, player),
+              recording::RecordingError::None);
+    const GameplayCommand foreign{1, 1, CommandKind::Move, EntityId{5, 1}, {}, Direction::North};
+    EXPECT_EQ(recorder.Record({foreign, WorldError::None}),
+              recording::RecordingError::InvalidCommand);
+}
+
+TEST(World, CommandOutcomePreservesResolvedInteractionTarget) {
+    World world{4, 4};
+    const auto actor = world.Spawn(Player({0, 0}));
+    EntityDescriptor mechanism{};
+    mechanism.mechanism = MechanismKind::Switch;
+    mechanism.position = {1, 0};
+    const auto nearest = world.Spawn(mechanism);
+    mechanism.position = {0, 1};
+    const auto other = world.Spawn(mechanism);
+    ASSERT_TRUE(actor.id.IsValid());
+    ASSERT_TRUE(nearest.id.IsValid());
+    ASSERT_TRUE(other.id.IsValid());
+
+    const GameplayCommand automatic{1, 7, CommandKind::Interact, actor.id, {}, Direction::North};
+    ASSERT_EQ(world.Queue(automatic), WorldError::None);
+    const auto result = world.Advance();
+    ASSERT_TRUE(result.Succeeded());
+    ASSERT_EQ(result.commandResults.size(), 1U);
+    EXPECT_EQ(result.commandResults.front().command, automatic);
+    EXPECT_EQ(result.commandResults.front().resolvedTarget, nearest.id);
+    EXPECT_TRUE(world.Get(nearest.id)->active);
+    EXPECT_FALSE(world.Get(other.id)->active);
+}
+
+TEST(World, ExplicitInteractionOutcomeRetainsGenerationAwareTarget) {
+    World world{4, 4};
+    const auto actor = world.Spawn(Player({0, 0}));
+    EntityDescriptor mechanism{};
+    mechanism.position = {0, 1};
+    mechanism.mechanism = MechanismKind::Switch;
+    const auto target = world.Spawn(mechanism);
+    ASSERT_TRUE(actor.id.IsValid());
+    ASSERT_TRUE(target.id.IsValid());
+    ASSERT_EQ(world.Queue({1, 3, CommandKind::Interact, actor.id, target.id, Direction::North}),
+              WorldError::None);
+
+    const auto result = world.Advance();
+    ASSERT_TRUE(result.Succeeded());
+    ASSERT_EQ(result.commandResults.size(), 1U);
+    EXPECT_EQ(result.commandResults.front().resolvedTarget, target.id);
 }
 
 }}

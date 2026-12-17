@@ -127,8 +127,16 @@ TEST(TypedEchoSystem, ReplaysNewestTakeBeforeEarlierEchoesAtTheSameTick) {
                                     "archive/residue", 0x8f31a2ULL);
     ASSERT_TRUE(newer.Succeeded());
 
+    const auto snapshots = echoes.Snapshot();
+    ASSERT_EQ(snapshots.size(), 2U);
+    EXPECT_EQ(snapshots[0].actor, older.actor);
+    EXPECT_EQ(snapshots[1].actor, newer.actor);
+
+    TypedEchoSystem restored;
+    ASSERT_EQ(restored.Restore(world, snapshots, "archive/residue", 0x8f31a2ULL),
+              EchoError::None);
     AdvanceResult result{};
-    ASSERT_EQ(echoes.Advance(world, &result), WorldError::None);
+    ASSERT_EQ(restored.Advance(world, &result), WorldError::None);
     ASSERT_EQ(result.commandResults.size(), 2U);
     EXPECT_EQ(result.commandResults[0].command.actor, newer.actor);
     EXPECT_EQ(result.commandResults[1].command.actor, older.actor);

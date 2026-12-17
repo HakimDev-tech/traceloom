@@ -1,4 +1,4 @@
-add_executable(tle_tests unit/AtomicFileTests.cpp unit/Extent2DTests.cpp unit/SimulationTests.cpp unit/RecordingTests.cpp unit/GameplayTests.cpp unit/GameplayTapeTests.cpp unit/InputTests.cpp unit/SaveTests.cpp unit/ProfileCodecTests.cpp unit/LocalizationTests.cpp game/LevelCatalogTests.cpp game/TouchControlLayoutTests.cpp game/GameplayLayoutTests.cpp)
+add_executable(tle_tests unit/AtomicFileTests.cpp unit/Extent2DTests.cpp unit/SimulationTests.cpp unit/RecordingTests.cpp unit/GameplayTests.cpp unit/GameplayTapeTests.cpp unit/GameplayTapeRecorderTests.cpp unit/InputTests.cpp unit/SaveTests.cpp unit/ProfileCodecTests.cpp unit/LocalizationTests.cpp game/LevelCatalogTests.cpp game/TouchControlLayoutTests.cpp game/GameplayLayoutTests.cpp)
 target_link_libraries(tle_tests PRIVATE tle_core tle_simulation tle_recording tle_gameplay tle_input traceloom_content traceloom_presentation GTest::gtest_main)
 target_compile_features(tle_tests PRIVATE cxx_std_20)
 set_target_properties(tle_tests PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)

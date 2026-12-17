@@ -2,16 +2,14 @@
 
 #include <algorithm>
 #include <bit>
-#include <limits>
 #include <iterator>
-#include <string>
 
 namespace tle::gameplay {
 namespace {
-constexpr std::uint8_t kMagic[] = {'T','L','G','T'};
+constexpr std::uint8_t kMagic[] = {'T', 'L', 'G', 'T'};
 constexpr std::uint16_t kContainerVersion = 1;
 constexpr std::size_t kFooterSize = 4;
-constexpr std::size_t kFixedHeaderSize = 4 + 2 + 2 + 2 + 8 + 8 + 8 + 4 + 4 + 4;
+constexpr std::size_t kFixedHeaderSize = 4 + 2 + 2 + 2 + 8 + 8 + 8 + 8 + 4;
 
 void Put(std::vector<std::uint8_t>& out, std::uint64_t value, unsigned count) {
     for (unsigned i = 0; i < count; ++i)
@@ -45,7 +43,8 @@ bool GetCell(std::span<const std::uint8_t> bytes, std::size_t& pos, Cell& cell) 
     return true;
 }
 void PutId(std::vector<std::uint8_t>& out, EntityId id) {
-    Put(out, id.index, 4); Put(out, id.generation, 4);
+    Put(out, id.index, 4);
+    Put(out, id.generation, 4);
 }
 bool GetId(std::span<const std::uint8_t> bytes, std::size_t& pos, EntityId& id) {
     std::uint64_t index{}, generation{};
@@ -53,16 +52,16 @@ bool GetId(std::span<const std::uint8_t> bytes, std::size_t& pos, EntityId& id) 
     id = {static_cast<std::uint32_t>(index), static_cast<std::uint32_t>(generation)};
     return true;
 }
-}
+} // namespace
 
 GameplayTapeCodecError SerializeGameplayTape(const GameplayTape& tape, std::vector<std::uint8_t>& output) {
     if (ValidateGameplayTape(tape) != GameplayTapeError::None)
         return GameplayTapeCodecError::InvalidTape;
-    if (tape.levelId.size() > 128 || tape.actions.size() > kMaxGameplayTapeCommands)
+    if (tape.actions.size() > kMaxGameplayTapeCommands)
         return GameplayTapeCodecError::ResourceLimit;
 
     std::vector<std::uint8_t> bytes;
-    bytes.reserve(kFixedHeaderSize + tape.levelId.size() + tape.actions.size() * 34U + kFooterSize);
+    bytes.reserve(kFixedHeaderSize + tape.levelId.size() + tape.actions.size() * 26U + kFooterSize);
     bytes.insert(bytes.end(), std::begin(kMagic), std::end(kMagic));
     Put(bytes, kContainerVersion, 2);
     Put(bytes, tape.schemaVersion, 2);
@@ -93,52 +92,62 @@ GameplayTapeCodecError DeserializeGameplayTape(std::span<const std::uint8_t> byt
     if (!std::equal(std::begin(kMagic), std::end(kMagic), bytes.begin()))
         return GameplayTapeCodecError::InvalidFile;
 
-    const auto crcPos = bytes.size() - kFooterSize;
-    std::size_t crcRead = crcPos;
+    const auto crcPosition = bytes.size() - kFooterSize;
+    std::size_t crcReadPosition = crcPosition;
     std::uint64_t storedCrc{};
-    if (!Get(bytes, crcRead, 4, storedCrc)) return GameplayTapeCodecError::Truncated;
-    if (Crc32(bytes.first(crcPos)) != static_cast<std::uint32_t>(storedCrc))
+    if (!Get(bytes, crcReadPosition, 4, storedCrc)) return GameplayTapeCodecError::Truncated;
+    if (Crc32(bytes.first(crcPosition)) != static_cast<std::uint32_t>(storedCrc))
         return GameplayTapeCodecError::IntegrityFailure;
 
-    std::size_t pos = 4;
-    std::uint64_t container{}, schema{}, levelLength{}, fingerprint{}, initial{}, final{}, count{};
-    if (!Get(bytes, pos, 2, container) || !Get(bytes, pos, 2, schema) ||
-        !Get(bytes, pos, 2, levelLength) || !Get(bytes, pos, 8, fingerprint) ||
-        !Get(bytes, pos, 8, initial) || !Get(bytes, pos, 8, final))
+    std::size_t position = 4;
+    std::uint64_t containerVersion{}, schemaVersion{}, levelLength{};
+    std::uint64_t fingerprint{}, initialTick{}, finalTick{}, actionCount{};
+    if (!Get(bytes, position, 2, containerVersion) ||
+        !Get(bytes, position, 2, schemaVersion) ||
+        !Get(bytes, position, 2, levelLength) ||
+        !Get(bytes, position, 8, fingerprint) ||
+        !Get(bytes, position, 8, initialTick) ||
+        !Get(bytes, position, 8, finalTick))
         return GameplayTapeCodecError::Truncated;
-    if (container != kContainerVersion) return GameplayTapeCodecError::UnsupportedVersion;
-    if (schema != 1) return GameplayTapeCodecError::InvalidTape;
+    if (containerVersion != kContainerVersion) return GameplayTapeCodecError::UnsupportedVersion;
+    if (schemaVersion != 1) return GameplayTapeCodecError::InvalidTape;
     if (levelLength == 0 || levelLength > 128) return GameplayTapeCodecError::InvalidFile;
-    // Parse the remaining fixed fields without reading beyond the CRC boundary.
-    if (pos > crcPos || 8U + 4U > crcPos - pos) return GameplayTapeCodecError::Truncated;
+    if (position > crcPosition || 12U > crcPosition - position)
+        return GameplayTapeCodecError::Truncated;
+
     GameplayTape candidate{};
-    candidate.schemaVersion = static_cast<std::uint16_t>(schema);
+    candidate.schemaVersion = static_cast<std::uint16_t>(schemaVersion);
     candidate.levelFingerprint = fingerprint;
-    candidate.initialTick = initial;
-    candidate.finalTick = final;
-    if (!GetCell(bytes.first(crcPos), pos, candidate.actorSpawn) ||
-        !Get(bytes.first(crcPos), pos, 4, count)) return GameplayTapeCodecError::Truncated;
-    if (count > kMaxGameplayTapeCommands) return GameplayTapeCodecError::ResourceLimit;
-    if (levelLength > crcPos - pos) return GameplayTapeCodecError::Truncated;
-    candidate.levelId.assign(reinterpret_cast<const char*>(bytes.data() + pos), static_cast<std::size_t>(levelLength));
-    pos += static_cast<std::size_t>(levelLength);
+    candidate.initialTick = initialTick;
+    candidate.finalTick = finalTick;
+    if (!GetCell(bytes.first(crcPosition), position, candidate.actorSpawn) ||
+        !Get(bytes.first(crcPosition), position, 4, actionCount))
+        return GameplayTapeCodecError::Truncated;
+    if (actionCount > kMaxGameplayTapeCommands) return GameplayTapeCodecError::ResourceLimit;
+    if (position > crcPosition || levelLength > crcPosition - position)
+        return GameplayTapeCodecError::Truncated;
+    candidate.levelId.assign(reinterpret_cast<const char*>(bytes.data() + position),
+                              static_cast<std::size_t>(levelLength));
+    position += static_cast<std::size_t>(levelLength);
+
     constexpr std::size_t actionBytes = 8 + 8 + 1 + 1 + 4 + 4;
-    if (count > (crcPos - pos) / actionBytes) return GameplayTapeCodecError::Truncated;
-    candidate.actions.reserve(static_cast<std::size_t>(count));
-    for (std::uint64_t i = 0; i < count; ++i) {
+    if (position > crcPosition || actionCount > (crcPosition - position) / actionBytes)
+        return GameplayTapeCodecError::Truncated;
+    candidate.actions.reserve(static_cast<std::size_t>(actionCount));
+    for (std::uint64_t i = 0; i < actionCount; ++i) {
         GameplayTapeAction action{};
         std::uint64_t kind{}, direction{};
-        if (!Get(bytes.first(crcPos), pos, 8, action.targetTick) ||
-            !Get(bytes.first(crcPos), pos, 8, action.order) ||
-            !Get(bytes.first(crcPos), pos, 1, kind) ||
-            !Get(bytes.first(crcPos), pos, 1, direction) ||
-            !GetId(bytes.first(crcPos), pos, action.target))
+        if (!Get(bytes.first(crcPosition), position, 8, action.targetTick) ||
+            !Get(bytes.first(crcPosition), position, 8, action.order) ||
+            !Get(bytes.first(crcPosition), position, 1, kind) ||
+            !Get(bytes.first(crcPosition), position, 1, direction) ||
+            !GetId(bytes.first(crcPosition), position, action.target))
             return GameplayTapeCodecError::Truncated;
         action.kind = static_cast<GameplayActionKind>(kind);
         action.direction = static_cast<Direction>(direction);
         candidate.actions.push_back(action);
     }
-    if (pos != crcPos) return GameplayTapeCodecError::InvalidFile;
+    if (position != crcPosition) return GameplayTapeCodecError::InvalidFile;
     if (ValidateGameplayTape(candidate) != GameplayTapeError::None)
         return GameplayTapeCodecError::InvalidTape;
     output = std::move(candidate);

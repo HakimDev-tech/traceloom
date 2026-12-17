@@ -63,3 +63,22 @@ Implemented after the initial typed-tape scaffold:
 ### Validation status
 
 Unit tests have been authored but not executed locally. GitHub Actions is running automatically on pushed commits; the latest run must be inspected after it completes. No passing build or test result is claimed here.
+
+
+## Typed recording adapter
+
+A new `GameplayTapeRecorder` now records accepted `CommandExecutionResult`
+values into the typed `GameplayTape` model. It:
+
+- ignores rejected commands rather than persisting attempted input;
+- rejects commands from actors other than the recording actor;
+- preserves original tick and order values;
+- captures the exact resolved interaction target returned by `World`;
+- validates canonical execution order and tick bounds;
+- exposes the tape only after successful finalization.
+
+This adapter is deliberately introduced alongside the legacy recorder. The live
+game and TLES v1 save path still use `recording::RecordingData`; switching them
+before typed Echo replay and TLES v2 migration would break existing saves and
+leave the runtime with two incompatible tape representations.
+

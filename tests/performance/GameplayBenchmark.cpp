@@ -24,7 +24,9 @@ int main() {
         tape.commands.push_back({{tick,1,static_cast<std::int64_t>(action)}});
     }
     for(std::size_t i=0;i<kMaxEchoes;++i){
-        if(!echoes.Spawn(world,tape,level.playerStart).Succeeded()){std::cerr<<"Echo spawn failed\n";return 2;}
+        // Keep the benchmark loop in an unobstructed 2x2 area. Returning to
+        // the player spawn would correctly be rejected by the authoritative World.
+        if(!echoes.Spawn(world,tape,Cell{3,2}).Succeeded()){std::cerr<<"Echo spawn failed\n";return 2;}
     }
     const auto begin=std::chrono::steady_clock::now();
     for(std::uint64_t i=0;i<ticks;++i){

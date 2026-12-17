@@ -185,7 +185,6 @@ EchoError TypedEchoSystem::Restore(
             snapshot.tape.levelId != levelId ||
             snapshot.tape.levelFingerprint != levelFingerprint ||
             snapshot.tape.initialTick > world.Tick() ||
-            world.Tick() > snapshot.tape.finalTick ||
             snapshot.spawnCell != snapshot.tape.actorSpawn ||
             snapshot.cursor > snapshot.tape.actions.size() ||
             static_cast<std::uint8_t>(snapshot.state) >
@@ -194,7 +193,10 @@ EchoError TypedEchoSystem::Restore(
 
         const auto* actor = world.Get(snapshot.actor);
         if (!actor || actor->actor != ActorKind::Echo || !actor->enabled ||
-            !TypedEchoCellAllowed(world, snapshot.spawnCell, snapshot.actor))
+            snapshot.spawnCell.x < 0 || snapshot.spawnCell.y < 0 ||
+            static_cast<std::uint32_t>(snapshot.spawnCell.x) >= world.Width() ||
+            static_cast<std::uint32_t>(snapshot.spawnCell.y) >= world.Height() ||
+            world.IsBlocked(snapshot.spawnCell))
             return EchoError::InvalidSnapshot;
 
         const auto expectedCursor = static_cast<std::size_t>(std::count_if(

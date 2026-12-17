@@ -1,6 +1,6 @@
 # M1 — Typed gameplay tape foundation
 
-Status: **in progress — not integrated into the live Echo lifecycle**
+Status: **in progress — typed model and standalone codec implemented; live Echo lifecycle remains legacy**
 
 ## Implemented in this increment
 
@@ -11,7 +11,9 @@ Status: **in progress — not integrated into the live Echo lifecycle**
 - A tape carries a stable level identifier and non-zero level fingerprint.
 - Validation enforces schema version, tick range, command resource limit, valid spawn coordinates, per-tick order uniqueness and canonical ordering.
 - Added unit tests for the validation invariants.
-- Registered the new implementation and tests in CMake.
+- Added a bounded binary codec (`TLGT`, container version 1) with explicit little-endian fields, exact `EntityId` generations, resource limits, CRC-32 integrity verification, and decode-into-temporary semantics.
+- Added codec round-trip, truncation, corruption, unsupported-version, invalid-input and output-preservation tests.
+- Registered the codec, implementation and tests in CMake.
 
 ## Explicitly not completed
 
@@ -20,11 +22,11 @@ The live Echo path still uses `recording::RecordingData` and scalar `delta` enco
 ## Next required implementation steps
 
 1. Migrate `GameplayRecorder` to produce `GameplayTape` with level identity, fingerprint and spawn metadata.
-4. Migrate Echo replay to enqueue the exact typed action and exact target ID.
-5. Make each tick atomic across World state and all Echo cursors.
-6. Add TLES v2 serialization with level identity and typed tape payloads.
-7. Add migration policy tests: v1 is recognized as legacy and never silently interpreted as v2.
-8. Add integration tests for player recording, Echo replay, divergence rollback, undo and restart.
+2. Migrate Echo replay to enqueue the exact typed action and exact target ID.
+3. Make each tick atomic across World state and all Echo cursors.
+4. Add TLES v2 serialization with level identity and typed tape payloads.
+5. Add migration policy tests: v1 is recognized as legacy and never silently interpreted as v2.
+6. Add integration tests for player recording, Echo replay, divergence rollback, undo and restart.
 
 ## Validation
 
@@ -59,4 +61,4 @@ Implemented after the initial typed-tape scaffold:
 
 ### Validation status
 
-Unit tests have been authored but not executed locally. GitHub Actions runs on the latest observed head continue to fail with job records exposing zero steps and no runner/step diagnostics. This is insufficient evidence to classify the failure as a source compilation error or infrastructure failure.
+Unit tests have been authored but not executed locally. GitHub Actions is running automatically on pushed commits; the latest run must be inspected after it completes. No passing build or test result is claimed here.

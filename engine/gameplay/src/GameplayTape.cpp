@@ -7,7 +7,7 @@ namespace tle::gameplay {
 
 GameplayTapeError ValidateGameplayTape(const GameplayTape& tape) noexcept {
     if (tape.schemaVersion != 1) return GameplayTapeError::UnsupportedSchema;
-    if (tape.levelId.empty() || tape.levelId.size() > 128 || tape.levelFingerprint == 0)
+    if (tape.levelId.empty() || tape.levelId.size() > 128 || tape.levelId.find('\\0') != std::string::npos || tape.levelFingerprint == 0)
         return GameplayTapeError::MissingLevelIdentity;
     if (tape.finalTick < tape.initialTick ||
         tape.finalTick - tape.initialTick > kMaxGameplayTapeTickSpan)
@@ -30,12 +30,12 @@ GameplayTapeError ValidateGameplayTape(const GameplayTape& tape) noexcept {
                     ? GameplayTapeError::DuplicateOrder
                     : GameplayTapeError::NonCanonicalOrder;
         }
-        switch (action.kind) {
+        if (static_cast<std::uint8_t>(action.direction) > static_cast<std::uint8_t>(Direction::West))\n            return GameplayTapeError::InvalidAction;\n        switch (action.kind) {
             case GameplayActionKind::Move:
                 if (static_cast<std::uint8_t>(action.direction) >
                     static_cast<std::uint8_t>(Direction::West))
                     return GameplayTapeError::InvalidAction;
-                if (action.target.IsValid()) return GameplayTapeError::UnexpectedTarget;
+                if (action.target.IsValid() || action.target.index != 0) return GameplayTapeError::UnexpectedTarget;
                 break;
             case GameplayActionKind::Interact:
                 if (!action.target.IsValid()) return GameplayTapeError::MissingTarget;

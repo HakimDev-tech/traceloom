@@ -23,8 +23,12 @@ if(WIN32 AND TLE_BUILD_GAME)
         COMMAND_EXPAND_LISTS VERBATIM)
 endif()
 
-include(GoogleTest)
-gtest_discover_tests(tle_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60 PROPERTIES LABELS "unit;headless")
+# Run the GoogleTest executable directly instead of spawning it once for
+# dynamic test discovery. On Windows Debug, --gtest_list_tests can stall while
+# loading the SDL runtime even though the test binary itself builds correctly.
+# GoogleTest still executes and reports every registered case in one CTest test.
+add_test(NAME tle_unit_tests COMMAND tle_tests)
+set_tests_properties(tle_unit_tests PROPERTIES LABELS "unit;headless" TIMEOUT 120)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_executable(tle_canonical_recording determinism/canonical_recording.cpp)

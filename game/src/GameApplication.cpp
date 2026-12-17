@@ -3,6 +3,7 @@
 #include "traceloom/ProfileCodec.hpp"
 #include "traceloom/Localization.hpp"
 #include "traceloom/TouchControlLayout.hpp"
+#include "traceloom/presentation/GameplayLayout.hpp"
 
 #include "tle/core/AtomicFile.hpp"
 #include "tle/gameplay/Echo.hpp"
@@ -1071,18 +1072,17 @@ private:
         const auto&level=content::Campaign()[currentLevel_];
         const bool integratedHud=true;
         const bool android=std::string_view(SDL_GetPlatform())=="Android";
-        const int gridW=static_cast<int>(level.data.width),gridH=static_cast<int>(level.data.height);
-        const int boardTop=integratedHud?146:96;
-        const int touchZonePercent=integratedHud?41:45;
-        const int bottomReserve=android?(height*touchZonePercent+99)/100+28:16;
-        const int availableW=integratedHud?width-24:width-440;
-        const int availableH=height-boardTop-bottomReserve-24;
-        const int fitCell=std::min(availableW/gridW,availableH/gridH);
-        const int cell=std::clamp(fitCell,integratedHud?5:6,42);
+        const auto layout=presentation::ComputeGameplayLayout(
+            width,height,static_cast<int>(level.data.width),
+            static_cast<int>(level.data.height),android);
+        if(!layout.valid){
+            Text(renderer_,"WINDOW TOO SMALL",20,80,2,kDanger);
+            return;
+        }
+        const int cell=layout.cellSize;
         const float cellF=static_cast<float>(cell);
-        const int boardW=cell*gridW,boardH=cell*gridH;
-        const int ox=integratedHud?std::max(12,(width-boardW)/2):36;
-        const int oy=integratedHud?boardTop+std::max(0,(availableH-boardH)/2):96;
+        const int boardW=layout.board.width,boardH=layout.board.height;
+        const int ox=layout.board.x,oy=layout.board.y;
         Fill(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(boardW+24),static_cast<float>(boardH+24)},Color{19,28,41});
         for(int y=0;y<static_cast<int>(level.data.height);++y)for(int x=0;x<static_cast<int>(level.data.width);++x){
             const SDL_FRect tile{static_cast<float>(ox+x*cell),static_cast<float>(oy+y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
@@ -1134,8 +1134,8 @@ private:
         const auto language=static_cast<content::Language>(gLanguage);
         const std::string mechanismStatus=std::string(content::Translate("PLATES",language))+" "+std::to_string(activePlates)+"/"+std::to_string(totalPlates)+"  |  "+std::string(content::Translate("ECHO PLATES",language))+" "+std::to_string(activeEchoPlates)+"/"+std::to_string(totalEchoPlates)+"  |  "+std::string(content::Translate("DOORS",language))+" "+std::to_string(openDoors)+"/"+std::to_string(totalDoors)+"  |  "+std::string(content::Translate("SWITCHES",language))+" "+std::to_string(activeSwitches)+"/"+std::to_string(totalSwitches);
         if(integratedHud){
-            Fill(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{21,31,47,245});
-            Outline(renderer_,{12.0F,62.0F,static_cast<float>(width-24),82.0F},Color{49,68,87});
+            Fill(renderer_,{static_cast<float>(layout.objectivePanel.x),static_cast<float>(layout.objectivePanel.y),static_cast<float>(layout.objectivePanel.width),static_cast<float>(layout.objectivePanel.height)},Color{21,31,47,245});
+            Outline(renderer_,{static_cast<float>(layout.objectivePanel.x),static_cast<float>(layout.objectivePanel.y),static_cast<float>(layout.objectivePanel.width),static_cast<float>(layout.objectivePanel.height)},Color{49,68,87});
             Text(renderer_,"LEVEL "+std::to_string(currentLevel_+1)+" "+level.data.name,20,66,1,kAccent,static_cast<float>(std::max(1,width-140)));
             WrappedText(renderer_,level.objective,20,86,1,kText,static_cast<float>(width-40),1);
             const std::string statusLine="ECHO TRACKS: "+std::to_string(tracks_.size())+"/"+std::to_string(kMaxTracks)+"  |  "+mechanismStatus;
@@ -1165,7 +1165,7 @@ private:
             if(messageTicks_>0)Text(renderer_,message_,static_cast<float>(panelX+18),static_cast<float>(height-94),1,kGold,static_cast<float>(panelW-40));
         }
         if(android)DrawTouchControls(width,height);
-        Fill(renderer_,{0,0,static_cast<float>(width),56},Color{13,20,31});
+        Fill(renderer_,{static_cast<float>(layout.topBar.x),static_cast<float>(layout.topBar.y),static_cast<float>(layout.topBar.width),static_cast<float>(layout.topBar.height)},Color{13,20,31});
         Logo(renderer_,22,17,1,!profile_.Data().reducedMotion);Text(renderer_,"TRACELOOM",52,18,2,kText);
         if(width>=850){
             Text(renderer_,"ACTIONS "+std::to_string(playerActions_),static_cast<float>(width-390),20,1,kMuted);

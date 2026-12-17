@@ -24,6 +24,7 @@ enum class WorldError:std::uint8_t{None,InvalidWorld,OutOfBounds,EntityLimit,Inv
 struct CommandExecutionResult final {
  GameplayCommand command{};
  WorldError error{WorldError::None};
+ EntityId resolvedTarget{};
  [[nodiscard]] constexpr bool Accepted() const noexcept { return error == WorldError::None; }
  [[nodiscard]] constexpr bool operator==(const CommandExecutionResult&) const noexcept = default;
 };
@@ -45,7 +46,7 @@ public:
  [[nodiscard]] WorldSnapshot Snapshot()const;[[nodiscard]] WorldError Restore(const WorldSnapshot&);void Reset();
 private:
  struct Slot final{std::uint32_t generation{1};bool alive{false};Entity entity{};};
- [[nodiscard]] bool InBounds(Cell)const noexcept;[[nodiscard]] bool OccupiedBySolid(Cell,EntityId)const noexcept;[[nodiscard]] WorldError AdvanceImpl(AdvanceResult&);[[nodiscard]] WorldError Execute(const GameplayCommand&);[[nodiscard]] WorldError Interact(EntityId,EntityId);void UpdateMechanisms()noexcept;[[nodiscard]] bool IsActorAt(Cell)const noexcept;
+ [[nodiscard]] bool InBounds(Cell)const noexcept;[[nodiscard]] bool OccupiedBySolid(Cell,EntityId)const noexcept;[[nodiscard]] WorldError AdvanceImpl(AdvanceResult&);[[nodiscard]] WorldError Execute(const GameplayCommand&,EntityId* resolvedTarget=nullptr);[[nodiscard]] WorldError Interact(EntityId,EntityId,EntityId* resolvedTarget=nullptr);void UpdateMechanisms()noexcept;[[nodiscard]] bool IsActorAt(Cell)const noexcept;
  std::uint32_t width_{0},height_{0};std::uint64_t tick_{0};std::vector<Slot> slots_{};std::vector<std::uint32_t> freeIndices_{};std::vector<Cell> blockedCells_{};std::vector<GameplayCommand> commands_{};std::vector<SystemDescriptor> systems_{};bool advancing_{false};
 };
 }

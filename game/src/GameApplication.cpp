@@ -7,8 +7,9 @@
 
 #include "tle/core/AtomicFile.hpp"
 #include "tle/gameplay/Echo.hpp"
-#include "tle/gameplay/Save.hpp"
-#include "tle/simulation/SimulationState.hpp"
+#include "tle/gameplay/GameplayTapeRecorder.hpp"
+#include "tle/gameplay/Level.hpp"
+#include "tle/gameplay/SaveV2.hpp"
 
 #include <SDL3/SDL.h>
 #if defined(__ANDROID__)
@@ -534,7 +535,7 @@ private:
 };
 enum class Screen : std::uint8_t { Main, Levels, Playing, Pause, Tutorial, Options, Credits, Win, Confirm };
 enum class ConfirmAction : std::uint8_t { None, RestartLevel, LoadSave, MainMenu };
-struct Track final { tle::recording::RecordingData tape{}; Cell spawn{}; };
+struct Track final { GameplayTape tape{}; Cell spawn{}; };
 struct Pending final { CommandKind kind{CommandKind::Move}; Direction direction{Direction::North}; };
 struct RectHit final { SDL_FRect rect{}; int action{0}; };
 
@@ -584,6 +585,17 @@ public:
         return 0;
     }
 private:
+    [[nodiscard]] std::string CurrentLevelId() const {
+        return "campaign/" + std::to_string(content::Campaign()[currentLevel_].data.id);
+    }
+    [[nodiscard]] std::uint64_t CurrentLevelFingerprint() const {
+        return ComputeLevelFingerprint(content::Campaign()[currentLevel_].data);
+    }
+    [[nodiscard]] std::filesystem::path TypedSavePath() const {
+        auto path=profile_.SavePath(currentLevel_);
+        path.replace_extension(".v2.tles");
+        return path;
+    }
     void LoadLevel(std::size_t index,bool trySave,bool restart=false) {
         const auto campaign=content::Campaign();if(index>=campaign.size()||index>=profile_.Data().unlocked)index=0;
         if(restart)++levelRestarts_;else levelRestarts_=0;
@@ -592,15 +604,23 @@ private:
         tracks_.clear();motions_.clear();doorMotions_.clear();recording_=false;pending_.clear();selected_=0;
         const auto result=InitializeLevel(campaign[index].data);
         if(!result.Succeeded()){screen_=Screen::Main;return;}
-        world_=result.world;echoes_=EchoSystem{};player_={};motions_.clear();doorMotions_.clear();
+        world_=result.world;echoes_=TypedEchoSystem{};player_={};motions_.clear();doorMotions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         initialSnapshot_=world_.Snapshot();
-        if(trySave&&profile_.Ready()&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
-            SaveData saved{};
-            if(LoadFile(profile_.SavePath(currentLevel_),saved)==SaveError::None&&RestoreSave(world_,echoes_,saved)==SaveError::None){
+        if(trySave&&profile_.Ready()&&std::filesystem::exists(TypedSavePath())){
+            TypedSaveData saved{};
+            if(LoadTypedFile(TypedSavePath(),saved)==SaveError::None&&
+               saved.levelId==CurrentLevelId()&&
+               saved.levelFingerprint==CurrentLevelFingerprint()&&
+               RestoreTypedSave(world_,echoes_,saved)==SaveError::None){
                 for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
                 for(const auto&echo:echoes_.Snapshot())tracks_.push_back({echo.tape,echo.spawnCell});
+            }else{
+                message_="SAVE DOES NOT MATCH THIS LEVEL";messageTicks_=48;
             }
+        }else if(trySave&&profile_.Ready()&&std::filesystem::exists(profile_.SavePath(currentLevel_))){
+            // Keep legacy v1 files intact; the v2 path is intentionally separate.
+            message_="LEGACY SAVE PRESERVED";messageTicks_=48;
         }
         screen_=Screen::Playing;
     }
@@ -610,7 +630,7 @@ private:
         const auto result=InitializeLevel(content::Campaign()[currentLevel_].data);
         if(!result.Succeeded()){screen_=Screen::Main;return false;}
         World rebuiltWorld=result.world;
-        EchoSystem rebuiltEchoes;
+        TypedEchoSystem rebuiltEchoes;
         EntityId rebuiltPlayer{};
         for(const auto id:rebuiltWorld.Entities()){
             const auto*entity=rebuiltWorld.Get(id);
@@ -618,7 +638,7 @@ private:
         }
         if(!rebuiltPlayer.IsValid()){screen_=Screen::Main;return false;}
         for(const auto&track:tracks_){
-            const auto spawned=rebuiltEchoes.Spawn(rebuiltWorld,track.tape,track.spawn);
+            const auto spawned=rebuiltEchoes.Spawn(rebuiltWorld,track.tape,track.spawn,CurrentLevelId(),CurrentLevelFingerprint());
             if(!spawned.Succeeded()){
                 std::cerr<<"Echo creation failed while rebuilding the rehearsal.\\n";
                 return false;
@@ -629,7 +649,7 @@ private:
         player_=rebuiltPlayer;
         pending_.clear();motions_.clear();doorMotions_.clear();
         screen_=Screen::Playing;recording_=false;recordStopRequested_=false;
-        recorder_=GameplayRecorder{};
+        recorder_=GameplayTapeRecorder{};
         return true;
     }
     void StartTrack() {
@@ -642,20 +662,20 @@ private:
         }
         const auto*player=world_.Get(player_);if(!player)return;
         trackStart_=player->position;
-        const auto error=recorder_.Start(tle::simulation::SimulationState{world_.Tick(),0},player_);
-        if(error!=tle::recording::RecordingError::None){message_="RECORDER FAILED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
+        const auto error=recorder_.Start(CurrentLevelId(),CurrentLevelFingerprint(),world_.Tick(),player_,trackStart_);
+        if(error!=GameplayTapeRecorderError::None){message_="RECORDER FAILED";messageTicks_=24;audio_.Play(Audio::Cue::Failure);return;}
         recording_=true;message_="RECORDING TRACK";messageTicks_=20;Haptic(24);audio_.Play(Audio::Cue::Record);
     }
     void FinishTrack() {
         const auto error=recorder_.Finalize(world_.Tick());
-        const auto*tape=recorder_.GetRecording();
-        if(error!=tle::recording::RecordingError::None||!tape||tape->commands.empty()){
-            recording_=false;recorder_=GameplayRecorder{};
+        const auto*tape=recorder_.GetTape();
+        if(error!=GameplayTapeRecorderError::None||!tape||tape->actions.empty()){
+            recording_=false;recorder_=GameplayTapeRecorder{};
             if(!RebuildWithTracks()){screen_=Screen::Pause;message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;}
             message_="EMPTY OR INVALID TRACK";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
         }
         tracks_.push_back({*tape,trackStart_});
-        recording_=false;recorder_=GameplayRecorder{};
+        recording_=false;recorder_=GameplayTapeRecorder{};
         if(!RebuildWithTracks()){
             tracks_.pop_back();screen_=Screen::Pause;
             message_="ECHO ERROR";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;
@@ -687,24 +707,16 @@ private:
         AdvanceResult simulationResult{};
         // Echo playback and the live player's queued command share the same
         // deterministic world tick, including while a new tape is recording.
-        if(echoes_.Count()!=0){
-            const auto step=echoes_.Advance(world_,&simulationResult);
-            if(step!=WorldError::None){
-                recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                message_="ECHO ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
-            }
-        }else{
-            simulationResult=world_.Advance();
-            if(!simulationResult.Succeeded()){
-                recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                message_="SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
-            }
+        const auto step=echoes_.Advance(world_,&simulationResult);
+        if(step!=WorldError::None){
+            recording_=false;recordStopRequested_=false;recorder_=GameplayTapeRecorder{};
+            message_="ECHO / SIMULATION ERROR";messageTicks_=36;screen_=Screen::Pause;pending_.clear();return;
         }
         if(recording_){
             for(const auto& outcome:simulationResult.commandResults){
                 if(outcome.command.actor!=player_||!outcome.Accepted())continue;
                 const auto rec=recorder_.Record(outcome);
-                if(rec!=tle::recording::RecordingError::None){
+                if(rec!=GameplayTapeRecorderError::None){
                     recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
                     message_="RECORDING ERROR";messageTicks_=36;
                     break;
@@ -752,15 +764,22 @@ private:
         // of TLES. Refuse to serialize a partial rehearsal as a resumable game.
         if(recording_){message_="FINISH RECORDING BEFORE SAVE";messageTicks_=36;return;}
         if(!profile_.Ready()){message_="SAVE UNAVAILABLE";messageTicks_=36;return;}
-        SaveData save{world_.Snapshot(),echoes_.Snapshot()};
-        if(SaveFile(save,profile_.SavePath(currentLevel_))==SaveError::None){message_="SAVE COMPLETE";audio_.Play(Audio::Cue::Click);}
+        TypedSaveData save{CurrentLevelId(),CurrentLevelFingerprint(),world_.Snapshot(),echoes_.Snapshot()};
+        if(SaveTypedFile(save,TypedSavePath())==SaveError::None){message_="SAVE COMPLETE";audio_.Play(Audio::Cue::Click);}
         else {message_="SAVE FAILED";audio_.Play(Audio::Cue::Failure);}
         messageTicks_=36;
     }
     void LoadGame() {
         if(!profile_.Ready()){message_="LOAD UNAVAILABLE";messageTicks_=36;return;}
-        SaveData save{};
-        if(LoadFile(profile_.SavePath(currentLevel_),save)!=SaveError::None||RestoreSave(world_,echoes_,save)!=SaveError::None){message_="NO VALID SAVE";messageTicks_=36;audio_.Play(Audio::Cue::Failure);return;} recording_=false;recorder_=GameplayRecorder{};recordStopRequested_=false;
+        TypedSaveData save{};
+        if(LoadTypedFile(TypedSavePath(),save)!=SaveError::None||
+           save.levelId!=CurrentLevelId()||save.levelFingerprint!=CurrentLevelFingerprint()||
+           RestoreTypedSave(world_,echoes_,save)!=SaveError::None){
+            message_=std::filesystem::exists(profile_.SavePath(currentLevel_))?
+                "LEGACY SAVE PRESERVED":"NO VALID V2 SAVE";
+            messageTicks_=48;audio_.Play(Audio::Cue::Failure);return;
+        }
+        recording_=false;recorder_=GameplayTapeRecorder{};recordStopRequested_=false;
         player_={};tracks_.clear();motions_.clear();doorMotions_.clear();
         for(const auto id:world_.Entities()){const auto*e=world_.Get(id);if(e&&e->actor==ActorKind::Player){player_=id;break;}}
         for(const auto&e:echoes_.Snapshot())tracks_.push_back({e.tape,e.spawnCell});
@@ -1159,7 +1178,7 @@ private:
             Text(renderer_,"ECHOES",static_cast<float>(panelX+18),438,2,kEcho,static_cast<float>(panelW-42));
             int row=464;
             for(const auto&track:echoes_.Snapshot()){
-                const auto state=track.state==EchoState::Running?"PLAY":track.state==EchoState::Completed?"HOLD":"STOP";
+                const auto state=track.state==TypedEchoState::Running?"PLAY":"HOLD";
                 Text(renderer_,state,static_cast<float>(panelX+18),static_cast<float>(row),1,track.state==EchoState::Completed?kAccent:kEcho,static_cast<float>(panelW-42));
                 row+=20;
             }
@@ -1291,8 +1310,8 @@ private:
     }};
     std::size_t tutorialPage_{0};
 
-    ProfileStore profile_{};Audio audio_{};World world_{};EchoSystem echoes_{};EntityId player_{};WorldSnapshot initialSnapshot_{};
-    std::vector<Track>tracks_{};GameplayRecorder recorder_{};Cell trackStart_{};bool recording_{false},recordStopRequested_{false};
+    ProfileStore profile_{};Audio audio_{};World world_{};TypedEchoSystem echoes_{};EntityId player_{};WorldSnapshot initialSnapshot_{};
+    std::vector<Track>tracks_{};GameplayTapeRecorder recorder_{};Cell trackStart_{};bool recording_{false},recordStopRequested_{false};
     std::vector<Pending>pending_{};std::size_t currentLevel_{0};int selected_{0};ConfirmAction confirmAction_{ConfirmAction::None};std::uint64_t order_{1};std::string message_{};int messageTicks_{0};
 };
 

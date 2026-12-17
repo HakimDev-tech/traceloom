@@ -683,15 +683,6 @@ private:
             GameplayCommand command{world_.Tick()+1,order_++,pending.kind,player_,{},pending.direction};
             const auto queued=world_.Queue(command);
             if(queued!=WorldError::None){message_="COMMAND REJECTED";messageTicks_=16;continue;}
-            if(recording_){
-                const auto rec=recorder_.Record(command,world_.Tick());
-                if(rec!=tle::recording::RecordingError::None){
-                    // Never keep recording after the tape has diverged from the
-                    // commands already accepted by the live world.
-                    recording_=false;recordStopRequested_=false;recorder_=GameplayRecorder{};
-                    message_="RECORDING ERROR";messageTicks_=36;
-                }
-            }
         }
         AdvanceResult simulationResult{};
         // Echo playback and the live player's queued command share the same

@@ -107,5 +107,32 @@ TEST(TypedEchoSystem, AdvancesEmptyTapeUntilItsFinalTickWithoutDroppingTheEcho) 
     EXPECT_TRUE(world.Get(spawned.actor)->enabled);
 }
 
+TEST(TypedEchoSystem, ReplaysNewestTakeBeforeEarlierEchoesAtTheSameTick) {
+    World world{4, 4};
+    ASSERT_TRUE(world.Spawn(MakePlayer({3, 3})).id.IsValid());
+    const auto target = world.Spawn(MakeSwitch({0, 1}));
+    ASSERT_TRUE(target.id.IsValid());
+
+    const auto makeInteractionTape = [&target]() {
+        return MakeTape(1, {
+            {1, 1, GameplayActionKind::Interact, Direction::North, target.id}
+        });
+    };
+
+    TypedEchoSystem echoes;
+    const auto older = echoes.Spawn(world, makeInteractionTape(), {0, 0},
+                                    "archive/residue", 0x8f31a2ULL);
+    ASSERT_TRUE(older.Succeeded());
+    const auto newer = echoes.Spawn(world, makeInteractionTape(), {0, 0},
+                                    "archive/residue", 0x8f31a2ULL);
+    ASSERT_TRUE(newer.Succeeded());
+
+    AdvanceResult result{};
+    ASSERT_EQ(echoes.Advance(world, &result), WorldError::None);
+    ASSERT_EQ(result.commandResults.size(), 2U);
+    EXPECT_EQ(result.commandResults[0].command.actor, newer.actor);
+    EXPECT_EQ(result.commandResults[1].command.actor, older.actor);
+}
+
 } // namespace
 } // namespace tle::gameplay

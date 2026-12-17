@@ -202,4 +202,47 @@ TEST(Mechanism, EchoPlateOnlyActivatesForEchoAndKeepsLinkedDoorOpen) {
     SaveData save{w.Snapshot(),{}};std::vector<std::uint8_t> bytes;ASSERT_EQ(SerializeSave(save,bytes),SaveError::None);SaveData decoded{};ASSERT_EQ(DeserializeSave(bytes,decoded),SaveError::None);EXPECT_EQ(decoded.world,w.Snapshot());
 }
 
+
+TEST(World, AdvanceReturnsPerCommandAcceptanceAndExactCommandIdentity) {
+    World world{3, 2};
+    const auto player = world.Spawn(Player({0, 0}));
+    ASSERT_TRUE(player.id.IsValid());
+    ASSERT_TRUE(world.Spawn(Solid({1, 0})).id.IsValid());
+
+    const GameplayCommand rejected{1, 10, CommandKind::Move, player.id, {}, Direction::East};
+    const GameplayCommand accepted{1, 20, CommandKind::Move, player.id, {}, Direction::South};
+    ASSERT_EQ(world.Queue(rejected), WorldError::None);
+    ASSERT_EQ(world.Queue(accepted), WorldError::None);
+
+    const auto result = world.Advance();
+    ASSERT_TRUE(result.Succeeded());
+    ASSERT_EQ(result.commandResults.size(), 2U);
+    EXPECT_EQ(result.commandResults[0].command, rejected);
+    EXPECT_EQ(result.commandResults[0].error, WorldError::Collision);
+    EXPECT_FALSE(result.commandResults[0].Accepted());
+    EXPECT_EQ(result.commandResults[1].command, accepted);
+    EXPECT_EQ(result.commandResults[1].error, WorldError::None);
+    EXPECT_TRUE(result.commandResults[1].Accepted());
+    EXPECT_EQ(result.executedCommands, 1U);
+    EXPECT_EQ(result.rejectedCommands, 1U);
+    EXPECT_EQ(world.Get(player.id)->position, (Cell{0, 1}));
+}
+
+TEST(World, AdvanceOutcomesFollowDeterministicExecutionOrder) {
+    World world{3, 3};
+    const auto player = world.Spawn(Player({1, 1}));
+    ASSERT_TRUE(player.id.IsValid());
+    const GameplayCommand laterOrder{1, 9, CommandKind::Move, player.id, {}, Direction::East};
+    const GameplayCommand earlierOrder{1, 2, CommandKind::Move, player.id, {}, Direction::North};
+    ASSERT_EQ(world.Queue(laterOrder), WorldError::None);
+    ASSERT_EQ(world.Queue(earlierOrder), WorldError::None);
+
+    const auto result = world.Advance();
+    ASSERT_TRUE(result.Succeeded());
+    ASSERT_EQ(result.commandResults.size(), 2U);
+    EXPECT_EQ(result.commandResults[0].command, earlierOrder);
+    EXPECT_EQ(result.commandResults[1].command, laterOrder);
+    EXPECT_EQ(world.Get(player.id)->position, (Cell{2, 0}));
+}
+
 }}

@@ -47,7 +47,8 @@ The game must make the distinction between an in-progress take and a committed E
 
 Each room definition produces one immutable canonical baseline:
 - level ID;
-- content revision/fingerprint;
+- content revision;
+- a 64-bit FNV-1a fingerprint over a canonical, explicitly ordered serialization of the level dimensions, walls and static placements (including mechanism links and relevant collider/actor properties). The fingerprint is a compatibility check, not a security primitive. The canonical byte order and field widths are fixed by the tape/save schema;
 - initial World snapshot;
 - player spawn;
 - static entity identities;

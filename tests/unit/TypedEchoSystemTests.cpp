@@ -28,7 +28,7 @@ GameplayTape MakeTape(std::uint64_t finalTick, std::vector<GameplayTapeAction> a
     tape.levelFingerprint = 0x8f31a2ULL;
     tape.initialTick = 0;
     tape.finalTick = finalTick;
-    tape.actorSpawn = {3, 2};
+    tape.actorSpawn = {0, 0};
     tape.actions = std::move(actions);
     return tape;
 }

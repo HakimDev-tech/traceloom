@@ -265,4 +265,35 @@ TEST(Echo, RejectedRecordedActionRollsBackWorldAndDoesNotAdvanceCursor) {
     EXPECT_EQ(snapshots.front().state, EchoState::Running);
 }
 
+TEST(GameplayRecorder, StoresOnlyCommandsConfirmedByWorld) {
+    GameplayRecorder recorder;
+    const EntityId player{4, 2};
+    ASSERT_EQ(recorder.Start(simulation::SimulationState{0, 0}, player),
+              recording::RecordingError::None);
+
+    const GameplayCommand blocked{1, 1, CommandKind::Move, player, {}, Direction::East};
+    const GameplayCommand moved{1, 2, CommandKind::Move, player, {}, Direction::South};
+    ASSERT_EQ(recorder.Record({blocked, WorldError::Collision}),
+              recording::RecordingError::None);
+    ASSERT_EQ(recorder.Record({moved, WorldError::None}),
+              recording::RecordingError::None);
+    ASSERT_EQ(recorder.Finalize(1), recording::RecordingError::None);
+
+    const auto* tape = recorder.GetRecording();
+    ASSERT_NE(tape, nullptr);
+    ASSERT_EQ(tape->commands.size(), 1U);
+    EXPECT_EQ(tape->commands.front().command.delta, 3);
+    EXPECT_EQ(tape->commands.front().command.tick, 1U);
+}
+
+TEST(GameplayRecorder, RejectsOutcomeForAnotherActor) {
+    GameplayRecorder recorder;
+    const EntityId player{4, 2};
+    ASSERT_EQ(recorder.Start(simulation::SimulationState{0, 0}, player),
+              recording::RecordingError::None);
+    const GameplayCommand foreign{1, 1, CommandKind::Move, EntityId{5, 1}, {}, Direction::North};
+    EXPECT_EQ(recorder.Record({foreign, WorldError::None}),
+              recording::RecordingError::InvalidCommand);
+}
+
 }}

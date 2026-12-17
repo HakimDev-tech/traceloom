@@ -1081,9 +1081,9 @@ private:
         }
         const int cell=layout.cellSize;
         const float cellF=static_cast<float>(cell);
-        const int boardW=layout.board.width,boardH=layout.board.height;
+        const int boardW=layout.board.width;
         const int ox=layout.board.x,oy=layout.board.y;
-        Fill(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(boardW+24),static_cast<float>(boardH+24)},Color{19,28,41});
+        Fill(renderer_,{static_cast<float>(layout.boardFrame.x),static_cast<float>(layout.boardFrame.y),static_cast<float>(layout.boardFrame.width),static_cast<float>(layout.boardFrame.height)},Color{19,28,41});
         for(int y=0;y<static_cast<int>(level.data.height);++y)for(int x=0;x<static_cast<int>(level.data.width);++x){
             const SDL_FRect tile{static_cast<float>(ox+x*cell),static_cast<float>(oy+y*cell),static_cast<float>(cell-2),static_cast<float>(cell-2)};
             Fill(renderer_,tile,((x+y)%2)==0?Color{33,45,60}:Color{29,40,54});
@@ -1119,7 +1119,7 @@ private:
             else if(e->actor==ActorKind::Echo){const float pulse=profile_.Data().reducedMotion?0.75F:0.5F+0.5F*std::sin(static_cast<float>(SDL_GetTicks())*0.008F);const auto alpha=static_cast<std::uint8_t>(100.0F+130.0F*pulse);Fill(renderer_,{tile.x+cellF*0.2F,tile.y+cellF*0.2F,tile.w*0.6F,tile.h*0.6F},Color{38,126,160});Outline(renderer_,{tile.x+cellF*0.1F,tile.y+cellF*0.1F,tile.w*0.8F,tile.h*0.8F},Color{kEcho.r,kEcho.g,kEcho.b,alpha});Fill(renderer_,{tile.x+cellF*0.34F,tile.y+cellF*0.34F,tile.w*0.32F,tile.h*0.32F},Color{130,231,255});}
         }
         }
-        Outline(renderer_,{static_cast<float>(ox-12),static_cast<float>(oy-12),static_cast<float>(cell*static_cast<int>(level.data.width)+24),static_cast<float>(cell*static_cast<int>(level.data.height)+24)},Color{54,81,102});
+        Outline(renderer_,{static_cast<float>(layout.boardFrame.x),static_cast<float>(layout.boardFrame.y),static_cast<float>(layout.boardFrame.width),static_cast<float>(layout.boardFrame.height)},Color{54,81,102});
         const int panelX=integratedHud?width+20:ox+boardW+36;
         const int panelTop=80,panelH=height-panelTop-112,panelW=integratedHud?0:width-panelX-28;
         if(!integratedHud)Fill(renderer_,{static_cast<float>(panelX),static_cast<float>(panelTop),static_cast<float>(panelW),static_cast<float>(panelH)},kPanel);

@@ -84,12 +84,12 @@ std::span<const LevelDefinition> Campaign() noexcept {
             p.push_back({plate, plateDoor});
             const auto switchDoor = p.size();
             p.push_back({Mechanism({12, 8}, MechanismKind::Door, true), {}});
-            auto sw = Mechanism({6, 2}, MechanismKind::Switch);
+            auto sw = Mechanism({12, 7}, MechanismKind::Switch);
             p.push_back({sw, switchDoor});
             p.push_back({Mechanism({15, 9}, MechanismKind::Trigger), {}});
             result.push_back(MakeLevel(2, "DUAL SIGNAL", width, 12, {2, 2}, {15, 9},
                 "Hold the first gate with an Echo, then switch on the second gate.",
-                "The plate opens the first route. Look for a second mechanism beyond it.",
+                "The Echo holds the first gate. Cross into the central passage and activate the switch beside the second gate.",
                 std::move(walls), std::move(p)));
         }
         {

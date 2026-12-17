@@ -1,5 +1,6 @@
 #pragma once
 #include "tle/gameplay/World.hpp"
+#include "tle/gameplay/GameplayTape.hpp"
 #include "tle/recording/Replay.hpp"
 #include <vector>
 namespace tle::gameplay {

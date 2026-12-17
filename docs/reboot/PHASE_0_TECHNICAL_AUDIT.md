@@ -196,3 +196,44 @@ Phase 1 freezes the product scope and gameplay rules that the next implementatio
 - `docs/decisions/ADR-0011-typed-echo-tapes.md`.
 
 No new campaign levels or final asset production are authorized before the three-room slice passes its technical and blind-playtest gates.
+
+
+## 7. Review of the unmerged C27/C28 work
+
+The two stacked branches were inspected selectively; neither was merged.
+
+### C27 — `feature/chantier-27-gameplay-ui-finish` / PR #31
+
+Useful work:
+- preserves absolute action timing when rebuilding tracks;
+- adds full-route tests for the redesigned Chapter 8 and Chapter 12;
+- improves keyboard focus, confirmation navigation, dropdown interaction and HUD feedback.
+
+Limitations confirmed in its Echo adapter:
+- gameplay actions remain encoded as integer values in `ValueDeltaCommand`;
+- `GameplayRecorder::Record` still rejects commands carrying an explicit interaction target;
+- the adapter therefore does not preserve exact interaction identity.
+
+Decision: do not port C27 wholesale. Review the timeline regression tests and individual UI fixes only when their behavior remains relevant to the reboot.
+
+### C28 — `feature/chantier-28-recording-ui-save-rework` / PR #32
+
+C28 contains several valuable corrections verified in source and tests:
+- `World::AdvanceResult` exposes per-command `CommandExecution` results and a resolved interaction target;
+- the frontend records a live action only after finding the matching successful execution result;
+- interaction target identity is encoded into the recording payload and decoded for Echo replay;
+- an Echo command rejected by World causes rollback without advancing its replay cursor;
+- tests cover exact target replay and rejected Echo movement rollback;
+- the frontend clears queued commands when Echo replay fails.
+
+These improvements directly address F-01, F-02 and F-03 in part. They are not a complete architectural solution:
+- the exact target is packed into an integer `ValueDeltaCommand::delta`, rather than represented as a typed gameplay action;
+- the index/generation bit packing is an adapter convention, not a self-describing gameplay schema;
+- TLES remains version 1 and `SaveData` still stores only World and Echo snapshots, without level ID or baseline fingerprint;
+- the branch is stacked on C27 and its PR remains Draft; no successful local build/runtime validation is claimed.
+
+Decision: **selectively port the semantics and regression cases, not the implementation wholesale.** Preserve per-command execution outcomes, exact-target behavior, rejection rollback and clear-on-failure handling. Reimplement them on the typed tape contract. Do not port the packed integer payload.
+
+### C27/C28 disposition
+
+Neither PR is merged. Their unique useful changes remain available for targeted review. The reboot branch remains based directly on C26 to avoid inheriting unrelated campaign and frontend churn.

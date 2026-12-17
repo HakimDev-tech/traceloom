@@ -1,4 +1,4 @@
-add_library(tle_gameplay STATIC src/World.cpp src/Level.cpp src/Echo.cpp src/Save.cpp src/GameplayTape.cpp src/GameplayTapeCodec.cpp src/GameplayTapeRecorder.cpp src/TypedEchoSystem.cpp)
+add_library(tle_gameplay STATIC src/World.cpp src/Level.cpp src/Echo.cpp src/Save.cpp src/GameplayTape.cpp src/GameplayTapeCodec.cpp src/GameplayTapeRecorder.cpp src/TypedEchoSystem.cpp src/SaveV2.cpp)
 target_include_directories(tle_gameplay PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(tle_gameplay PUBLIC tle_recording)
 target_compile_features(tle_gameplay PUBLIC cxx_std_20)

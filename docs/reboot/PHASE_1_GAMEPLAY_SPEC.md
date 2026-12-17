@@ -48,7 +48,7 @@ The game must make the distinction between an in-progress take and a committed E
 Each room definition produces one immutable canonical baseline:
 - level ID;
 - content revision;
-- a 64-bit FNV-1a fingerprint over a canonical, explicitly ordered serialization of the level dimensions, walls and static placements (including mechanism links and relevant collider/actor properties). The fingerprint is a compatibility check, not a security primitive. The canonical byte order and field widths are fixed by the tape/save schema;
+- a 64-bit FNV-1a fingerprint over a canonical byte stream. The stream begins with a fixed domain/version tag, then level ID, width/height, player spawn, goal cell, wall count and sorted wall coordinates, placement count and placements in declared order. Each placement includes position, actor kind, interaction capability/range, collider flags/category/mask, mechanism kind/state/enabled flag and linked-placement index. Integers are fixed-width little-endian; booleans are one byte (0 or 1). Localized objective/hint strings are excluded. FNV-1a uses offset basis 14695981039346656037 and prime 1099511628211. This is a compatibility check, not a security primitive;
 - initial World snapshot;
 - player spawn;
 - static entity identities;

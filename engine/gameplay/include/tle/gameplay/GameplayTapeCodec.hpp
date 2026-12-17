@@ -2,6 +2,7 @@
 
 #include "tle/gameplay/GameplayTape.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>

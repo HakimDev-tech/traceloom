@@ -107,7 +107,7 @@ GameplayTapeCodecError DeserializeGameplayTape(std::span<const std::uint8_t> byt
         return GameplayTapeCodecError::Truncated;
     if (container != kContainerVersion) return GameplayTapeCodecError::UnsupportedVersion;
     if (schema != 1) return GameplayTapeCodecError::InvalidTape;
-    if (levelLength == 0 || levelLength > 128 || !GetCell(bytes, pos, *reinterpret_cast<Cell*>(nullptr))) {}
+    if (levelLength == 0 || levelLength > 128) return GameplayTapeCodecError::InvalidFile;
     // Parse the remaining fixed fields without reading beyond the CRC boundary.
     if (pos > crcPos || 8U + 4U + 4U > crcPos - pos) return GameplayTapeCodecError::Truncated;
     GameplayTape candidate{};

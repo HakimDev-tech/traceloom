@@ -47,6 +47,51 @@ LevelError ValidateLevel(const LevelData& level) noexcept {
     return LevelError::None;
 }
 
+std::uint64_t ComputeLevelFingerprint(const LevelData& level) noexcept {
+    if (ValidateLevel(level) != LevelError::None) return 0;
+    std::uint64_t hash = 14695981039346656037ULL;
+    const auto byte = [&hash](std::uint8_t value) {
+        hash ^= value;
+        hash *= 1099511628211ULL;
+    };
+    const auto integer = [&byte](std::uint64_t value, unsigned count) {
+        for (unsigned i = 0; i < count; ++i)
+            byte(static_cast<std::uint8_t>((value >> (i * 8U)) & 0xffU));
+    };
+    const auto cell = [&integer](Cell value) {
+        integer(static_cast<std::uint32_t>(value.x), 4);
+        integer(static_cast<std::uint32_t>(value.y), 4);
+    };
+
+    // Canonical little-endian encoding. Names/localized text are intentionally
+    // excluded: the fingerprint identifies gameplay structure, not presentation.
+    integer(level.id, 4);
+    integer(level.width, 4);
+    integer(level.height, 4);
+    integer(level.walls.size(), 4);
+    for (const auto wall : level.walls) cell(wall);
+    integer(level.placements.size(), 4);
+    for (const auto& placement : level.placements) {
+        const auto& entity = placement.entity;
+        cell(entity.position);
+        integer(static_cast<std::uint8_t>(entity.actor), 1);
+        integer(entity.canInteract ? 1U : 0U, 1);
+        integer(entity.interactionRange, 4);
+        integer(entity.collider.enabled ? 1U : 0U, 1);
+        integer(entity.collider.solid ? 1U : 0U, 1);
+        integer(entity.collider.trigger ? 1U : 0U, 1);
+        integer(entity.collider.category, 4);
+        integer(entity.collider.mask, 4);
+        integer(static_cast<std::uint8_t>(entity.mechanism), 1);
+        integer(entity.active ? 1U : 0U, 1);
+        integer(entity.open ? 1U : 0U, 1);
+        integer(entity.enabled ? 1U : 0U, 1);
+        integer(placement.linkedPlacement.has_value() ? 1U : 0U, 1);
+        integer(placement.linkedPlacement.value_or(0), 4);
+    }
+    return hash == 0 ? 1 : hash;
+}
+
 LevelResult InitializeLevel(const LevelData& level) {
     const auto validation = ValidateLevel(level);
     if (validation != LevelError::None) return {validation, {}};

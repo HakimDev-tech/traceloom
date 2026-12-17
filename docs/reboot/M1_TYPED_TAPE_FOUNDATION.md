@@ -1,6 +1,6 @@
 # M1 — Typed gameplay tape foundation
 
-Status: **in progress — typed model and standalone codec implemented; live Echo lifecycle remains legacy**
+Status: **in progress — typed tape, recorder, playback, snapshot and TLES v2 codec foundations implemented; live GameApplication integration remains pending**
 
 ## Implemented in this increment
 
@@ -114,3 +114,23 @@ validates the active level identity, actor handles, spawn-cell bounds, cursor
 against the global world tick, and Running/Completed state before replacing the
 controller collection. The world itself is not mutated by typed Echo restore.
 A tampered cursor is rejected without partially restoring controllers.
+
+
+## TLES v2 typed save codec
+
+A versioned typed save envelope is now implemented in `SaveV2.hpp/.cpp`:
+
+- Outer magic remains `TLES`, with an explicit container version of **2**.
+- The envelope stores the stable level ID and canonical 64-bit level fingerprint.
+- Typed Echo snapshots store actor handle (including generation), spawn cell, cursor, state and a bounded `TLGT` tape payload.
+- The World snapshot is embedded as a separately length-delimited, checksummed v1 World-only payload. It contains no legacy Echo recordings; the outer v2 envelope owns the typed Echo collection.
+- The outer envelope has its own CRC-32, strict length/resource checks, reserved-field validation and decode-into-temporary behavior.
+- Validation restores a candidate World and validates all typed Echo snapshots against the level identity before accepting the save.
+- Restore is transactional: neither caller-owned World nor TypedEchoSystem changes unless both candidate states validate.
+- Completed Echoes may remain in the World beyond their tape's final tick and remain serializable.
+
+The existing `DeserializeSave` / `SerializeSave` functions remain the explicit **legacy TLES v1** codec. They continue to reject a v2 envelope as an unsupported version; v1 is not silently reinterpreted as typed data. The v2 API is currently exposed as `SerializeTypedSave`, `DeserializeTypedSave`, `ValidateTypedSave` and `RestoreTypedSave`.
+
+Focused tests cover deterministic round-trip, CRC corruption and output preservation, level-fingerprint mismatch, cursor tampering, transactional restore, completed-Echo persistence, and explicit v1/v2 separation.
+
+**Integration boundary:** this is a codec and restore contract, not yet the active save path used by `GameApplication`. The runtime still uses the legacy recorder/Echo/save lifecycle until the live migration and UI recovery behavior are implemented.

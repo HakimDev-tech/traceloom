@@ -10,7 +10,7 @@ enum class EchoError:std::uint8_t{None,InvalidRecording,UnsupportedAction,Limit,
 struct EchoSnapshot final{EntityId actor{};Cell spawnCell{};recording::RecordingData tape{};std::uint64_t replayTick{0};std::size_t commandCursor{0};EchoState state{EchoState::Running};[[nodiscard]]bool operator==(const EchoSnapshot&)const noexcept=default;};
 struct EchoResult final{EchoError error{EchoError::None};EntityId actor{};[[nodiscard]]bool Succeeded()const noexcept{return error==EchoError::None;}};
 class GameplayRecorder final{
-public:[[nodiscard]]recording::RecordingError Start(simulation::SimulationState initialState,EntityId actor);[[nodiscard]]recording::RecordingError Record(const GameplayCommand&,simulation::Tick currentTick);[[nodiscard]]recording::RecordingError Finalize(simulation::Tick finalTick);[[nodiscard]]const recording::RecordingData*GetRecording()const noexcept{return session_.GetRecording();}[[nodiscard]]recording::SessionState GetState()const noexcept{return session_.GetState();}
+public:[[nodiscard]]recording::RecordingError Start(simulation::SimulationState initialState,EntityId actor);[[nodiscard]]recording::RecordingError Record(const CommandExecutionResult& outcome);[[nodiscard]]recording::RecordingError Finalize(simulation::Tick finalTick);[[nodiscard]]const recording::RecordingData*GetRecording()const noexcept{return session_.GetRecording();}[[nodiscard]]recording::SessionState GetState()const noexcept{return session_.GetState();}
 private:recording::RecordingSession session_{};EntityId actor_{};
 };
 class EchoSystem final{

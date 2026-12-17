@@ -5,6 +5,24 @@
 
 namespace tle::gameplay {
 
+namespace {
+bool TypedEchoCellAllowed(const World& world, Cell cell, EntityId ignore) {
+    if (cell.x < 0 || cell.y < 0 ||
+        static_cast<std::uint32_t>(cell.x) >= world.Width() ||
+        static_cast<std::uint32_t>(cell.y) >= world.Height() ||
+        world.IsBlocked(cell)) return false;
+    for (const auto hit : world.QueryCollisions(cell, ignore)) {
+        const auto* other = world.Get(hit.entity);
+        if (other && other->collider.solid &&
+            other->actor != ActorKind::Player &&
+            !(other->mechanism == MechanismKind::Door && other->open))
+            return false;
+    }
+    return true;
+}
+} // namespace
+
+
 EchoResult TypedEchoSystem::Spawn(
     World& world,
     const GameplayTape& tape,
@@ -26,7 +44,7 @@ EchoResult TypedEchoSystem::Spawn(
     descriptor.collider = {true, false, true, 2, 0xffffffffU};
     const auto spawned = candidateWorld.Spawn(descriptor);
     if (spawned.error != WorldError::None ||
-        !EchoCellAllowed(candidateWorld, cell, spawned.id))
+        !TypedEchoCellAllowed(candidateWorld, cell, spawned.id))
         return {EchoError::WorldFailure, {}};
 
     Controller controller{};
